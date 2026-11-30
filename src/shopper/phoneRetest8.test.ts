@@ -23,7 +23,7 @@ const importer = readFileSync(new URL("../../public/shopper/import.js", import.m
 
 describe("eighth phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v97/);
+    assert.match(sw, /grocery-gitter-shell-v98/);
   });
 
   it("derives ZIP from device coordinates and labels a coarse fix", () => {

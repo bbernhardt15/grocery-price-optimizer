@@ -222,7 +222,9 @@ export function mountProfileOnboarding(deps = {}) {
         <button type="button" class="choice-card" id="profile-organic" aria-pressed="${organic ? "true" : "false"}">Organic if the price is close</button>
         <p class="profile-label">Different for an aisle</p>${aisles}`;
     }
-    if (step.kind === "welcome") return "";
+    if (step.kind === "welcome") {
+      return `<img class="welcome-logo" src="/brand/gitter-logo.svg" alt="Grocery Gitter" width="280" height="209" />`;
+    }
     if (step.kind === "place" || step.kind === "zip") {
       const zip = fieldZip(deps.getZip?.() || "");
       return `<div class="zip-row">

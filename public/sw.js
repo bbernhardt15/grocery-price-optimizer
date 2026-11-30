@@ -1,4 +1,4 @@
-const CACHE = "grocery-gitter-shell-v97";
+const CACHE = "grocery-gitter-shell-v98";
 const SHARE_CACHE = "gg-import-share";
 
 self.addEventListener("install", (event) => {
@@ -124,7 +124,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || "A saved item is cheaper.",
-      icon: payload.icon || "/icons/icon-192.png",
+      icon: payload.icon || "/icons/gitter-icon-192.png",
       data: { url: payload.url || "/?alerts=1" },
     })
   );

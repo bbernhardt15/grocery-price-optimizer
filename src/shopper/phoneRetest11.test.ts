@@ -29,7 +29,7 @@ const importer = readFileSync(new URL("../../public/shopper/import.js", import.m
 
 describe("eleventh phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v97/);
+    assert.match(sw, /grocery-gitter-shell-v98/);
   });
 
   it("keeps the Grocery Gitter wordmark in the header flow", () => {
@@ -40,6 +40,15 @@ describe("eleventh phone test", () => {
     assert.doesNotMatch(sheetBrandHtml(), /position:\s*fixed/);
     assert.match(html, /class="brand-word">Grocery Gitter</);
     assert.match(html, /aria-label="Grocery Gitter home"/);
+    assert.match(html, /src="\/brand\/gitter-logo.svg"/);
+    assert.doesNotMatch(html, /brand-mark" aria-hidden="true">G</);
+    assert.match(sheetBrandHtml(), /src="\/brand\/gitter-logo.svg"/);
+    assert.doesNotMatch(sheetBrandHtml(), />G</);
+    const manifest = readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8");
+    assert.match(manifest, /\/icons\/gitter-icon-192.png/);
+    assert.match(manifest, /\/icons\/gitter-icon-maskable-512.png/);
+    assert.doesNotMatch(manifest, /\/icons\/icon-192.png/);
+    assert.doesNotMatch(manifest, /\/icons\/icon-512.png/);
     assert.doesNotMatch(html, /id="brand-home-proxy"/);
     assert.match(css, /\.sheet-brand \{\s*position: static/);
     assert.match(css, /\.brand-word/);

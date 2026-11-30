@@ -70,7 +70,7 @@ export function alertPushPayload(alert: {
     body: `${alert.storeName} · ${formatUsd(alert.oldPrice)} → ${formatUsd(alert.newPrice)} · save ${formatUsd(alert.savings)}`,
     url: "/?alerts=1",
     alertId: alert.id,
-    icon: "/icons/icon-192.png",
+    icon: "/icons/gitter-icon-192.png",
   });
 }
 

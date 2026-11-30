@@ -68,8 +68,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Grocery Gitter</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icons/icon-192.png?v=store-2" sizes="192x192" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=store-2" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/gitter-icon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/gitter-icon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/gitter-icon-48.png" />
+    <link rel="apple-touch-icon" href="/icons/gitter-apple-touch-icon.png" sizes="180x180" />
     <link rel="stylesheet" href="/styles.css?v=shelf-1" />
     <link rel="stylesheet" href="/shopper/review.css?v=review-2" />
     <link rel="stylesheet" href="/shopper/import.css?v=shelf-1" />
@@ -90,7 +93,7 @@
           <span id="menu-badge" class="menu-dot" hidden></span>
         </button>
         <button type="button" id="brand-home" class="brand brand-home" aria-label="Grocery Gitter home">
-          <span class="brand-mark" aria-hidden="true">G</span>
+          <img class="brand-mark" src="/brand/gitter-logo.svg" alt="" width="72" height="54" />
           <span class="brand-copy">
             <span class="brand-word">Grocery Gitter</span>
             <span class="brand-title" id="brand-title">Add items</span>
@@ -107,8 +110,11 @@
 
         <aside id="app-drawer" class="app-drawer" aria-labelledby="drawer-title" aria-hidden="true" inert>
           <div class="drawer-head">
-            <h2 id="drawer-title" tabindex="-1">Menu</h2>
-            <button type="button" id="drawer-close" class="text-btn">Close</button>
+            <img class="drawer-logo" src="/brand/gitter-logo.svg" alt="Grocery Gitter" width="200" height="149" />
+            <div class="drawer-title-row">
+              <h2 id="drawer-title" tabindex="-1">Menu</h2>
+              <button type="button" id="drawer-close" class="text-btn">Close</button>
+            </div>
           </div>
           <div class="menu-sheet">
           <section class="menu-group" id="where-you-shop">
@@ -161,7 +167,7 @@
             <a class="menu-row" id="help-privacy" href="/privacy"><span class="menu-icon" aria-hidden="true">Priv</span><span>Privacy</span></a>
             <a class="menu-row" id="help-terms" href="/terms"><span class="menu-icon" aria-hidden="true">Terms</span><span>Terms</span></a>
           </section>
-          <p id="app-version" class="muted app-version">v97</p>
+          <p id="app-version" class="muted app-version">v98</p>
           </div>
         </aside>
       </div>
