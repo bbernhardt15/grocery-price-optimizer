@@ -12,10 +12,13 @@ function pngSize(buf: Buffer): { width: number; height: number; colorType: numbe
   };
 }
 
-test("store icon and splash come from the dark canvas mark", () => {
+test("store icon and splash come from the red cart on a white tile", () => {
   const logo = readFileSync(new URL("../assets/logo.svg", import.meta.url), "utf8");
-  assert.match(logo, /#1c221e/);
-  assert.match(logo, /#7dcea0/);
+  assert.match(logo, /#E8121E/);
+  assert.match(logo, /#FFFFFF/);
+  assert.equal(logo.includes("#1c221e"), false);
+  assert.equal(logo.includes("#7dcea0"), false);
+  assert.match(logo, /viewBox="0 0 256 256"/);
 
   const icon = pngSize(
     readFileSync(new URL("../ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", import.meta.url))
@@ -46,11 +49,26 @@ test("store icon and splash come from the dark canvas mark", () => {
   assert.equal(foreground.height, 432);
 
   const config = readFileSync(new URL("../capacitor.config.ts", import.meta.url), "utf8");
-  assert.match(config, /backgroundColor: "#1c221e"/);
+  assert.match(config, /backgroundColor: "#ffffff"/);
   const storyboard = readFileSync(
     new URL("../ios/App/App/Base.lproj/LaunchScreen.storyboard", import.meta.url),
     "utf8"
   );
-  assert.match(storyboard, /0\.10980392156862745/);
-  assert.equal(storyboard.includes("0.47843137254901963"), false);
+  assert.match(storyboard, /red="1" green="1" blue="1"/);
+  assert.equal(storyboard.includes("0.10980392156862745"), false);
+  const colors = readFileSync(
+    new URL("../android/app/src/main/res/values/colors.xml", import.meta.url),
+    "utf8"
+  );
+  assert.match(colors, /splashBackground">#FFFFFF/);
+
+  for (const file of ["../public/favicon.ico", "../public/gitter-favicon.ico"]) {
+    const ico = readFileSync(new URL(file, import.meta.url));
+    assert.equal(ico.readUInt16LE(0), 0);
+    assert.equal(ico.readUInt16LE(2), 1, `${file} is an ICO, not a PNG`);
+    assert.equal(ico.readUInt16LE(4), 3, `${file} holds 16, 32, and 48`);
+    assert.equal(ico[6], 16);
+    assert.equal(ico[22], 32);
+    assert.equal(ico[38], 48);
+  }
 });
