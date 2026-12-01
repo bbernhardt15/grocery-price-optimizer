@@ -156,19 +156,14 @@ body:has(#gitter-guide:not([hidden])) .body {
 }
 
 .gitter-guide-avatar {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: auto;
   margin-top: 0;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
+  border-radius: 0;
+  display: block;
   align-self: start;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 1.15rem;
-  line-height: 1;
+  background: transparent;
+  object-fit: contain;
 }
 
 .gitter-guide-copy {
@@ -296,8 +291,8 @@ body:has(#gitter-guide:not([hidden])) .body {
     gap: 10px;
   }
   .gitter-guide-avatar {
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: auto;
     margin-top: 20px;
   }
   .gitter-guide-chip {
@@ -334,6 +329,5 @@ body:has(#gitter-guide:not([hidden])) .body {
 }
 
 :root[data-resolved="dark"] .gitter-guide-avatar {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: transparent;
 }

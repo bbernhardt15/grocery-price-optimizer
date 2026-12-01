@@ -34,7 +34,7 @@
   text-align: left;
   z-index: auto;
 }
-.sheet-brand .brand-mark { width: 36px; height: 36px; flex: none; }
+.sheet-brand .brand-mark { width: auto; height: 40px; max-width: 72px; flex: none; }
 .sheet-brand .brand-word { display: block; }
 .brand-home-proxy,
 .sheet-home {
@@ -57,7 +57,7 @@
 @media (max-width: 719px) {
   .brand-title { display: none; }
   .brand-word { display: block; font-size: 0.92rem; }
-  .brand-mark { width: 36px; height: 36px; }
+  .brand-mark { width: auto; height: 40px; max-width: 56px; }
 }
 @media (max-width: 390px) {
   .add-items { padding: 0 10px; }

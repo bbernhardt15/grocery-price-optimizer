@@ -113,7 +113,7 @@ export function guideChipHtml(chip) {
 export function guideCardHtml(prompt) {
   const chips = (prompt?.chips || []).map((chip) => guideChipHtml(chip)).join("");
   return `<aside class="gitter-guide" role="region" aria-label="${escapeHtml(GUIDE_LABEL)}">
-    <div class="gitter-guide-avatar" aria-hidden="true">G</div>
+    <img class="gitter-guide-avatar" src="/brand/gitter-logo.svg" alt="" />
     <div class="gitter-guide-copy">
       <p class="gitter-guide-kicker" aria-hidden="true">Gitter</p>
       <p class="gitter-guide-line" aria-hidden="true">${escapeHtml(prompt?.line || "")}</p>
@@ -183,7 +183,7 @@ export function mountGuide(deps = {}) {
   host.hidden = true;
   host.setAttribute("role", "region");
   host.setAttribute("aria-label", GUIDE_LABEL);
-  host.innerHTML = `<div class="gitter-guide-avatar" aria-hidden="true">G</div>
+  host.innerHTML = `<img class="gitter-guide-avatar" src="/brand/gitter-logo.svg" alt="" />
     <div class="gitter-guide-copy">
       <p class="gitter-guide-kicker" aria-hidden="true">Gitter</p>
       <p class="gitter-guide-line" aria-hidden="true"></p>

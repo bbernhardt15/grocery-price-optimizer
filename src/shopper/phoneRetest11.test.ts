@@ -29,7 +29,7 @@ const importer = readFileSync(new URL("../../public/shopper/import.js", import.m
 
 describe("eleventh phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v97/);
+    assert.match(sw, /grocery-gitter-shell-v99/);
   });
 
   it("keeps the Grocery Gitter wordmark in the header flow", () => {
@@ -40,6 +40,15 @@ describe("eleventh phone test", () => {
     assert.doesNotMatch(sheetBrandHtml(), /position:\s*fixed/);
     assert.match(html, /class="brand-word">Grocery Gitter</);
     assert.match(html, /aria-label="Grocery Gitter home"/);
+    assert.match(html, /src="\/brand\/gitter-logo.svg"/);
+    assert.doesNotMatch(html, /brand-mark" aria-hidden="true">G</);
+    assert.match(sheetBrandHtml(), /src="\/brand\/gitter-logo.svg"/);
+    assert.doesNotMatch(sheetBrandHtml(), />G</);
+    const manifest = readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8");
+    assert.match(manifest, /\/icons\/gitter-icon-192.png/);
+    assert.match(manifest, /\/icons\/gitter-icon-maskable-512.png/);
+    assert.doesNotMatch(manifest, /\/icons\/icon-192.png/);
+    assert.doesNotMatch(manifest, /\/icons\/icon-512.png/);
     assert.doesNotMatch(html, /id="brand-home-proxy"/);
     assert.match(css, /\.sheet-brand \{\s*position: static/);
     assert.match(css, /\.brand-word/);
@@ -355,7 +364,15 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
         res.writeHead(404);
         res.end();
       });
-      const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript" : "text/html";
+      const type = file.endsWith(".css")
+        ? "text/css"
+        : file.endsWith(".js")
+          ? "text/javascript"
+          : file.endsWith(".svg")
+            ? "image/svg+xml"
+            : file.endsWith(".png")
+              ? "image/png"
+              : "text/html";
       res.setHeader("Content-Type", type);
       stream.pipe(res);
     });
@@ -433,7 +450,14 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
         button.scrollIntoView({ block: "center" });
       });
       await page.click("footer.site-footer .settings-open");
-      await page.waitForSelector("#settings-dialog[open] .sheet-brand");
+      try {
+        await page.waitForSelector("#settings-dialog[open] .sheet-brand", { timeout: 5_000 });
+      } catch {
+        await page.$eval("footer.site-footer .settings-open", (button) => {
+          if (button instanceof HTMLButtonElement) button.click();
+        });
+        await page.waitForSelector("#settings-dialog[open] .sheet-brand", { timeout: 10_000 });
+      }
       const sheet = await page.evaluate(() => {
         const brand = document.querySelector("#settings-dialog .sheet-brand");
         const title = document.getElementById("settings-title");

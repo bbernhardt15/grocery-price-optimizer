@@ -7,7 +7,7 @@
 export const WORDMARK = "Grocery Gitter";
 
 export function sheetBrandHtml() {
-  return `<button type="button" class="sheet-brand" data-sheet-home aria-label="Grocery Gitter home"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-word">${WORDMARK}</span></button>`;
+  return `<button type="button" class="sheet-brand" data-sheet-home aria-label="Grocery Gitter home"><img class="brand-mark" src="/brand/gitter-logo.svg" alt="" width="72" height="54" /><span class="brand-word">${WORDMARK}</span></button>`;
 }
 
 /**

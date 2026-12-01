@@ -94,9 +94,11 @@ img { max-width: 100%; display: block; }
 .brand { display: flex; gap: 10px; align-items: center; min-width: 0; flex: 1 1 auto; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 .brand-mark {
-  width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--accent); color: var(--accent-ink); font-family: var(--display);
-  font-weight: 700; font-size: 1.3rem;
+  width: auto; height: 44px; max-width: 78px; object-fit: contain; display: block; flex: none;
+  background: transparent;
+}
+.welcome-logo {
+  display: block; width: min(280px, 78vw); height: auto; margin: 8px auto 4px;
 }
 .brand-kicker { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .brand-title {
@@ -197,7 +199,9 @@ html[data-drawer="open"] { overflow: hidden; overscroll-behavior: none; }
 }
 .app-drawer .zip input { width: 100%; }
 .drawer-head, .drawer-links { display: flex; align-items: center; gap: 8px; }
-.drawer-head { justify-content: space-between; }
+.drawer-head { flex-direction: column; align-items: stretch; }
+.drawer-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drawer-logo { width: min(200px, 58vw); height: auto; margin: 0; }
 .drawer-head h2, .drawer-help h2 { margin: 0; font-family: var(--display); font-size: 1.2rem; }
 .zip-place { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .drawer-help { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
