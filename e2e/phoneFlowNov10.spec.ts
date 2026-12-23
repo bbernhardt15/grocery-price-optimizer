@@ -386,7 +386,7 @@ for (const size of [
       const bar = getComputedStyle(document.querySelector(".topbar") as Element).backgroundColor;
       return { bg, bar };
     });
-    expect(painted.bg === "rgb(246, 243, 240)" || painted.bg === "rgb(22, 19, 17)").toBe(true);
+    expect(painted.bg === "rgb(247, 248, 250)" || painted.bg === "rgb(15, 17, 21)").toBe(true);
     expect(painted.bar).not.toBe("rgba(0, 0, 0, 0)");
     await page.locator("#list-toggle").evaluate((node) => (node as HTMLButtonElement).click());
     await expect(page.locator("[data-star-item]")).toBeVisible();

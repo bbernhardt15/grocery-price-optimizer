@@ -413,7 +413,7 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
       });
       await page.waitForFunction(() => {
         const active = document.querySelector('.step-bar button[aria-current="step"]');
-        return Boolean(active && getComputedStyle(active).backgroundColor !== "rgb(253, 236, 238)");
+        return Boolean(active && getComputedStyle(active).backgroundColor !== "rgb(239, 246, 255)");
       });
       const dark = await measureChrome(page);
       assert.notEqual(dark.activeBg, light.activeBg);

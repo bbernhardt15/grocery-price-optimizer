@@ -32,7 +32,7 @@ describe("theme choice", () => {
     assert.match(themeButtonLabel("system", true), /dark/i);
   });
 
-  it("paints a warm dark canvas before the stylesheet, never pure black", () => {
+  it("paints a neutral graphite canvas before the stylesheet, never pure black", () => {
     const html = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
     const css = fs.readFileSync(path.join(root, "public/styles.css"), "utf8");
     const bootAt = html.indexOf(THEME_KEY);

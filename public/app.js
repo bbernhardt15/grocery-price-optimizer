@@ -139,6 +139,7 @@ import {
 import { pathWithoutSession, sessionFromSearch, SESSION_KEY } from "./shopper/account.js";
 import { packageChoices, paywallView, platformOf, sdkKeyFor } from "./shopper/billing.js";
 import { displayProductName, listItemTitle, shortProductTitle, stagedQuantity } from "./shopper/familyTile.js";
+import { matchPlanLinePrice } from "./shopper/summaryPrice.js";
 import { selectBestValue, unitSortLabel, valueRow } from "./shopper/bestValue.js";
 import { bottomChrome, planBarCopy, pricesAreIn, readFlowStep, shouldAskToSignIn, stepTitle, totalPhrase } from "./shopper/flow.js";
 import { nextTrapTarget, swipeClosesDrawer } from "./shopper/drawer.js";
@@ -1160,33 +1161,9 @@ function openPastTrips() {
 }
 
 function summaryLinePrice(entry) {
-  const quantity = Math.max(1, Math.floor(Number(entry?.quantity) || 1));
-  const view = currentTrip();
-  const title = listItemTitle(entry.product).title.trim().toLowerCase();
-  const name = String(entry.product?.name || entry.product?.familyName || entry.product?.catalogName || "")
-    .trim()
-    .toLowerCase();
-  const id = String(entry.itemId || entry.product?.id || "")
-    .trim()
-    .toLowerCase();
-  for (const store of view?.stores || []) {
-    for (const item of store.items || []) {
-      const keys = [item.lineId, item.query, item.name, item.title, item.productId, item.id]
-        .map((value) => String(value || "").trim().toLowerCase())
-        .filter(Boolean);
-      const hit = keys.includes(title) || (name && keys.includes(name)) || (id && keys.includes(id));
-      if (!hit) continue;
-      const unit = Number(item.price);
-      const plannedQty = Math.max(1, Math.floor(Number(item.quantity) || 1));
-      const amount =
-        plannedQty === quantity && Number(item.itemTotal) > 0
-          ? Number(item.itemTotal)
-          : Number.isFinite(unit) && unit > 0
-            ? unit * quantity
-            : 0;
-      if (amount > 0) return Math.round(amount * 100) / 100;
-    }
-  }
+  const index = [...list.values()].indexOf(entry);
+  const matched = matchPlanLinePrice(entry, currentTrip()?.stores || [], index);
+  if (matched > 0) return matched;
   return catalogTripEstimate([entry]).total;
 }
 

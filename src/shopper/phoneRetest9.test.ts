@@ -44,10 +44,10 @@ describe("ninth phone test", () => {
   });
 
   it("keeps the Teach Gitter drop card high contrast", () => {
-    assert.match(css, /\.drop-zone\.drop-primary[\s\S]*background: #c4121c/);
-    assert.match(css, /\.drop-zone\.drop-primary \.drop-title,\s*\.drop-zone\.drop-primary \.muted \{ color: #ffffff; \}/);
-    assert.match(css, /data-resolved="dark"\] \.drop-zone\.drop-primary[\s\S]*background: #ff6b73/);
-    assert.match(css, /color: #1a0a0b/);
+    assert.match(css, /\.drop-zone\.drop-primary[\s\S]*background: var\(--accent\)/);
+    assert.match(css, /\.drop-zone\.drop-primary \.drop-title,\s*\.drop-zone\.drop-primary \.muted \{ color: var\(--accent-ink\); \}/);
+    assert.match(css, /data-resolved="dark"\] \.drop-zone\.drop-primary[\s\S]*background: var\(--accent\)/);
+    assert.match(css, /color: var\(--accent-ink\)/);
   });
 
   it("offers Cheapest of my picks when several brands are selected", () => {

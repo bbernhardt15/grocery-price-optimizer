@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="gg-build" content="" />
-    <meta name="theme-color" content="#f6f3f0" media="(prefers-color-scheme: light)" />
-    <meta name="gg-brand" content="#e8121e" />
-    <meta name="theme-color" content="#161311" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+    <meta name="gg-brand" content="#1d4ed8" />
+    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
     <script>
       (function () {
         var theme = "system";
@@ -23,16 +23,16 @@
         root.setAttribute("data-resolved", dark ? "dark" : "light");
         root.style.colorScheme = dark ? "dark" : "light";
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", dark ? "#161311" : "#f6f3f0");
+        if (meta) meta.setAttribute("content", dark ? "#0f1115" : "#f7f8fa");
       })();
     </script>
     <style>
-      html, body { background: #f6f3f0; color-scheme: light; }
+      html, body { background: #f7f8fa; color-scheme: light; }
       @media (prefers-color-scheme: dark) {
-        html, body { background: #161311; color-scheme: dark; }
+        html, body { background: #0f1115; color-scheme: dark; }
       }
-      html[data-resolved="light"] { background: #f6f3f0; color-scheme: light; }
-      html[data-resolved="dark"], html[data-resolved="dark"] body { background: #161311; color-scheme: dark; }
+      html[data-resolved="light"] { background: #f7f8fa; color-scheme: light; }
+      html[data-resolved="dark"], html[data-resolved="dark"] body { background: #0f1115; color-scheme: dark; }
       html.beta-gate-hold .shell,
       html.beta-gate-hold dialog { visibility: hidden; }
       html.welcome-hold .shell { visibility: hidden; }
@@ -82,7 +82,7 @@
     <link rel="stylesheet" href="/shopper/phoneRetest11.css?v=retest-11" />
     <link rel="stylesheet" href="/shopper/phoneRetest12.css?v=retest-12" />
     <link rel="stylesheet" href="/guide.css?v=guide-1" />
-    <link rel="stylesheet" href="/shopper/launchPolish.css?v=launch-100e" />
+    <link rel="stylesheet" href="/shopper/launchPolish.css?v=launch-100f" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>

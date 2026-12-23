@@ -8,7 +8,7 @@ dialog.beta-gate {
   max-width: none;
   max-height: none;
   padding: 24px 18px calc(24px + var(--safe-bottom, 0px));
-  background: var(--bg, #f6f3f0);
+  background: var(--bg, #f7f8fa);
   color: var(--ink, #1c1917);
 }
 
@@ -18,7 +18,7 @@ dialog.beta-gate[open] {
 }
 
 dialog.beta-gate::backdrop {
-  background: var(--bg, #f6f3f0);
+  background: var(--bg, #f7f8fa);
 }
 
 .beta-gate-card {
@@ -56,7 +56,7 @@ dialog.beta-gate::backdrop {
   min-height: 48px;
   border-radius: 14px;
   border: 1px solid var(--line, #e4d9c8);
-  background: var(--bg, #f6f3f0);
+  background: var(--bg, #f7f8fa);
   color: inherit;
   font: inherit;
   padding: 10px 12px;
@@ -111,11 +111,11 @@ dialog.beta-gate::backdrop {
   object-fit: cover;
   border-radius: 12px;
   border: 1px solid var(--line, #e4d9c8);
-  background: var(--bg, #f6f3f0);
+  background: var(--bg, #f7f8fa);
 }
 
 .beta-ratings label:has(input:checked) {
-  background: var(--accent, #c4121c);
+  background: var(--accent, #181c24);
   color: var(--accent-ink, #fff);
   border-color: transparent;
 }
@@ -161,7 +161,7 @@ body.beta-gated dialog:not(#beta-gate) {
   padding: 12px 14px;
   border-radius: 18px;
   background: #1c1917;
-  color: #f6f3f0;
+  color: #f7f8fa;
   box-shadow: var(--shadow, none);
 }
 

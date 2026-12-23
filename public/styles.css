@@ -1,23 +1,24 @@
 :root {
   color-scheme: light;
-  --bg: #f6f3f0;
-  --bg-accent: #efeae6;
+  --bg: #f7f8fa;
+  --bg-accent: #eef1f5;
   --surface: #ffffff;
-  --ink: #1a1614;
-  --muted: #5c534c;
-  --line: #e4dbd4;
-  --accent: #c4121c;
+  --ink: #14181f;
+  --muted: #525b68;
+  --line: #dde2ea;
+  --accent: #181c24;
   --accent-ink: #ffffff;
-  --accent-soft: #fdecee;
-  --success: #0f7a45;
-  --success-soft: #e5f6ec;
-  --sale: #c2410c;
+  --accent-soft: #eff6ff;
+  --brand: #1d4ed8;
+  --success: #1d4ed8;
+  --success-soft: #eff6ff;
+  --sale: #b45309;
   --sale-ink: #ffffff;
-  --sale-soft: #ffedd5;
-  --mark: #fff1b8;
-  --glow: rgba(232, 18, 30, 0.1);
-  --backdrop: rgba(28, 24, 18, 0.45);
-  --shadow: 0 1px 2px rgba(40, 28, 12, 0.06), 0 12px 28px rgba(40, 28, 12, 0.08);
+  --sale-soft: #fef3c7;
+  --mark: #dbeafe;
+  --glow: rgba(29, 78, 216, 0.08);
+  --backdrop: rgba(15, 17, 21, 0.45);
+  --shadow: 0 1px 2px rgba(15, 17, 21, 0.05), 0 12px 28px rgba(15, 17, 21, 0.08);
   --radius: 18px;
   --font: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --display: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
@@ -37,24 +38,26 @@ body[data-step="shop"] {
 
 :root[data-resolved="dark"] {
   color-scheme: dark;
-  --bg: #161311;
-  --bg-accent: #1c1816;
-  --surface: #26211e;
-  --ink: #f6f1ec;
-  --muted: #c9bfb6;
-  --line: #3f3732;
-  --accent: #ff4d57;
-  --accent-ink: #1a0a0b;
-  --accent-soft: #3a1c1f;
-  --success: #5dcea0;
-  --success-soft: #1c3328;
-  --sale: #f0b27a;
-  --sale-ink: #2a1406;
-  --sale-soft: #3a2a1c;
-  --mark: #4a4324;
-  --glow: rgba(255, 77, 87, 0.12);
-  --backdrop: rgba(8, 6, 5, 0.66);
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --bg: #0f1115;
+  --bg-accent: #181c23;
+  --surface: #181c23;
+  --surface-2: #20252f;
+  --ink: #f3f4f6;
+  --muted: #a1a9b8;
+  --line: #2a303b;
+  --accent: #f3f4f6;
+  --accent-ink: #111318;
+  --accent-soft: #17253d;
+  --brand: #60a5fa;
+  --success: #60a5fa;
+  --success-soft: #17253d;
+  --sale: #fbbf24;
+  --sale-ink: #1a1204;
+  --sale-soft: #312511;
+  --mark: #1e3a5f;
+  --glow: rgba(96, 165, 250, 0.1);
+  --backdrop: rgba(5, 7, 10, 0.68);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
 }
 
 * { box-sizing: border-box; }
@@ -74,7 +77,7 @@ button, input, select { font: inherit; color: inherit; }
 ::selection { background: var(--accent-soft); color: var(--ink); }
 button { cursor: pointer; }
 img { max-width: 100%; display: block; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -2360,19 +2363,19 @@ dialog.sheet, dialog.profile-onboard {
 
 /* Phone test nine: contrast, sheets, and the review/in-store polish. */
 .drop-zone.drop-primary {
-  background: #c4121c;
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-ink);
   border: 0;
   min-height: 132px;
 }
 .drop-zone.drop-primary .drop-title,
-.drop-zone.drop-primary .muted { color: #ffffff; }
+.drop-zone.drop-primary .muted { color: var(--accent-ink); }
 :root[data-resolved="dark"] .drop-zone.drop-primary {
-  background: #ff6b73;
-  color: #1a0a0b;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 :root[data-resolved="dark"] .drop-zone.drop-primary .drop-title,
-:root[data-resolved="dark"] .drop-zone.drop-primary .muted { color: #1a0a0b; }
+:root[data-resolved="dark"] .drop-zone.drop-primary .muted { color: var(--accent-ink); }
 .zip-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .zip-choice {
   min-height: 44px; border-radius: 999px; border: 1px solid var(--line);
