@@ -326,7 +326,9 @@ async function readCache(cacheKey: string): Promise<{ products: BrowseProduct[];
   if (mongoose.connection.readyState !== 1) {
     return null;
   }
-  const doc = await CatalogCache.findOne({ cacheKey, expiresAt: { $gt: new Date() } }).lean<{
+  const doc = await CatalogCache.findOne({ cacheKey, expiresAt: { $gt: new Date() } })
+    .select("products warnings")
+    .lean<{
     products?: BrowseProduct[];
     warnings?: string[];
   } | null>();
@@ -531,6 +533,8 @@ export async function loadKnownProducts(hints?: { queries?: string[]; upcs?: str
   }
   if (mongoose.connection.readyState === 1) {
     const docs = await CatalogCache.find({ expiresAt: { $gt: new Date() } })
+      .select("products")
+      .limit(80)
       .lean<Array<{ products?: BrowseProduct[] }>>();
     for (const doc of docs) {
       if (!Array.isArray(doc.products)) {

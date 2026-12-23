@@ -381,7 +381,7 @@ const HEALTH_DEVICE =
   /\b(?:massage(?:\s+guns?|\s+chairs?)?|gua sha|shower chairs?|air purifiers?|sound machines?|white noise machines?|sleep masks?|hot\s*(?:&|and)\s*cold packs?|heating pads?)\b/i;
 
 const PET_ACCESSORY =
-  /\b(?:toys?|wheels?|aquarium|ornaments?|feeders?|collars?|leashes|crates?|costumes?)\b/i;
+  /\b(?:toys?|wheels?|aquarium|ornaments?|feeders?|collars?|leashes|crates?|costumes?|beds?|bowls?|fountains?|gates?|kennels?|carriers?|perch(?:es)?)\b/i;
 
 const PET_CONSUMABLE =
   /\b(?:dog|cat|pet|puppy|kitten)\s+(?:food|foods|treats?)\b|\b(?:dog|cat|pet|kitty)\s+litter\b|\b(?:dog|cat|pet|puppy|kitten|cedar|small animal)\s+bedding\b|\bcedar bedding\b|\bcat litter\b/i;
@@ -536,6 +536,8 @@ export function browseDepartment(categories: string[] | undefined, name: string,
   if (mapped.signal === "excluded") return "other";
   if (mapped.departmentId !== "other") return mapped.departmentId;
   const kept = (stored || "").trim().toLowerCase();
+  // A stale Pet row the mapper no longer keeps must not stay on the pet aisle.
+  if (kept === "pet") return "other";
   return kept && kept !== "other" ? kept : "other";
 }
 
@@ -670,6 +672,12 @@ function personalCareFromName(subcategory: "Health" | "Body", label: string): Ma
 function petNameOverride(name: string): MappedDepartment | null {
   if (/\blitter[-\s]*robot\b/i.test(name) || /\blitter\s*(?:box(?:es)?|mats?|genie|scoops?)\b/i.test(name)) {
     return null;
+  }
+  if (/\b(?:storage|containers?|bins?|canisters?|dispensers?|scoops?|bowls?|feeders?|fountains?)\b/i.test(name)) {
+    return null;
+  }
+  if (/\bmilk[-\s]*bones?\b|\bgreenies\b|\bdentastix\b|\bdental\s+(?:treats?|chews?|sticks?)\b/i.test(name)) {
+    return departmentFromName("pet", "pet-food", "Dog");
   }
   if (/\b(?:dog|puppy)\s+(?:foods?|treats?)\b/i.test(name)) {
     return departmentFromName("pet", "pet-food", "Dog");
@@ -875,6 +883,10 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (/\blitter[-\s]*robot\b/i.test(text)) {
     return { mapped: departmentFromName("other", "litter-robot"), blockHealth: true };
+  }
+  const denial = groceryScopeDenial(undefined, text);
+  if (denial === "milk-replacer" || denial === "lunch-box" || denial === "pet-gear" || denial === "toys") {
+    return { mapped: departmentFromName("other", denial), blockHealth: true };
   }
   if (looksLikeBook(text) && /\bgift (?:towers?|baskets?|sets?)\b/i.test(text)) {
     return { mapped: departmentFromName("other", "gift-book"), blockHealth: true };

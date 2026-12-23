@@ -41,6 +41,52 @@ describe("grocery scope rules", () => {
     assert.equal(mapToDepartment(["Frozen Movies"], "Frozen Movies").departmentId, "other");
     assert.equal(mapToDepartment(["Food/Frozen Foods"], "Frozen Peas").departmentId, "frozen");
   });
+
+  it("keeps grocery and baby consumables and drops milk replacer, lunch boxes, toys, and pet gear", () => {
+    const keep = [
+      { categories: ["Food/Dairy/Milk"], name: "Whole Milk" },
+      { categories: ["Food/Dairy"], name: "Goat Milk" },
+      { categories: ["Baby/Diapers"], name: "Pampers Swaddlers Diapers" },
+      { categories: ["Baby/Wipes"], name: "Huggies Baby Wipes" },
+      { categories: ["Baby/Formula"], name: "Similac Infant Formula" },
+      { categories: ["Baby/Baby Food"], name: "Gerber Baby Food Peas" },
+      { categories: ["Pets/Dog Food"], name: "Purina Dog Chow" },
+      { categories: ["Pets/Dog Treats"], name: "Milk-Bone Dog Treats" },
+      { categories: ["Pets/Cat Litter"], name: "Tidy Cats Clumping Litter" },
+      { categories: ["Pets/Dog Bedding"], name: "Vibrant Life Cedar Bedding" },
+      { categories: ["Deli"], name: "Lunchables Turkey and Cheddar" },
+      { categories: ["Household Essentials/Paper"], name: "Paper Lunch Bags" },
+      { categories: ["Household Essentials/Paper"], name: "Ziploc Sandwich Bags" },
+      { categories: ["Household Essentials/Paper"], name: "Bounty Paper Towels" },
+    ];
+    for (const row of keep) {
+      assert.equal(groceryScopeDenial(row.categories, row.name), null, row.name);
+      assert.notEqual(mapToDepartment(row.categories, row.name).departmentId, "other", row.name);
+    }
+
+    const drop = [
+      { categories: ["Pets/Farm Animal/Milk Replacer"], name: "Manna Pro Goat Milk Replacer", reason: "milk-replacer" },
+      { categories: ["Pet Care"], name: "PetAg Esbilac Puppy Milk Replacer Powder", reason: "milk-replacer" },
+      { categories: ["Pets"], name: "Foal Milk Replacer 8 lb", reason: "milk-replacer" },
+      { categories: ["Home/Kitchen"], name: "Bentgo Kids Lunch Box", reason: "lunch-box" },
+      { categories: ["Household Essentials"], name: "Rubbermaid Lunch Box", reason: "lunch-box" },
+      { categories: ["Toys"], name: "LEGO Classic Bricks", reason: null },
+      { categories: ["Pets/Dog Toys"], name: "Chuckit Ultra Ball Dog Toy", reason: "toys" },
+      { categories: ["Pets"], name: "Kong Classic Dog Toy", reason: "toys" },
+      { categories: ["Pets/Dog Beds"], name: "Orthopedic Dog Bed", reason: "pet-gear" },
+      { categories: ["Pets"], name: "PetSafe Drinkwell Fountain", reason: "pet-gear" },
+      { categories: ["Pets"], name: "IRIS USA Dog Food Storage Container", reason: "pet-gear" },
+    ];
+    for (const row of drop) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      assert.equal(mapped.departmentId, "other", row.name);
+      if (row.reason) {
+        assert.equal(groceryScopeDenial(row.categories, row.name), row.reason, row.name);
+      }
+    }
+    assert.equal(mapToDepartment(["Pets"], "Greenies Dental Treats").departmentId, "pet");
+    assert.equal(mapToDepartment(undefined, "Milk Bone Soft Chews").departmentId, "pet");
+  });
 });
 
 describe("isGroceryUpc", () => {

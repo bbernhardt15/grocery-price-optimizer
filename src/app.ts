@@ -5,7 +5,8 @@ import { commitSha } from "./buildInfo";
 import cors from "cors";
 import { observabilityResponse } from "./observability/config";
 import { scrubString } from "./observability/scrub";
-import { initSentry, setupSentryExpress } from "./observability/sentry";
+import { requestTimingLog } from "./observability/requestLog";
+import { captureServerException, initSentry, setupSentryExpress } from "./observability/sentry";
 import optimizeListRouter from "./routes/optimizeList";
 import shopperConfigRouter from "./routes/shopperConfig";
 import catalogRouter from "./routes/catalog";
@@ -33,6 +34,7 @@ const app = express();
 const publicDir = path.join(__dirname, "..", "public");
 
 app.use(cors());
+app.use(requestTimingLog);
 const jsonSmall = express.json({ limit: "100kb" });
 const jsonMedia = express.json({ limit: "8mb" });
 app.use((req, res, next) => {
@@ -326,6 +328,7 @@ const onError: ErrorRequestHandler = (err, req, res, next) => {
   }
   const safe = status >= 500 ? "Something went wrong" : "Request failed";
   if (status >= 500) {
+    captureServerException(err);
     const message = err instanceof Error ? err.message : "Unhandled error";
     console.error(`Request failed: ${scrubString(message)}`);
   }

@@ -19,6 +19,19 @@ describe("Product schema", () => {
     assert.ok(cacheIndex, "expected a compound index on { name: 1, updatedAt: -1 }");
   });
 
+  it("indexes store, upc, productId, and location price lookups", () => {
+    const indexes = Product.schema.indexes();
+    const has = (expected: Record<string, number>) =>
+      indexes.some(([fields]) =>
+        Object.entries(expected).every(([key, value]) => fields[key] === value) &&
+        Object.keys(fields).length === Object.keys(expected).length
+      );
+    assert.ok(has({ storeName: 1, upc: 1, updatedAt: -1 }), "store+upc+updatedAt");
+    assert.ok(has({ storeName: 1, productId: 1, updatedAt: -1 }), "store+productId+updatedAt");
+    assert.ok(has({ upc: 1, updatedAt: -1 }), "upc+updatedAt");
+    assert.ok(has({ storeName: 1, locationId: 1, price: 1 }), "store+location+price");
+  });
+
   it("stores live vs weekly-ad vs seed priceSource so demo rows are not treated as live cache", () => {
     const path = Product.schema.path("priceSource");
     assert.ok(path);

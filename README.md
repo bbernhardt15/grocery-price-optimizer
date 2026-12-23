@@ -109,12 +109,13 @@ Recommended: a second service so the crawl is not tied to web deploys. One servi
    - Optional list import: leave the import variables unset and paste, file upload, public share links, on-device speech, and the share sheet still work. The ask box then says smart parsing is off and uses basic matching. Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` (or the `IMPORT_` copies) to turn on photo reading, server transcription, smarter parsing, and suggestions. `GET /api/health` returns `{ ai, vision, speech }` and no secrets. Caps default to 30 model calls per shopper per day and 400 for the whole process. See [docs/IMPORT.md](docs/IMPORT.md).
    - `FLIPP_ENABLED=true` on the web service so Target, Aldi, and the other mapped circulars load for a shopper ZIP. Do not set it only on the ingest worker. Leave `FLIPP_ACCESS_TOKEN` empty unless Flipp issued a FlyerKit token. See “Verify weekly ads (Railway)” below.
 3. **New service** (empty start command override):
-   - Start command: `npm run ingest`
+   - Start command: `npm run worker` (or `npm run ingest`)
    - `CATALOG_INGEST_ENABLED=true`
    - Same `MONGO_URL` and the same Walmart and Kroger keys.
    - Do not set `PORT` handling; the process does not serve HTTP. It loops until Railway sends SIGTERM, then the next boot resumes the checkpoint.
+   - On the **web** service, set `RUN_INGEST_IN_WEB=false` or `INGEST_MODE=worker` so the API process does not also start the scheduler. Leave those unset to keep the current single-process behavior.
 4. Optional on that worker: `WALMART_INGEST_DAILY_BUDGET`, `KROGER_INGEST_DAILY_BUDGET`, `KROGER_LOCATION_DAILY_BUDGET`, `WALMART_INGEST_MIN_INTERVAL_MS`, `KROGER_INGEST_MIN_INTERVAL_MS`, `CATALOG_INGEST_INTERVAL_SECONDS` (20), `CATALOG_INGEST_BATCH_CALLS` (4), `CATALOG_MATCH_LOOKUP_SHARE` (0.5), `CATALOG_REFRESH_SHARE` (0.3, Walmart fallback), `CATALOG_REFRESH_SHARE_WALMART` (falls back to `CATALOG_REFRESH_SHARE`), `CATALOG_REFRESH_SHARE_KROGER` (0.6), `CATALOG_MATCH_RETRY_DAYS` (14), `WALMART_LOOKUP_BATCH` (20), `CATALOG_STALE_DISCOVERY_SHARE` (0.15), `CATALOG_STALE_LOOKUP_SHARE` (0.15), `CATALOG_SEED_ZIPS`, `CATALOG_MAX_PRODUCTS`, `CATALOG_MAX_OFFERS`, `CATALOG_STALE_DAYS`, `CATALOG_DISCONTINUE_DAYS`, `CATALOG_REFRESH_HOURS`, `WALMART_INGEST_ENABLED`, `KROGER_INGEST_ENABLED`.
-5. Single-service alternative: set `CATALOG_INGEST_ENABLED=true` on the web service only. `src/index.ts` starts an in-process timer. A Mongo lock stops a second replica from crawling at the same time. Checkpoints still resume after a restart.
+5. Single-service alternative: set `CATALOG_INGEST_ENABLED=true` on the web service only. `src/index.ts` starts an in-process timer unless `RUN_INGEST_IN_WEB=false` or `INGEST_MODE=worker`. A Mongo lock stops a second replica from crawling at the same time. Checkpoints still resume after a restart.
 6. Progress: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://grocery-price-optimizer-production.up.railway.app/api/admin/catalog/status`  
    The JSON has counts per store and department, `counts.masters` (local Walmart keys, Kroger-only, Walmart UPC, merged), `counts.refreshQueue` and `counts.refreshedToday` (stale offers still waiting, and how many prices refresh wrote today), `refresh.callsToday` and `refresh.attemptedToday` (refresh HTTP calls and offers asked about, per source; a Walmart batch is one call), `refresh.batchSize`, `match.queue` (masters still waiting on a Walmart or Kroger lookup), `match.hitRate` (today's hits, attempts, and misses), `match.cooldowns`, `match.holds`, `match.mergedToday`, `refresh.share`, `refresh.staleRatio`, `refresh.mode`, and `refresh.effective` (per-store refresh and lookup shares actually used), checkpoint phase, `budget.walmart.used` / `limit` (and the same for Kroger), `cooldownUntil` after a 429, and `errors[]` with provider, status, params, body, rate-limit headers, and timestamp. `shopperZips` is real demand (`hits` > 0). `seedZips` and `seedLocations` are the configured metros. The route returns 503 until `ADMIN_TOKEN` is set and 401 when the token is wrong.
    The next lookup batch, without spending a call: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://grocery-price-optimizer-production.up.railway.app/api/admin/catalog/match-queue`
@@ -134,7 +135,10 @@ Recommended: a second service so the crawl is not tied to web deploys. One servi
    - Optional, and only after a later status check shows UPC masters for items that still have a `local:` duplicate. The crawl itself renames `local:walmart:{itemId}` onto the UPC when it sees the item again, so this delete is not required for that upgrade. Rows that still have no UPC are kept:  
      `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"confirm":"drop-shadow-local-keys"}' https://grocery-price-optimizer-production.up.railway.app/api/admin/catalog/drop-shadow-local-keys`
    - Optional: zero the old inflated `calls` / `upserted` counters (the crawl position is kept):  
-     `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"confirm":"reset-run-counters"}' https://grocery-price-optimizer-production.up.railway.app/api/admin/catalog/reset-run-counters`  
+     `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"confirm":"reset-run-counters"}' https://grocery-price-optimizer-production.up.railway.app/api/admin/catalog/reset-run-counters`
+   - Dry-run the grocery-scope cleanup after this deploy. It counts milk replacer, lunch boxes, toys, pet gear, and the other out-of-scope rows. Nothing is written unless `--apply` is passed, and apply still needs approval:
+     `npm run scope:cleanup`
+     After the dry-run counts look right: `npm run scope:cleanup -- --apply`  
    ZIP 10001 was stored as location `01400441`, which is the demo id the old lookup used when Locations failed. The next location pass will not substitute that id. This cycle keeps the saved locations until it finishes or you start a new cycle.
 
    From PowerShell, set the token and call the same admin routes. `Invoke-RestMethod` sends the bearer token in a header. POST bodies are a JSON string:
@@ -523,7 +527,7 @@ Routes:
 
 ## Crash reporting (Sentry)
 
-Sentry is off until `SENTRY_DSN` is set. With that variable empty, the server does not call `Sentry.init`, the shopper page does not download the SDK, and source map upload does not run. No DSN means no crash reports.
+Sentry is off until `SENTRY_DSN` is set. With that variable empty, the server does not call `Sentry.init`, the shopper page does not download the SDK, and source map upload does not run. No DSN means no crash reports. Railway showed no Sentry events while the DSN was unset, and Express 4 does not turn a rejected async route into an error middleware call, so those failures never reached Sentry even after a DSN is added. The server now logs one JSON request line per `/api` response (`method`, route template, `status`, `durationMs`; no query string) and warns when a request takes 1000 ms or more. Unhandled rejections, uncaught exceptions, Express 5xx, and `/api/catalog/browse` failures are captured when the DSN is set.
 
 When it is set, three places report:
 

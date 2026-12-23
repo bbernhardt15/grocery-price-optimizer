@@ -42,6 +42,9 @@ const FOOD_AISLES = new Set([
 
 const MASTER_FIELDS = "key upc name brand imageUrls departmentId subcategory categoryPaths size familyKey familyName variantLabel";
 
+/** Live shelf rows. `$in` can use the status indexes; `$ne: discontinued` cannot. */
+const LIVE_STATUS = { $in: ["active", "stale"] as Array<"active" | "stale"> };
+
 function nameGuard(departmentId?: string): Record<string, unknown> {
   const food = !departmentId || departmentId === "all" || FOOD_AISLES.has(departmentId);
   return { name: { $not: food ? MISFILED_GROCERY_NAME : /^\s*\*+\s*discontinued/i } };
@@ -52,7 +55,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   const config = ingestConfig();
   const limit = Math.max(24, Math.min(config.browseScan, Math.floor(maxScan ?? config.browseScan)));
   const tokens = tokensOf(scope.query ?? "");
-  const visible = { status: { $ne: "discontinued" as const }, outOfScope: { $ne: true }, ...nameGuard(scope.departmentId) };
+  const visible = { status: LIVE_STATUS, outOfScope: { $ne: true }, ...nameGuard(scope.departmentId) };
   const department = departmentClause(scope.departmentId);
   if (tokens.length > 0) {
     try {
@@ -124,20 +127,23 @@ export async function readRecordsByUpc(upcs: string[]): Promise<RawCatalogRecord
   if (mongoose.connection.readyState !== 1) return [];
   const codes = [...new Set(upcs.map((upc) => upc.replace(/\D/g, "")).filter((upc) => upc.length >= 8 && upc.length <= 14))].slice(0, 80);
   if (!codes.length) return [];
-  const masters = await CatalogMaster.find({ upc: { $in: codes }, status: { $ne: "discontinued" }, outOfScope: { $ne: true } })
+  const masters = await CatalogMaster.find({ upc: { $in: codes }, status: LIVE_STATUS, outOfScope: { $ne: true } })
     .limit(80)
+    .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc[]>();
   if (!masters.length) return [];
   const offers = await CatalogOffer.find({
     productKey: { $in: masters.map((master) => master.key) },
-    status: { $ne: "discontinued" },
+    status: LIVE_STATUS,
     outOfScope: { $ne: true },
-  }).lean<CatalogOfferDoc[]>();
+  })
+    .select(OFFER_FIELDS)
+    .lean<CatalogOfferDoc[]>();
+  const byKey = new Map(masters.map((master) => [master.key, master]));
   const records: RawCatalogRecord[] = [];
-  for (const master of masters) {
-    for (const offer of offers) {
-      if (offer.productKey === master.key) records.push(recordFrom(master, offer));
-    }
+  for (const offer of offers) {
+    const master = byKey.get(offer.productKey);
+    if (master) records.push(recordFrom(master, offer));
   }
   return records;
 }
@@ -157,7 +163,7 @@ export async function readStoredRecords(scope: {
   let capped = masters.length >= limit;
   if (scope.departmentId === "personal-care" && !scope.query) {
     const health = await CatalogMaster.find({
-      status: { $ne: "discontinued" },
+      status: LIVE_STATUS,
       outOfScope: { $ne: true },
       departmentId: { $in: [...FOOD_AISLES] },
       name: MISFILED_GROCERY_NAME,
@@ -179,7 +185,7 @@ export async function readStoredRecords(scope: {
   const keys = masters.map((master) => master.key);
   const offers = await CatalogOffer.find({
     productKey: { $in: keys },
-    status: { $ne: "discontinued" },
+    status: LIVE_STATUS,
     outOfScope: { $ne: true },
   })
     .select(OFFER_FIELDS)
@@ -222,11 +228,15 @@ export async function readStoredById(id: string): Promise<RawCatalogRecord[]> {
     return [];
   }
   const key = id.startsWith("upc:") ? id.slice(4) : id;
-  const master = await CatalogMaster.findOne({ key, status: { $ne: "discontinued" }, outOfScope: { $ne: true } }).lean<CatalogMasterDoc | null>();
+  const master = await CatalogMaster.findOne({ key, status: LIVE_STATUS, outOfScope: { $ne: true } })
+    .select(MASTER_FIELDS)
+    .lean<CatalogMasterDoc | null>();
   if (!master) {
     return [];
   }
-  const offers = await CatalogOffer.find({ productKey: key, status: { $ne: "discontinued" }, outOfScope: { $ne: true } }).lean<CatalogOfferDoc[]>();
+  const offers = await CatalogOffer.find({ productKey: key, status: LIVE_STATUS, outOfScope: { $ne: true } })
+    .select(OFFER_FIELDS)
+    .lean<CatalogOfferDoc[]>();
   return offers.map((offer) => recordFrom(master, offer));
 }
 
@@ -250,7 +260,7 @@ export async function storedLineProducts(
   const offers = await CatalogOffer.find({
     productKey: { $in: matched.map((master) => master.key) },
     storeName,
-    status: { $ne: "discontinued" },
+    status: LIVE_STATUS,
     outOfScope: { $ne: true },
     ...(storeName.toLowerCase() === "kroger" && locationId ? { locationId } : {}),
   }).lean<CatalogOfferDoc[]>();
