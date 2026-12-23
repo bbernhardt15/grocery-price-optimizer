@@ -21,8 +21,8 @@
       ]
     }
   },
-  "background_color": "#f6f1e7",
-  "theme_color": "#0e7a45",
+  "background_color": "#f6f3f0",
+  "theme_color": "#e8121e",
   "icons": [
     {
       "src": "/icons/gitter-icon-192.png",

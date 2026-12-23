@@ -1,23 +1,45 @@
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/nunito-500.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/nunito-700.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/nunito-800.ttf") format("truetype");
+}
+
 :root {
   color-scheme: light;
-  --bg: #f4efe6;
-  --surface: #fffdfb;
-  --ink: #1c1917;
-  --muted: #5c5348;
-  --line: #e4d9c8;
-  --accent: #0e7a45;
-  --font: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --display: "Iowan Old Style", Palatino, Georgia, serif;
+  --bg: #f6f3f0;
+  --surface: #ffffff;
+  --ink: #1a1614;
+  --muted: #5c534c;
+  --line: #e4dbd4;
+  --accent: #c4121c;
+  --font: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --display: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #1c221e;
-    --surface: #24302a;
-    --ink: #f3efe6;
-    --muted: #c3baac;
-    --line: #3d463f;
-    --accent: #7dcea0;
+    --bg: #161311;
+    --surface: #26211e;
+    --ink: #f6f1ec;
+    --muted: #c9bfb6;
+    --line: #3a332e;
+    --accent: #ff4d57;
   }
 }
 * { box-sizing: border-box; }

@@ -25,7 +25,7 @@ const coupons = readFileSync(new URL("../../public/shopper/coupons.js", import.m
 
 describe("ninth phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v99/);
+    assert.match(sw, /grocery-gitter-shell-v100/);
   });
 
   it("suggests nearby ZIPs and does not trust one census code", () => {
@@ -44,10 +44,10 @@ describe("ninth phone test", () => {
   });
 
   it("keeps the Teach Gitter drop card high contrast", () => {
-    assert.match(css, /\.drop-zone\.drop-primary[\s\S]*background: #0e7a45/);
+    assert.match(css, /\.drop-zone\.drop-primary[\s\S]*background: #c4121c/);
     assert.match(css, /\.drop-zone\.drop-primary \.drop-title,\s*\.drop-zone\.drop-primary \.muted \{ color: #ffffff; \}/);
-    assert.match(css, /data-resolved="dark"\] \.drop-zone\.drop-primary[\s\S]*background: #d8ffe8/);
-    assert.match(css, /color: #102117/);
+    assert.match(css, /data-resolved="dark"\] \.drop-zone\.drop-primary[\s\S]*background: #ff6b73/);
+    assert.match(css, /color: #1a0a0b/);
   });
 
   it("offers Cheapest of my picks when several brands are selected", () => {

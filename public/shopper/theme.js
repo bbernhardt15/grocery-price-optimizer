@@ -2,8 +2,8 @@ export const THEME_KEY = "gg-theme";
 
 /** Browser chrome and the first paint. Dark is a warm charcoal, not pure black. */
 export const THEME_COLOR = {
-  light: "#0e7a45",
-  dark: "#1c221e",
+  light: "#f6f3f0",
+  dark: "#161311",
 };
 
 /** @param {string | null | undefined} value */

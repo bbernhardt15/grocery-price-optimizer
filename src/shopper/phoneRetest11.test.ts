@@ -29,7 +29,7 @@ const importer = readFileSync(new URL("../../public/shopper/import.js", import.m
 
 describe("eleventh phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v99/);
+    assert.match(sw, /grocery-gitter-shell-v100/);
   });
 
   it("keeps the Grocery Gitter wordmark in the header flow", () => {
@@ -413,7 +413,7 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
       });
       await page.waitForFunction(() => {
         const active = document.querySelector('.step-bar button[aria-current="step"]');
-        return Boolean(active && getComputedStyle(active).backgroundColor !== "rgb(229, 246, 236)");
+        return Boolean(active && getComputedStyle(active).backgroundColor !== "rgb(253, 236, 238)");
       });
       const dark = await measureChrome(page);
       assert.notEqual(dark.activeBg, light.activeBg);

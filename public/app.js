@@ -1159,6 +1159,37 @@ function openPastTrips() {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
+function summaryLinePrice(entry) {
+  const quantity = Math.max(1, Math.floor(Number(entry?.quantity) || 1));
+  const view = currentTrip();
+  const title = listItemTitle(entry.product).title.trim().toLowerCase();
+  const name = String(entry.product?.name || entry.product?.familyName || entry.product?.catalogName || "")
+    .trim()
+    .toLowerCase();
+  const id = String(entry.itemId || entry.product?.id || "")
+    .trim()
+    .toLowerCase();
+  for (const store of view?.stores || []) {
+    for (const item of store.items || []) {
+      const keys = [item.lineId, item.query, item.name, item.title, item.productId, item.id]
+        .map((value) => String(value || "").trim().toLowerCase())
+        .filter(Boolean);
+      const hit = keys.includes(title) || (name && keys.includes(name)) || (id && keys.includes(id));
+      if (!hit) continue;
+      const unit = Number(item.price);
+      const plannedQty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+      const amount =
+        plannedQty === quantity && Number(item.itemTotal) > 0
+          ? Number(item.itemTotal)
+          : Number.isFinite(unit) && unit > 0
+            ? unit * quantity
+            : 0;
+      if (amount > 0) return Math.round(amount * 100) / 100;
+    }
+  }
+  return catalogTripEstimate([entry]).total;
+}
+
 function openTripSummary() {
   const dialog = $("trip-summary");
   const host = $("trip-summary-body");
@@ -1168,12 +1199,13 @@ function openTripSummary() {
     host.innerHTML = `<p class="muted">Nothing in this trip yet.</p>`;
   } else {
     const catalog = catalogTripEstimate(rows);
-    const total = Number(lastBarTotal) > 0 ? lastBarTotal : catalog.total;
+    const lineTotal = rows.reduce((sum, entry) => sum + summaryLinePrice(entry), 0);
+    const total = Number(lastBarTotal) > 0 ? lastBarTotal : lineTotal > 0 ? lineTotal : catalog.total;
     host.innerHTML = `<ul class="trip-summary-list">${rows
       .map((entry) => {
         const id = entry.itemId || entry.product?.id || "";
         const title = listItemTitle(entry.product).title;
-        const price = catalogTripEstimate([entry]).total;
+        const price = summaryLinePrice(entry);
         return `<li>
           <span>${escapeHtml(title)}</span>
           <span>${price > 0 ? escapeHtml(money(price)) : ""}</span>
@@ -1185,7 +1217,7 @@ function openTripSummary() {
           <button type="button" class="text-btn" data-summary-remove="${escapeHtml(id)}">Remove</button>
         </li>`;
       })
-      .join("")}</ul><p class="value-paid"><span>Estimated total</span><strong>${total > 0 ? escapeHtml(money(total)) : ""}</strong></p>`;
+      .join("")}</ul>${total > 0 ? `<p class="value-paid"><span>Estimated total</span><strong>${escapeHtml(money(total))}</strong></p>` : ""}`;
   }
   if (!dialog.open) dialog.showModal();
 }

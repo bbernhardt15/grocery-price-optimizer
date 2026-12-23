@@ -152,7 +152,7 @@ dialog.profile-onboard[data-step="receipts"] .drop-zone.drop-hero input {
   to { stroke-dashoffset: 0; }
 }
 :root[data-resolved="dark"] .read-beat-count { color: var(--ink); }
-:root[data-resolved="dark"] .read-beat-ring { color: #d8ffe8; }
+:root[data-resolved="dark"] .read-beat-ring { color: #ff6b73; }
 
 .summary-row .rule-pill,
 .learned-row .rule-pill,
@@ -203,8 +203,8 @@ dialog.profile-onboard[data-step="receipts"] .drop-zone.drop-hero input {
 }
 :root[data-resolved="dark"] .summary-row .rule-pill,
 :root[data-resolved="dark"] .learned-row .rule-pill,
-:root[data-resolved="dark"] .rule-pill { background: #d8ffe8; color: #102117; }
-:root[data-resolved="dark"] .rule-pill-brands { background: #1c221e; color: #f3efe6; }
+:root[data-resolved="dark"] .rule-pill { background: #ff6b73; color: #1a0a0b; }
+:root[data-resolved="dark"] .rule-pill-brands { background: #161311; color: #f6f1ec; }
 
 .trip-add-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .trip-add-tools button { min-height: 44px; }
@@ -234,7 +234,7 @@ dialog.profile-onboard[data-step="receipts"] .drop-zone.drop-hero input {
   box-shadow: var(--shadow);
 }
 .trip-jump[hidden] { display: none !important; }
-:root[data-resolved="dark"] .trip-jump { background: #d8ffe8; color: #102117; }
+:root[data-resolved="dark"] .trip-jump { background: #ff6b73; color: #1a0a0b; }
 
 .list-row:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
 .list-row:not(:has(img)) .list-copy,
@@ -261,6 +261,6 @@ dialog.profile-onboard[data-step="receipts"] .drop-zone.drop-hero input {
   color: var(--accent-ink);
 }
 :root[data-resolved="dark"] .list-alert-toggle:has(input:checked) .alert-state[data-on] {
-  background: #d8ffe8;
-  color: #102117;
+  background: #ff6b73;
+  color: #1a0a0b;
 }

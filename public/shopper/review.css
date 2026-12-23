@@ -86,7 +86,7 @@ body[data-step="plan"] .savings-card {
 .cart-coupon-lead { font-size: 1.05rem; }
 .cart-coupon-lead { margin: 0; font-weight: 750; }
 .cart-coupon-honest { margin: 0; color: var(--muted); }
-.cart-coupon-link { min-height: 44px; display: inline-flex; align-items: center; font-weight: 750; }
+.cart-coupon-link { min-height: 44px; display: inline-flex; align-items: center; font-weight: 750; color: var(--accent); }
 .review-checkout .handoff-btn,
 .kroger-card [data-kroger-send],
 #kroger-send,
@@ -102,7 +102,7 @@ body[data-step="plan"] .savings-card {
 [data-plan-panel][hidden] { display: none !important; }
 .plan-status { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
 .plan-status-line { margin: 0; font-weight: 750; }
-.plan-savings-line { margin: 0 0 8px; font-weight: 750; color: var(--accent); }
+.plan-savings-line { margin: 0 0 8px; font-weight: 750; color: var(--success, #0f7a45); }
 .coverage-note { margin: 0 0 8px; color: var(--muted); font-weight: 650; }
 .review-store-head {
   display: flex;

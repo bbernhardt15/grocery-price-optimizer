@@ -275,7 +275,7 @@ for (const size of [
     await unlock(page);
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await expect(page.locator("#usuals-count")).toHaveText("1");
-    await expect(page.locator("#app-version")).toContainText("v99");
+    await expect(page.locator("#app-version")).toContainText("v100");
     await page.locator("#menu-open").click();
     await expect(page.locator("#app-version")).toBeVisible();
   });
@@ -386,7 +386,7 @@ for (const size of [
       const bar = getComputedStyle(document.querySelector(".topbar") as Element).backgroundColor;
       return { bg, bar };
     });
-    expect(painted.bg === "rgb(244, 239, 230)" || painted.bg === "rgb(28, 34, 30)").toBe(true);
+    expect(painted.bg === "rgb(246, 243, 240)" || painted.bg === "rgb(22, 19, 17)").toBe(true);
     expect(painted.bar).not.toBe("rgba(0, 0, 0, 0)");
     await page.locator("#list-toggle").evaluate((node) => (node as HTMLButtonElement).click());
     await expect(page.locator("[data-star-item]")).toBeVisible();
@@ -621,7 +621,7 @@ for (const size of [
     });
     await unlock(page);
     await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toHaveText(/^v99 · [0-9a-f]{7}$/i);
+    await expect(page.locator("#app-version")).toHaveText(/^v100 · [0-9a-f]{7}$/i);
   });
 
   test(`the receipt cart moves as reading progresses at ${size.width}x${size.height}`, async ({ page }) => {
