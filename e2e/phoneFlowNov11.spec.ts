@@ -2,6 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+/** Keep coupon fixtures ahead of the shopper calendar so they do not expire. */
+function futureCouponDay(daysAhead = 30): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 async function unlock(page: Page) {
   await page.goto("/");
   const invite = page.locator("#beta-code").first();
@@ -222,7 +232,7 @@ for (const size of sizes) {
         contentType: "application/json",
         body: JSON.stringify({
           source: "screenshot",
-          coupon: { storeName: "Kroger", itemName: "Whole Milk", kind: "dollars", amount: 1, expiresOn: "2026-12-01", gaps: [] },
+          coupon: { storeName: "Kroger", itemName: "Whole Milk", kind: "dollars", amount: 1, expiresOn: futureCouponDay(), gaps: [] },
         }),
       });
     });
