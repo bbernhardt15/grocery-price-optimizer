@@ -7,7 +7,7 @@ export function normalizeKrogerLabel(value: string | undefined): string {
 }
 
 const COMMODITY_DEPARTMENT = new Set(["produce", "meat-seafood", "bakery"]);
-/** Words that do not change which product it is. Organic, size, and trim are not noise. */
+/** Words that do not change which product it is. Organic, weight, count, and trim are not noise. */
 const COMMODITY_NOISE = new Set([
   "fresh",
   "the",
@@ -15,15 +15,9 @@ const COMMODITY_NOISE = new Set([
   "each",
   "approx",
   "approximately",
-  "lb",
-  "lbs",
-  "oz",
-  "ct",
   "bag",
   "bunch",
   "loaf",
-  "pk",
-  "pack",
 ]);
 
 function stemToken(token: string): string {
@@ -34,30 +28,65 @@ function stemToken(token: string): string {
 
 /**
  * Significant words on a produce, meat, or bakery name.
- * A quantity such as "3 lb" is dropped. A lean percentage such as "93" stays.
- * Organic, large/medium/small, and cut or trim words stay, so both sides must carry them.
+ * A quantity such as "3 lb" stays as `3lb`, so a 3 lb bag does not bind to an each item.
+ * A lean percentage such as "93" stays. Organic, large/medium/small, and cut or trim
+ * words stay, so both sides must carry them.
  */
 function commodityTokens(name: string): string[] {
   let text = normalizeKrogerLabel(name).replace(/\bbone in\b/g, "bonein");
-  text = text.replace(/\b\d+(?:\.\d+)?\s*(?:lb|lbs|oz|ct|pk|pack)\b/g, " ");
+  text = text.replace(/\b(\d+(?:\.\d+)?)\s*(lb|lbs|oz|ct|pk|pack)\b/g, "$1$2");
   return text
     .split(/\s+/)
     .map(stemToken)
     .filter((token) => token && !COMMODITY_NOISE.has(token));
 }
 
+/** Prepared or packaged forms that are not the fresh commodity. */
+const COMMODITY_REJECT = new Set([
+  "chip",
+  "chips",
+  "bread",
+  "muffin",
+  "cookie",
+  "cake",
+  "juice",
+  "sauce",
+  "soup",
+  "nugget",
+  "nuggets",
+  "tender",
+  "tenders",
+  "patty",
+  "patties",
+  "sausage",
+  "broth",
+  "stock",
+  "dried",
+  "canned",
+  "frozen",
+  "smoked",
+  "deli",
+]);
+
 /**
  * Produce, meat, and bakery may ignore brand, but the products have to be the same item.
  * Extra Kroger words are allowed only when they are noise (fresh, each, a unit, loaf).
  * Organic must match organic. A size, cut, trim, or lean percentage on either side
- * has to be on the other side too.
+ * has to be on the other side too. A packaged form (chips, bread, nuggets) does not
+ * bind to the fresh commodity.
  */
 export function krogerCommodityBinds(catalogName: string, recordName: string): boolean {
   const left = commodityTokens(catalogName);
   const right = commodityTokens(recordName);
   if (left.length === 0 || right.length === 0 || left.length !== right.length) return false;
-  const seen = new Set(right);
-  return left.every((token) => seen.has(token));
+  const leftSet = new Set(left);
+  const rightSet = new Set(right);
+  if (left.some((token) => COMMODITY_REJECT.has(token)) !== right.some((token) => COMMODITY_REJECT.has(token))) {
+    return false;
+  }
+  if ([...leftSet].some((token) => COMMODITY_REJECT.has(token) && !rightSet.has(token))) return false;
+  if ([...rightSet].some((token) => COMMODITY_REJECT.has(token) && !leftSet.has(token))) return false;
+  return left.every((token) => rightSet.has(token));
 }
 
 /**
@@ -77,5 +106,21 @@ export function krogerTermBinds(
   if (brandA && brandA === brandB && nameA && nameA === nameB) return true;
   const department = catalog.departmentId?.trim().toLowerCase() ?? "";
   if (!COMMODITY_DEPARTMENT.has(department)) return false;
+  const recordDepartment = mapCommodityDepartment(record.name);
+  if (recordDepartment && recordDepartment !== department) return false;
   return krogerCommodityBinds(catalog.name, record.name);
+}
+
+function mapCommodityDepartment(name: string): string | null {
+  const lower = normalizeKrogerLabel(name);
+  if (/\b(banana|apple|lettuce|onion|potato|avocado|pepper|berry|berries|cilantro|tomato|grape)s?\b/.test(lower)) {
+    return "produce";
+  }
+  if (/\b(chicken|beef|steak|pork|salmon|shrimp|turkey|ribeye|sirloin)\b/.test(lower)) {
+    return "meat-seafood";
+  }
+  if (/\b(bread|bagel|tortilla|bun|roll)s?\b/.test(lower)) {
+    return "bakery";
+  }
+  return null;
 }

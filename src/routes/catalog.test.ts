@@ -102,6 +102,8 @@ describe("GET /api/search-catalog", () => {
     ];
     const recovered = await fetch(`${origin}/api/search-catalog?query=eggs&zip=45202`);
     assert.equal(recovered.status, 200);
+    const inArea = await fetch(`${origin}/api/search-catalog?query=milk&zip=45103`);
+    assert.equal(inArea.status, 200);
     const recoveredBody = (await recovered.json()) as Array<{ name: string }>;
     assert.equal(recoveredBody[0].name, "Eggs");
   });

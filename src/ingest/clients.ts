@@ -2,6 +2,7 @@ import { rawFromCatalogProduct } from "../catalog/providers/fromCatalogProduct";
 import type { RawCatalogRecord } from "../catalog/types";
 import type { CatalogProduct } from "../optimizeGroceryList";
 import { krogerService } from "../krogerService";
+import { buildKrogerSearchTerm } from "../krogerSearchTerm";
 import { krogerApiConfigured } from "../pricing/krogerProvider";
 import { walmartPricingProvider } from "../pricing/walmartProvider";
 
@@ -98,8 +99,9 @@ export function krogerProductsClient(): KrogerCatalogClient {
       return krogerLookupRecords(page.products, locationId, page.returned);
     },
     async lookupTerm(term, locationId) {
+      const cleaned = buildKrogerSearchTerm(term) || term.trim();
       const page = await krogerService.searchProductsPage({
-        term,
+        term: cleaned,
         locationId,
         start: 0,
         limit: 8,

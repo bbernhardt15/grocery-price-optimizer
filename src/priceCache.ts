@@ -20,7 +20,7 @@ import type {
   StorePricingReport,
 } from "./pricing/types";
 import { StorePricingError } from "./pricing/types";
-import { productSearchAttempts } from "./productSearchQuery";
+import { groceryWordTokens, nameContainsAllTokens, productSearchAttempts } from "./productSearchQuery";
 import { ingestConfig } from "./ingest/config";
 import { storedLineProducts } from "./ingest/readStore";
 import { upsertCatalogRecords } from "./ingest/upsert";
@@ -235,14 +235,18 @@ async function searchWithProvider(
   upc?: string
 ): Promise<CatalogProduct[]> {
   const locationId = krogerLocationId(storeName, krogerStoreId);
+  const required = groceryWordTokens(itemName).filter((token) => !/^(cereal|food|foods|snack|snacks)$/i.test(token));
   for (const term of productSearchAttempts(itemName)) {
     const rows = await provider.searchProducts(term, {
       zipCode,
       locationId,
       ...(upc ? { upc } : {}),
     });
-    if (rows.length > 0) {
-      return rows.map((product) => ({
+    const kept = required.length
+      ? rows.filter((product) => nameContainsAllTokens(`${product.brand} ${product.name}`, required))
+      : rows;
+    if (kept.length > 0) {
+      return kept.map((product) => ({
         ...product,
         storeName,
         priceSource:

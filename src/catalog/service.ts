@@ -219,20 +219,24 @@ async function searchFeed(
   warnings: string[]
 ): Promise<RawCatalogRecord[]> {
   const records: RawCatalogRecord[] = [];
+  const liveSearch: Array<Promise<RawCatalogRecord[]>> = [];
   if (walmartPricingProvider.isConfigured()) {
-    try {
-      records.push(...(await fetchWalmartSearch(query, zipCode)));
-    } catch (error) {
-      warnings.push(`Walmart browse search failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    liveSearch.push(
+      fetchWalmartSearch(query, zipCode).catch((error) => {
+        warnings.push(`Walmart browse search failed: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+      })
+    );
   }
   if (krogerApiConfigured()) {
-    try {
-      records.push(...(await fetchKrogerSearch(query, locationId)));
-    } catch (error) {
-      warnings.push(`Kroger browse search failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    liveSearch.push(
+      fetchKrogerSearch(query, locationId).catch((error) => {
+        warnings.push(`Kroger browse search failed: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+      })
+    );
   }
+  for (const batch of await Promise.all(liveSearch)) records.push(...batch);
   if (targetPricingProvider.isConfigured()) {
     try {
       const products = await targetPricingProvider.searchProducts(query, { zipCode });

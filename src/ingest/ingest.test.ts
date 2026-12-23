@@ -51,10 +51,12 @@ describe("catalog ingestion", () => {
     WALMART_INGEST_MIN_INTERVAL_MS: process.env.WALMART_INGEST_MIN_INTERVAL_MS,
     KROGER_INGEST_MIN_INTERVAL_MS: process.env.KROGER_INGEST_MIN_INTERVAL_MS,
     KROGER_MATCH_LOOKUP_PAUSED: process.env.KROGER_MATCH_LOOKUP_PAUSED,
+    KROGER_NAME_MATCH: process.env.KROGER_NAME_MATCH,
   };
 
   before(async () => {
     process.env.KROGER_MATCH_LOOKUP_PAUSED = "0";
+    process.env.KROGER_NAME_MATCH = "1";
     memory = await MongoMemoryServer.create();
     await mongoose.connect(memory.getUri());
   });
@@ -4511,5 +4513,292 @@ describe("catalog ingestion", () => {
     });
     assert.equal(batches.length, 2);
     assert.deepEqual(batches[1], [heldBack]);
+  });
+
+  it("refreshes stored Kroger ids while match lookup stays paused", async () => {
+    const previousPause = process.env.KROGER_MATCH_LOOKUP_PAUSED;
+    process.env.KROGER_MATCH_LOOKUP_PAUSED = "1";
+    const now = new Date("2026-12-01T15:00:00.000Z");
+    const upc = "0004610041999";
+    const key = upcKey(upc);
+    assert.ok(key);
+    await CatalogMaster.deleteMany({ key });
+    await CatalogOffer.deleteMany({ productKey: key });
+    await CatalogOffer.updateMany({ status: "stale", storeName: "Kroger" }, { $set: { refreshExcluded: true } });
+    await CatalogMaster.create({
+      key,
+      name: "Paused Refresh Milk",
+      brand: "Kroger",
+      departmentId: "dairy-eggs",
+      upc,
+      krogerProductId: upc,
+      lastSeenAt: now,
+      status: "active",
+    });
+    await CatalogOffer.create({
+      productKey: key,
+      storeName: "Kroger",
+      locationId: "01400902",
+      price: 2.5,
+      lastSeenAt: new Date("2026-01-01T00:00:00.000Z"),
+      status: "stale",
+    });
+    await IngestCheckpoint.deleteMany({ provider: "kroger" });
+    await IngestCheckpoint.create({
+      provider: "kroger",
+      status: "running",
+      checkpoint: {
+        termsVersion: KROGER_TERMS_VERSION,
+        phase: "queries",
+        plannedZips: ["45103"],
+        zipCursor: 1,
+        locations: [{ zip: "45103", locationId: "01400902" }],
+        locationIndex: 0,
+        queryIndex: 0,
+        start: 0,
+        pageIndex: 0,
+        attempts: 0,
+        pendingZips: [],
+        clientErrorStreak: 0,
+        cycleStartedAt: now.toISOString(),
+      },
+    });
+    const seen: string[] = [];
+    const config = ingestConfig();
+    config.krogerDailyBudget = 20;
+    config.krogerMinIntervalMs = 0;
+    config.matchLookupShare = 0.5;
+    config.refreshShareKroger = 1;
+    try {
+      await stepKroger({
+        client: {
+          resolveLocation: async () => "01400902",
+          page: async () => ({ records: [], returned: 0 }),
+          lookupProductId: async (id: string) => {
+            seen.push(id);
+            return {
+              returned: 1,
+              records: [
+                {
+                  name: "Paused Refresh Milk",
+                  brand: "Kroger",
+                  storeName: "Kroger",
+                  price: 2.79,
+                  upc,
+                  productId: upc,
+                  locationId: "01400902",
+                  priceSource: "live" as const,
+                  categories: ["Dairy"],
+                },
+              ],
+            };
+          },
+          lookupProductIds: async (ids: string[]) => {
+            seen.push(...ids);
+            return {
+              returned: 1,
+              records: [
+                {
+                  name: "Paused Refresh Milk",
+                  brand: "Kroger",
+                  storeName: "Kroger",
+                  price: 2.79,
+                  upc,
+                  productId: upc,
+                  locationId: "01400902",
+                  priceSource: "live" as const,
+                  categories: ["Dairy"],
+                },
+              ],
+            };
+          },
+        },
+        maxCalls: 2,
+        store: new MemoryBudgetStore(),
+        sleep: async () => undefined,
+        config,
+        staleRatio: 0.4,
+        now: () => now,
+      });
+    } finally {
+      if (previousPause === undefined) delete process.env.KROGER_MATCH_LOOKUP_PAUSED;
+      else process.env.KROGER_MATCH_LOOKUP_PAUSED = previousPause;
+      await CatalogOffer.updateMany({ storeName: "Kroger" }, { $unset: { refreshExcluded: 1 } });
+    }
+    assert.deepEqual(seen, [upc]);
+    const offer = await CatalogOffer.findOne({ productKey: key, storeName: "Kroger" }).lean<{ price?: number } | null>();
+    assert.equal(offer?.price, 2.79);
+  });
+
+  it("keeps a shorter-term 503 retryable instead of storing a miss", async () => {
+    const walmartUpc = "070708200500";
+    const productId = krogerProductIdForLookup(walmartUpc);
+    const key = upcKey(walmartUpc);
+    assert.ok(key);
+    const now = new Date("2026-12-02T16:00:00.000Z");
+    await CatalogMaster.deleteMany({ key });
+    await CatalogOffer.deleteMany({ productKey: key });
+    await CatalogMaster.create({
+      key,
+      name: "Bush's Black Beans",
+      brand: "Bush's Best",
+      departmentId: "pantry",
+      upc: walmartUpc,
+      walmartItemId: "beans-retry",
+      lastSeenAt: now,
+      status: "active",
+    });
+    await CatalogMaster.updateMany({ key: { $ne: key } }, { $set: { matchKrogerAt: now, matchKrogerVariant: 0 } });
+    await IngestCheckpoint.deleteMany({ provider: "kroger" });
+    await IngestCheckpoint.create({
+      provider: "kroger",
+      status: "running",
+      checkpoint: {
+        termsVersion: KROGER_TERMS_VERSION,
+        phase: "queries",
+        plannedZips: ["45103"],
+        zipCursor: 1,
+        locations: [{ zip: "45103", locationId: "01400902" }],
+        locationIndex: 0,
+        queryIndex: 0,
+        start: 0,
+        pageIndex: 0,
+        attempts: 0,
+        pendingZips: [],
+        clientErrorStreak: 0,
+        cycleStartedAt: now.toISOString(),
+      },
+    });
+    const terms: string[] = [];
+    const config = ingestConfig();
+    config.krogerDailyBudget = 20;
+    config.krogerMinIntervalMs = 0;
+    config.matchLookupShare = 1;
+    config.refreshShareKroger = 0;
+    const slice = await stepKroger({
+      client: {
+        resolveLocation: async () => "01400902",
+        page: async () => {
+          throw new Error("discovery should not run");
+        },
+        lookupProductId: async () => {
+          const error = new Error("Kroger products request failed (400)");
+          (error as Error & { status: number }).status = 400;
+          throw error;
+        },
+        lookupTerm: async (term: string) => {
+          terms.push(term);
+          if (terms.length === 1) {
+            const error = new Error("Kroger products request failed (400)");
+            (error as Error & { status: number }).status = 400;
+            throw error;
+          }
+          const error = new Error("unavailable (503)");
+          (error as Error & { status: number }).status = 503;
+          throw error;
+        },
+      },
+      maxCalls: 4,
+      store: new MemoryBudgetStore(),
+      sleep: async () => undefined,
+      config,
+      staleRatio: 0.1,
+      now: () => now,
+    });
+    assert.equal(terms[0], "Bush's Black Beans");
+    assert.ok(terms.length >= 2);
+    assert.equal(terms.slice(1).every((term) => term === "Bush's Black"), true);
+    assert.equal(slice.paused, "server");
+    const row = await CatalogMaster.findOne({ key }).lean<{ matchKrogerAt?: Date; matchKrogerHoldUntil?: Date; krogerProductId?: string } | null>();
+    assert.equal(row?.matchKrogerAt, undefined);
+    assert.equal(row?.krogerProductId, undefined);
+    assert.ok(row?.matchKrogerHoldUntil && row.matchKrogerHoldUntil.getTime() > now.getTime());
+  });
+
+  it("does not refresh a Kroger offer from a mismatched single-id response", async () => {
+    const now = new Date("2026-12-02T18:00:00.000Z");
+    const upc = "0004610041888";
+    const key = upcKey(upc);
+    assert.ok(key);
+    await CatalogMaster.deleteMany({ key });
+    await CatalogOffer.deleteMany({ productKey: key });
+    await CatalogOffer.updateMany({ status: "stale", storeName: "Kroger" }, { $set: { refreshExcluded: true } });
+    await CatalogMaster.create({
+      key,
+      name: "Single Refresh Milk",
+      brand: "Kroger",
+      departmentId: "dairy-eggs",
+      upc,
+      krogerProductId: upc,
+      lastSeenAt: now,
+      status: "active",
+    });
+    await CatalogOffer.create({
+      productKey: key,
+      storeName: "Kroger",
+      locationId: "01400902",
+      price: 2.5,
+      lastSeenAt: new Date("2026-01-01T00:00:00.000Z"),
+      status: "stale",
+    });
+    await IngestCheckpoint.deleteMany({ provider: "kroger" });
+    await IngestCheckpoint.create({
+      provider: "kroger",
+      status: "running",
+      checkpoint: {
+        termsVersion: KROGER_TERMS_VERSION,
+        phase: "queries",
+        plannedZips: ["45103"],
+        zipCursor: 1,
+        locations: [{ zip: "45103", locationId: "01400902" }],
+        locationIndex: 0,
+        queryIndex: 0,
+        start: 0,
+        pageIndex: 0,
+        attempts: 0,
+        pendingZips: [],
+        clientErrorStreak: 0,
+        cycleStartedAt: now.toISOString(),
+      },
+    });
+    const config = ingestConfig();
+    config.krogerDailyBudget = 20;
+    config.krogerMinIntervalMs = 0;
+    config.matchLookupShare = 0;
+    config.refreshShareKroger = 1;
+    try {
+      await stepKroger({
+        client: {
+          resolveLocation: async () => "01400902",
+          page: async () => ({ records: [], returned: 0 }),
+          lookupProductId: async () => ({
+            returned: 1,
+            records: [
+              {
+                name: "Wrong Product",
+                brand: "Other",
+                storeName: "Kroger",
+                price: 9.99,
+                upc: "0001111041700",
+                productId: "0001111041700",
+                locationId: "01400902",
+                priceSource: "live" as const,
+                categories: ["Dairy"],
+              },
+            ],
+          }),
+        },
+        maxCalls: 1,
+        store: new MemoryBudgetStore(),
+        sleep: async () => undefined,
+        config,
+        staleRatio: 0.4,
+        now: () => now,
+      });
+    } finally {
+      await CatalogOffer.updateMany({ storeName: "Kroger" }, { $unset: { refreshExcluded: 1 } });
+    }
+    const offer = await CatalogOffer.findOne({ productKey: key, storeName: "Kroger" }).lean<{ price?: number } | null>();
+    assert.equal(offer?.price, 2.5);
   });
 });

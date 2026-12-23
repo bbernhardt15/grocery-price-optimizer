@@ -2,7 +2,7 @@ import { itemIsWatched } from "../alerts/compare";
 import { PriceWatch } from "../alerts/models";
 import { SavedList } from "../auth/models";
 import { mapToDepartment } from "../catalog/departments";
-import { krogerWireId, upcKey, walmartUpcForLookup } from "../catalog/normalize";
+import { krogerPluProductId, krogerWireId, upcKey, walmartUpcForLookup } from "../catalog/normalize";
 import { SharedList } from "../models/SharedList";
 import { utcDay } from "./budget";
 import { staleRatioOf } from "./config";
@@ -111,12 +111,21 @@ function collectCatalogIds(value: unknown, into: Set<string>, depth = 0): void {
   }
 }
 
-/** The Kroger id refresh puts on `filter.productId`. Already the wire shape. */
+/**
+ * The Kroger id refresh puts on `filter.productId`.
+ * A stored 13-digit Kroger id is sent as Kroger returned it. Rewriting that
+ * id through `KROGER_LOOKUP_FORMAT` is what made refresh miss. A produce PLU
+ * is the padded PLU. Anything else uses the configured wire shape.
+ */
 export function krogerRefreshCode(master: {
   krogerProductId?: string | null;
   upc?: string | null;
   key?: string | null;
 }): string | null {
+  const stored = master.krogerProductId?.replace(/\D/g, "") ?? "";
+  if (/^\d{13}$/.test(stored)) return stored;
+  const pluId = krogerPluProductId(master.krogerProductId) || krogerPluProductId(master.upc || master.key);
+  if (pluId) return pluId;
   return krogerWireId(master.krogerProductId) || krogerWireId(master.upc || master.key);
 }
 
@@ -258,9 +267,13 @@ function refreshIdCap(storeName: "Walmart" | "Kroger"): number {
 export async function nextRefreshPicks(
   storeName: "Walmart" | "Kroger",
   now: Date,
-  limit: number
+  limit: number,
+  options?: { scan?: number }
 ): Promise<RefreshPick[]> {
-  const want = Math.max(0, Math.min(refreshIdCap(storeName), Math.floor(limit)));
+  const cap = refreshIdCap(storeName);
+  const requested = Math.max(0, Math.floor(limit));
+  const scan = Math.max(requested, Math.floor(options?.scan ?? 0));
+  const want = options?.scan ? Math.min(Math.max(cap, scan), scan) : Math.min(cap, requested);
   if (want === 0) {
     return [];
   }

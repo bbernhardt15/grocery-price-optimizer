@@ -28,6 +28,8 @@ const milkKroger = "0004900004256";
 describe("GTIN remerge and both-store prices", () => {
   let memory: MongoMemoryServer;
 
+  const previousNameMatch = process.env.KROGER_NAME_MATCH;
+
   before(async () => {
     memory = await MongoMemoryServer.create();
     await mongoose.connect(memory.getUri());
@@ -39,6 +41,8 @@ describe("GTIN remerge and both-store prices", () => {
   after(async () => {
     await mongoose.disconnect();
     await memory.stop();
+    if (previousNameMatch === undefined) delete process.env.KROGER_NAME_MATCH;
+    else process.env.KROGER_NAME_MATCH = previousNameMatch;
   });
 
   it("stores a Walmart UPC and the Kroger no-check id on one product", async () => {
@@ -247,6 +251,7 @@ describe("GTIN remerge and both-store prices", () => {
 
   it("counts a mixed Kroger day when the hit is on the other GTIN key", async () => {
     process.env.KROGER_MATCH_LOOKUP_PAUSED = "0";
+    process.env.KROGER_NAME_MATCH = "1";
     const now = new Date("2026-04-03T15:00:00.000Z");
     const day = "2026-04-03";
     await CatalogMaster.deleteMany({});

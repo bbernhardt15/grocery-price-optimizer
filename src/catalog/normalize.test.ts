@@ -78,6 +78,11 @@ describe("upcKey", () => {
     assert.equal(krogerProductIdForLookup("003063880160"), "0000306388016");
     assert.equal(krogerProductIdForLookup("073214835404"), "0007321483540");
     assert.deepEqual(krogerLookupCodes("070708200500"), ["0007070820050"]);
+    assert.equal(walmartUpcForLookup("4011"), null);
+    assert.equal(walmartUpcForLookup("0000000004011"), null);
+    assert.equal(walmartUpcForLookup("0000000094011"), null);
+    assert.deepEqual(walmartLookupCodes("0000000004011"), []);
+    assert.deepEqual(krogerLookupCodes("4011"), ["0000000004011"]);
     assert.equal(upcForStorage("049000042566"), "0004900004256");
     assert.equal(upcForStorage("49000042566"), "0004900004256");
     assert.equal(upcForStorage("0004900004256"), "0004900004256");
