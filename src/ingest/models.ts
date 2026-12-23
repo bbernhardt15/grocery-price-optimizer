@@ -62,8 +62,6 @@ masterSchema.index({ departmentId: 1, status: 1, outOfScope: 1, name: 1 });
 masterSchema.index({ status: 1, outOfScope: 1, lastSeenAt: -1 });
 /** UPC lookups for list pricing and product pages. */
 masterSchema.index({ upc: 1, status: 1, outOfScope: 1 });
-/** Scope cleanup and admin scans walk masters by key. */
-masterSchema.index({ key: 1, status: 1 });
 
 const offerSchema = new Schema(
   {

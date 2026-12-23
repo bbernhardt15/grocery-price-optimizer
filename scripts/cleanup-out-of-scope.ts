@@ -8,9 +8,8 @@
  *   npx tsx scripts/cleanup-out-of-scope.ts --apply
  */
 import "dotenv/config";
-import { connectDatabase } from "../src/db";
+import { closeDatabase, connectDatabase } from "../src/db";
 import { deactivateOutOfScopeCatalog } from "../src/ingest/maintenance";
-import mongoose from "mongoose";
 
 function wantsApply(argv: string[]): boolean {
   return argv.includes("--apply");
@@ -26,7 +25,7 @@ async function main(): Promise<void> {
   await connectDatabase();
   const result = await deactivateOutOfScopeCatalog(apply);
   console.log(JSON.stringify(result, null, 2));
-  await mongoose.disconnect();
+  await closeDatabase();
 }
 
 void main().catch((error: unknown) => {

@@ -8,6 +8,7 @@ describe("out-of-scope cleanup CLI", () => {
     assert.match(source, /Dry-run is the default/);
     assert.match(source, /--apply/);
     assert.match(source, /deactivateOutOfScopeCatalog\(apply\)/);
+    assert.match(source, /closeDatabase\(\)/);
     assert.equal(source.includes("process.argv") && source.includes("--apply"), true);
     const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
       scripts: Record<string, string>;
