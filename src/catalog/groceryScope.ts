@@ -110,7 +110,28 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   { id: "electronics", test: /\b(?:televisions?|laptops?|headphones?|iphones?|ipads?|applecare\+?|apple\s*watch(?:es)?|macbooks?|airpods|smartphones?)\b|\b\d{2,3}\s*(?:inch|in)\s+tvs?\b/i },
   { id: "live-plant", test: /\b(?:live plants?|potted plants?|nursery)\b/i },
   { id: "faux-fruit", test: /\bfaux\b[^.]{0,24}\bfruits?\b|\bartificial\s+fruits?\b/i },
+  {
+    id: "milk-replacer",
+    test: /\bmilk\s+replacers?\b|\b(?:puppy|kitten|calf|foal|lamb|kid|animal|pet)\s+milk\b/i,
+  },
+  {
+    id: "lunch-box",
+    test: /\blunch\s*(?:box(?:es)?|kits?|pails?)\b|\bbento\s*(?:box(?:es)?|lunch)\b|\binsulated\s+lunch\s+(?:bags?|boxes|kits?)\b/i,
+  },
+  {
+    id: "pet-gear",
+    test: /\b(?:dog|cat|pet|puppy|kitten)\s+(?:beds?|crates?|kennels?|carriers?|gates?|trees?|perch(?:es)?|bowls?|fountains?|feeders?)\b|\b(?:scratch(?:ing)?\s+posts?|litter\s*box(?:es)?|drinkwell)\b|\b(?:dog|cat|pet)\s+food\s+(?:storage|containers?|bins?|scoops?|dispensers?)\b/i,
+  },
+  { id: "toys", test: /\b(?:toys?|action figures?|stuffed animals?)\b/i },
 ];
+
+/** Lunchables, paper lunch bags, and pet food stay grocery even when a gear word appears. */
+function keepDespiteGearName(title: string, ruleId: string): boolean {
+  if (ruleId === "lunch-box") {
+    return /\blunchables?\b|\bpaper\s+lunch\s+bags?\b|\bsandwich\s+bags?\b/i.test(title);
+  }
+  return false;
+}
 
 function segmentsOf(categories: string[]): string[] {
   const segments: string[] = [];
@@ -134,6 +155,13 @@ export function categoryAllowed(segment: string): boolean {
  */
 export function groceryScopeDenial(categories: string[] | undefined, name: string): string | null {
   const title = name.trim();
+  if (title) {
+    for (const rule of WALMART_NAME_DENY) {
+      if (rule.id === "milk-replacer" || rule.id === "lunch-box" || rule.id === "pet-gear" || rule.id === "toys") {
+        if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
+      }
+    }
+  }
   if (title && GROCERY_CONSUMABLE_NAME.test(title)) {
     return null;
   }

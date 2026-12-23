@@ -56,6 +56,12 @@ masterSchema.index({ matchWalmartAt: 1, departmentId: 1 });
 masterSchema.index({ matchKrogerAt: 1, departmentId: 1 });
 masterSchema.index({ mergedAt: 1 });
 masterSchema.index({ outOfScope: 1, departmentId: 1, status: 1 });
+/** Department browse: equality on aisle + live status, then name order. */
+masterSchema.index({ departmentId: 1, status: 1, outOfScope: 1, name: 1 });
+/** All-aisle browse sorts by lastSeenAt. */
+masterSchema.index({ status: 1, outOfScope: 1, lastSeenAt: -1 });
+/** UPC lookups for list pricing and product pages. */
+masterSchema.index({ upc: 1, status: 1, outOfScope: 1 });
 
 const offerSchema = new Schema(
   {
@@ -100,6 +106,10 @@ offerSchema.index({ storeName: 1, zip: 1, status: 1 });
 offerSchema.index({ status: 1, lastSeenAt: 1 });
 offerSchema.index({ storeName: 1, status: 1, lastSeenAt: 1 });
 offerSchema.index({ outOfScope: 1, status: 1 });
+/** Browse and product-page joins: offers for a page of master keys. */
+offerSchema.index({ productKey: 1, status: 1, outOfScope: 1 });
+/** Stored line pricing filters one store, optionally one Kroger location. */
+offerSchema.index({ productKey: 1, storeName: 1, status: 1, locationId: 1 });
 
 const checkpointSchema = new Schema(
   {

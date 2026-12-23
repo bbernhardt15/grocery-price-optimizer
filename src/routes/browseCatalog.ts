@@ -11,6 +11,7 @@ import { restrictReleaseBanners, restrictReleaseCoverage } from "../catalog/rele
 import type { BrowseSort, SizeClass } from "../catalog/types";
 import { noteShopperZip } from "../ingest/runner";
 import { flippConsumerEnabled, listWeeklyAdBanners } from "../pricing/flipp/client";
+import { captureServerException } from "../observability/sentry";
 import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
@@ -220,6 +221,7 @@ router.get("/catalog/browse", async (req, res) => {
     });
     res.json(capBrowsePage(page));
   } catch (error) {
+    captureServerException(error);
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: `Catalog browse failed: ${message}` });
   }

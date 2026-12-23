@@ -330,7 +330,9 @@ async function readCache(cacheKey: string): Promise<{ products: BrowseProduct[];
   if (mongoose.connection.readyState !== 1) {
     return null;
   }
-  const doc = await CatalogCache.findOne({ cacheKey, expiresAt: { $gt: new Date() } }).lean<{
+  const doc = await CatalogCache.findOne({ cacheKey, expiresAt: { $gt: new Date() } })
+    .select("products warnings")
+    .lean<{
     products?: BrowseProduct[];
     warnings?: string[];
   } | null>();
@@ -504,7 +506,7 @@ function upcNeedles(upcs: string[]): string[] {
   return [...codes];
 }
 
-export async function loadKnownProducts(hints?: { queries?: string[]; upcs?: string[] }): Promise<BrowseProduct[]> {
+export async function loadKnownProducts(hints?: { queries?: string[]; upcs?: string[]; ids?: string[] }): Promise<BrowseProduct[]> {
   const byId = new Map<string, BrowseProduct>();
   for (const product of demoBrowseProducts()) {
     byId.set(product.id, product);
@@ -534,20 +536,70 @@ export async function loadKnownProducts(hints?: { queries?: string[]; upcs?: str
     }
   }
   if (mongoose.connection.readyState === 1) {
-    const docs = await CatalogCache.find({ expiresAt: { $gt: new Date() } })
-      .lean<Array<{ products?: BrowseProduct[] }>>();
-    for (const doc of docs) {
-      if (!Array.isArray(doc.products)) {
-        continue;
-      }
-      for (const product of doc.products) {
-        if (product?.id) {
-          byId.set(product.id, product);
-        }
-      }
-    }
+    await addCachedProducts(byId, hints);
   }
   return [...byId.values()];
+}
+
+function cacheHintNeedles(hints?: { queries?: string[]; upcs?: string[]; ids?: string[] }): {
+  queries: string[];
+  upcs: string[];
+  ids: string[];
+} {
+  return {
+    queries: (hints?.queries ?? []).map((query) => query.trim().toLowerCase()).filter((query) => query.length > 1),
+    upcs: (hints?.upcs ?? []).map((upc) => upc.replace(/\D/g, "")).filter((upc) => upc.length >= 8),
+    ids: (hints?.ids ?? []).map((id) => id.trim()).filter(Boolean),
+  };
+}
+
+function productMatchesCacheHints(
+  product: BrowseProduct,
+  needles: { queries: string[]; upcs: string[]; ids: string[] }
+): boolean {
+  if (needles.ids.length === 0 && needles.queries.length === 0 && needles.upcs.length === 0) {
+    return true;
+  }
+  if (product.id && needles.ids.includes(product.id)) {
+    return true;
+  }
+  const upc = (product.upc ?? "").replace(/\D/g, "");
+  if (upc && needles.upcs.some((code) => upc === code || upc.endsWith(code) || code.endsWith(upc))) {
+    return true;
+  }
+  if (needles.queries.length === 0) {
+    return needles.ids.length === 0 && needles.upcs.length === 0;
+  }
+  const haystack = `${product.name} ${product.brand}`.toLowerCase();
+  return needles.queries.some((query) => query.split(/[^a-z0-9]+/).filter((token) => token.length > 1).every((token) => haystack.includes(token)));
+}
+
+/** Walk every unexpired cache doc. A hard limit dropped products that lived only in later docs. */
+async function addCachedProducts(
+  byId: Map<string, BrowseProduct>,
+  hints?: { queries?: string[]; upcs?: string[]; ids?: string[] }
+): Promise<void> {
+  const needles = cacheHintNeedles(hints);
+  const targeted = needles.ids.length > 0 || needles.queries.length > 0 || needles.upcs.length > 0;
+  const cursor = CatalogCache.find({ expiresAt: { $gt: new Date() } })
+    .select("products")
+    .lean()
+    .cursor();
+  for await (const doc of cursor) {
+    const products = (doc as { products?: BrowseProduct[] }).products;
+    if (!Array.isArray(products)) {
+      continue;
+    }
+    for (const product of products) {
+      if (!product?.id) {
+        continue;
+      }
+      if (targeted && !productMatchesCacheHints(product, needles)) {
+        continue;
+      }
+      byId.set(product.id, product);
+    }
+  }
 }
 
 export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
@@ -657,7 +709,7 @@ export async function suggestCatalog(query: string, limit = 8): Promise<BrowsePr
         .map((tile) => preferPackFromQuery(tile, q));
     }
   }
-  const known = await loadKnownProducts();
+  const known = await loadKnownProducts({ queries: [q] });
   const matches = sortProducts(filterProducts(known, { query: q }), "relevance", { query: q }).flatMap((product) => {
     const kept = restrictReleaseProduct(product);
     return kept ? [kept] : [];

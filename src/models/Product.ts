@@ -49,6 +49,11 @@ const productSchema = new Schema(
 productSchema.index({ name: 1, brand: 1, storeName: 1, locationId: 1 });
 productSchema.index({ name: 1, updatedAt: -1 });
 productSchema.index({ name: "text" });
+/** Fresh UPC / product-id cache reads used by list pricing. */
+productSchema.index({ storeName: 1, upc: 1, updatedAt: -1 });
+productSchema.index({ storeName: 1, productId: 1, updatedAt: -1 });
+productSchema.index({ upc: 1, updatedAt: -1 });
+productSchema.index({ storeName: 1, locationId: 1, price: 1 });
 
 export type ProductDocument = InferSchemaType<typeof productSchema> & {
   _id: mongoose.Types.ObjectId;
