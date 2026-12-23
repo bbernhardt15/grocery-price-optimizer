@@ -2,6 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+/** Keep coupon fixtures ahead of the shopper calendar so they do not expire. */
+function futureCouponDay(daysAhead = 30): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 async function unlock(page: Page) {
   await page.goto("/");
   const invite = page.locator("#beta-code").first();
@@ -301,7 +311,7 @@ test("a coupon screenshot review applies only the eligible discount", async ({ p
           itemName: "Whole Milk",
           kind: "dollars",
           amount: 1,
-          expiresOn: "2026-12-01",
+          expiresOn: futureCouponDay(),
           minQuantity: null,
           minSpend: null,
           conditions: "",
@@ -474,7 +484,7 @@ test("a Walmart coupon is not applied on the Kroger form", async ({ page }) => {
           itemName: "Whole Milk",
           kind: "dollars",
           amount: 1,
-          expiresOn: "2026-12-01",
+          expiresOn: futureCouponDay(),
           gaps: [],
         },
       }),
