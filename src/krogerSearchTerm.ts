@@ -45,7 +45,9 @@ export type KrogerTermOptions = {
 };
 
 function meaningfulWords(value: string): string[] {
-  let text = value.normalize("NFKC");
+  // Strip marks before NFKC. NFKC turns ™ into the letters TM, and Kroger
+  // then sees a different word than the shelf title.
+  let text = value.replace(/[®™©℠]/g, " ").normalize("NFKC");
   const pipe = text.indexOf("|");
   if (pipe >= 0) text = text.slice(0, pipe);
   text = text

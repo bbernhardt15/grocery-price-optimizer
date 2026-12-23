@@ -227,6 +227,9 @@ describe("KrogerService.searchProducts", () => {
     assert.match(calls[1], /filter\.term=milk/);
     assert.match(calls[1], /filter\.locationId=01400441/);
     assert.match(calls[1], /filter\.limit=25/);
+    const again = await service.searchProducts("milk", "01400441");
+    assert.equal(again[0]?.productId, "0001111041700");
+    assert.equal(calls.filter((url) => url.includes("/v1/products?")).length, 1);
   });
 
   it("uses a later item when the first SKU has no price", async () => {

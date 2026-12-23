@@ -46,7 +46,7 @@ describe("Kroger lookup format is the wire id", () => {
       assert.equal(krogerWireId(STORED), wire);
       assert.deepEqual(krogerLookupCodes(UPC), [wire]);
       assert.deepEqual(krogerProductIdList([STORED]), [wire]);
-      assert.equal(krogerRefreshCode({ krogerProductId: STORED, upc: UPC, key: UPC }), wire);
+      assert.equal(krogerRefreshCode({ krogerProductId: STORED, upc: UPC, key: UPC }), STORED);
       delete process.env.KROGER_LOOKUP_FORMAT;
 
       const urls: string[] = [];
@@ -71,7 +71,7 @@ describe("Kroger lookup format is the wire id", () => {
     assert.equal(krogerWireId(UPC), null);
     assert.deepEqual(krogerLookupCodes(UPC), []);
     assert.deepEqual(krogerProductIdList([UPC]), []);
-    assert.equal(krogerRefreshCode({ krogerProductId: STORED, upc: UPC, key: UPC }), null);
+    assert.equal(krogerRefreshCode({ krogerProductId: STORED, upc: UPC, key: UPC }), STORED);
     assert.equal(krogerWireId("0000000004011"), "0000000004011");
     assert.deepEqual(krogerProductIdList(["4011"]), ["0000000004011"]);
     assert.equal(krogerRefreshCode({ krogerProductId: "0000000004011", upc: "4011", key: "4011" }), "0000000004011");

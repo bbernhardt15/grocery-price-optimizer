@@ -6,6 +6,8 @@ import { StorePricingError } from "./types";
  * instead of being called missing.
  */
 export const LOOKUP_DEADLINE_MS = 9_000;
+/** One Walmart or Kroger search. Matches the Affiliate fetch timeout. */
+export const LOOKUP_ITEM_TIMEOUT_MS = 6_000;
 export const LOOKUP_MAX_CALLS = 64;
 export const LOOKUP_MAX_PER_STORE = 40;
 export const LOOKUP_MAX_ATTEMPTS = 2;
@@ -115,7 +117,8 @@ function defaultWait(ms: number): Promise<void> {
 
 /**
  * One live search. An empty shelf is a real miss and is not retried.
- * A timeout, 429, or 5xx is tried once more while the budget allows.
+ * A 429 or 5xx is tried once more while the budget allows.
+ * A timeout is not retried: a second 6s wait is what made Walmart lines take 5–9s.
  */
 export async function runPricedLookup<T>(input: {
   budget: LookupBudget;
@@ -135,12 +138,16 @@ export async function runPricedLookup<T>(input: {
     }
     noteLiveCall(input.budget, input.storeName);
     try {
-      const products = await withItemTimeout(input.run(), 4_000);
+      const products = await withItemTimeout(input.run(), LOOKUP_ITEM_TIMEOUT_MS);
       if (products.length > 0) return { status: "ok", products };
       return { status: "miss" };
     } catch (error) {
       lastError = error;
-      const retry = attempt < maxAttempts && lookupIsRetryable(error) && budgetOpen(input.budget, input.storeName, now());
+      const retry =
+        attempt < maxAttempts &&
+        lookupIsRetryable(error) &&
+        lookupFailureKind(error) !== "timeout" &&
+        budgetOpen(input.budget, input.storeName, now());
       if (!retry) break;
       const pause = attempt === 1 ? 250 : 500;
       if (now() + pause >= input.budget.deadlineAt) break;

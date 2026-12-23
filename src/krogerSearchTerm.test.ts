@@ -14,6 +14,8 @@ describe("Kroger search terms", () => {
     assert.equal(buildKrogerSearchTerm(CHEF), "Chef Boyardee Beefaroni Pasta");
     assert.equal(buildKrogerSearchTerm("milk"), "milk");
     assert.equal(buildKrogerSearchTerm("Cheerios"), "Cheerios");
+    assert.equal(buildKrogerSearchTerm("Pillsbury™ Ready to Bake Cookie Dough, 16 oz"), "Pillsbury Ready to Bake Cookie Dough");
+    assert.equal(buildKrogerSearchTerm("Kroger® 2% Reduced Fat Milk, Gallon"), "Kroger Reduced Fat Milk");
     const machine = buildKrogerSearchTerm(DISHWASHER);
     assert.ok(machine);
     assert.doesNotMatch(machine, /[|/®™()]|\d{3}\s*-\s*\d{3}\s*v/i);

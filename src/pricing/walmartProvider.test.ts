@@ -72,10 +72,11 @@ describe("WalmartPricingProvider", () => {
     assert.equal(products[0].regularPrice, undefined);
     assert.equal(products[0].unit, "gal");
     assert.equal(products[0].size, "1 gal");
-    assert.ok(calls[0].startsWith(`${WALMART_AFFILIATE_BASE}/search?`));
-    assert.match(calls[0], /query=milk/);
-    assert.match(calls[0], /publisherId=impact-123/);
-    assert.match(calls[0], /numItems=25/);
+    const searchCall = calls.find((url) => url.includes("/search?")) ?? "";
+    assert.ok(searchCall.startsWith(`${WALMART_AFFILIATE_BASE}/search?`));
+    assert.match(searchCall, /query=milk/);
+    assert.match(searchCall, /publisherId=impact-123/);
+    assert.match(searchCall, /numItems=25/);
   });
 
   it("marks a rollback only when msrp is higher than the selling price", async () => {
@@ -198,6 +199,36 @@ describe("WalmartPricingProvider", () => {
     assert.match(storeCalls[0], /\/stores\?zip=77063$/);
     assert.equal(searchCalls.length, 1);
     assert.doesNotMatch(searchCalls[0], /store/i);
+  });
+
+  it("reuses a cached search and looks up the store beside the search", async () => {
+    installWalmartKeys();
+    const calls: string[] = [];
+    let releaseStore: (() => void) | undefined;
+    const storeGate = new Promise<void>((resolve) => {
+      releaseStore = resolve;
+    });
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/stores")) {
+        await storeGate;
+        return Response.json([{ no: 2066, name: "WM Supercenter", zip: "77063" }]);
+      }
+      releaseStore?.();
+      return Response.json({
+        items: [{ itemId: 554433, name: "Great Value Whole Milk", salePrice: 2.44 }],
+      });
+    };
+    const provider = new WalmartPricingProvider();
+    const started = Date.now();
+    const first = await provider.searchProducts("milk", { zipCode: "77063" });
+    const second = await provider.searchProducts("milk", { zipCode: "77063" });
+    assert.equal(first[0]?.locationId, "2066");
+    assert.equal(second[0]?.productId, "554433");
+    assert.equal(calls.filter((url) => url.includes("/search")).length, 1);
+    assert.equal(calls.filter((url) => url.includes("/stores")).length, 1);
+    assert.ok(Date.now() - started < 2_000);
   });
 
   it("captures accessPointId and fulfillmentStoreId when the locator sends them", async () => {

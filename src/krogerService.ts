@@ -297,10 +297,21 @@ function normalizeZip(zipCode: string): string {
  * Client for Kroger's public Locations API (api.kroger.com).
  * Tokens are fetched once via client-credentials and reused until they expire.
  */
+const KROGER_SEARCH_CACHE_TTL_MS = 60_000;
+const KROGER_SEARCH_CACHE_MAX = 200;
+
 export class KrogerService {
   private accessToken: string | null = null;
   private tokenExpiresAtMs = 0;
+  private searchCache = new Map<string, { expiresAt: number; products: CatalogProduct[] }>();
+  private searchInflight = new Map<string, Promise<CatalogProduct[]>>();
   lastLocationResult: KrogerLocationResult | null = null;
+
+  /** Test helper. Drops cached shopper searches. */
+  clearSearchCache(): void {
+    this.searchCache.clear();
+    this.searchInflight.clear();
+  }
 
   async getAccessToken(force = false): Promise<string> {
     const now = Date.now();
@@ -607,6 +618,35 @@ export class KrogerService {
     lookup?: { upc?: string }
   ): Promise<CatalogProduct[]> {
     const storeId = locationId?.trim() || undefined;
+    const cacheKey = `${term.trim().toLowerCase()}|${storeId ?? ""}|${lookup?.upc ?? ""}`;
+    const cached = this.searchCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.products.map((product) => ({ ...product }));
+    }
+    const inflight = this.searchInflight.get(cacheKey);
+    if (inflight) {
+      const products = await inflight;
+      return products.map((product) => ({ ...product }));
+    }
+    const request = this.fetchSearchProducts(term, storeId, lookup).finally(() => {
+      this.searchInflight.delete(cacheKey);
+    });
+    this.searchInflight.set(cacheKey, request);
+    const products = await request;
+    this.searchCache.set(cacheKey, { expiresAt: Date.now() + KROGER_SEARCH_CACHE_TTL_MS, products });
+    while (this.searchCache.size > KROGER_SEARCH_CACHE_MAX) {
+      const oldest = this.searchCache.keys().next().value;
+      if (!oldest) break;
+      this.searchCache.delete(oldest);
+    }
+    return products.map((product) => ({ ...product }));
+  }
+
+  private async fetchSearchProducts(
+    term: string,
+    storeId: string | undefined,
+    lookup?: { upc?: string }
+  ): Promise<CatalogProduct[]> {
     const productId = krogerProductIdForLookup(lookup?.upc);
     if (productId) {
       try {

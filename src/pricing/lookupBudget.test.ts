@@ -6,6 +6,7 @@ import {
   couldntCheckNote,
   createLookupBudget,
   interleaveByStore,
+  LOOKUP_ITEM_TIMEOUT_MS,
   lookupIsRetryable,
   runPricedLookup,
   stableLineKey,
@@ -13,7 +14,7 @@ import {
 import { scopeStoreNames, showAdStores } from "./storeScope";
 
 describe("lookup budget", () => {
-  it("retries a timeout once and then reports the store unchecked", async () => {
+  it("does not retry a timeout, and still retries a 503 once", async () => {
     const budget = createLookupBudget(0, { deadlineMs: 10_000, maxCalls: 8, maxPerStore: 8 });
     let calls = 0;
     const outcome = await runPricedLookup({
@@ -26,9 +27,22 @@ describe("lookup budget", () => {
         throw new StorePricingError("Walmart", "request timed out", "network", 408);
       },
     });
-    assert.equal(calls, 2);
+    assert.equal(calls, 1);
     assert.equal(outcome.status, "failed");
     if (outcome.status === "failed") assert.equal(outcome.kind, "timeout");
+    let serverCalls = 0;
+    const server = await runPricedLookup({
+      budget: createLookupBudget(0, { deadlineMs: 10_000, maxCalls: 8, maxPerStore: 8 }),
+      storeName: "Walmart",
+      now: () => 0,
+      wait: async () => undefined,
+      run: async () => {
+        serverCalls += 1;
+        throw new StorePricingError("Walmart", "unavailable", "http", 503);
+      },
+    });
+    assert.equal(serverCalls, 2);
+    assert.equal(server.status, "failed");
     assert.equal(couldntCheckNote("Walmart"), "Walmart couldn't check right now, retry");
     assert.match(couldntCheckNote("Walmart", "timeout"), /ran out of time/);
     assert.match(couldntCheckNote("Walmart", "rate_limit"), /slow down/);
@@ -70,6 +84,7 @@ describe("lookup budget", () => {
     assert.equal(lookupIsRetryable(new StorePricingError("Kroger", "nope", "http", 400)), false);
     assert.equal(stableLineKey("Milk!"), stableLineKey("milk"));
     assert.equal(stableLineKey("Oat & Milk"), stableLineKey("oat and milk"));
+    assert.equal(LOOKUP_ITEM_TIMEOUT_MS, 6_000);
   });
 });
 

@@ -35,6 +35,11 @@ export type WalmartNearbyStore = {
 const WALMART_STORE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 /** Cache an empty locator response for an hour so a blip is not sticky all day. */
 const WALMART_STORE_MISS_TTL_MS = 60 * 60 * 1000;
+/** Repeat shopper searches reuse the last Affiliate payload for a minute. */
+const WALMART_SEARCH_CACHE_TTL_MS = 60_000;
+const WALMART_SEARCH_CACHE_MAX = 200;
+/** Shopper search. The plan budget is shorter; a hung call still stops here. */
+const WALMART_SEARCH_TIMEOUT_MS = 6_000;
 
 type WalmartItem = {
   itemId?: number | string;
@@ -87,6 +92,11 @@ type WalmartStore = {
 type StoreCacheEntry = {
   expiresAt: number;
   store: WalmartNearbyStore | null;
+};
+
+type SearchCacheEntry = {
+  expiresAt: number;
+  products: CatalogProduct[];
 };
 
 function priceOf(item: WalmartItem): number | null {
@@ -258,6 +268,14 @@ export class WalmartPricingProvider implements StorePricingProvider {
   readonly storeName = "Walmart";
   private storeCache = new Map<string, StoreCacheEntry>();
   private storeInflight = new Map<string, Promise<WalmartNearbyStore | undefined>>();
+  private searchCache = new Map<string, SearchCacheEntry>();
+  private searchInflight = new Map<string, Promise<CatalogProduct[]>>();
+
+  /** Test helper. Drops cached searches so the next call hits fetch. */
+  clearSearchCache(): void {
+    this.searchCache.clear();
+    this.searchInflight.clear();
+  }
 
   isConfigured(): boolean {
     return readWalmartCredentials() !== null;
@@ -281,7 +299,8 @@ export class WalmartPricingProvider implements StorePricingProvider {
 
   private async affiliateGet(
     pathAndQuery: string,
-    credentials: WalmartCredentials
+    credentials: WalmartCredentials,
+    timeoutMs = 8_000
   ): Promise<Response> {
     const url = `${WALMART_AFFILIATE_BASE}${pathAndQuery}`;
     try {
@@ -289,7 +308,7 @@ export class WalmartPricingProvider implements StorePricingProvider {
         method: "GET",
         cache: "no-cache",
         headers: walmartAuthHeaders(credentials),
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -452,6 +471,36 @@ export class WalmartPricingProvider implements StorePricingProvider {
       return [];
     }
 
+    const zip = context.zipCode?.trim() || "";
+    const cacheKey = `${query.toLowerCase()}|${zip5(zip) ?? ""}`;
+    const cached = this.searchCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.products.map((product) => ({ ...product }));
+    }
+    const inflight = this.searchInflight.get(cacheKey);
+    if (inflight) {
+      const products = await inflight;
+      return products.map((product) => ({ ...product }));
+    }
+
+    const request = this.fetchSearch(query, zip).finally(() => {
+      this.searchInflight.delete(cacheKey);
+    });
+    this.searchInflight.set(cacheKey, request);
+    const products = await request;
+    this.searchCache.set(cacheKey, {
+      expiresAt: Date.now() + WALMART_SEARCH_CACHE_TTL_MS,
+      products,
+    });
+    while (this.searchCache.size > WALMART_SEARCH_CACHE_MAX) {
+      const oldest = this.searchCache.keys().next().value;
+      if (!oldest) break;
+      this.searchCache.delete(oldest);
+    }
+    return products.map((product) => ({ ...product }));
+  }
+
+  private async fetchSearch(query: string, zipCode: string): Promise<CatalogProduct[]> {
     const credentials = this.credentialsOrThrow();
     // No store id: Affiliate /search has no store-price or availability filter.
     const params = new URLSearchParams({
@@ -463,10 +512,15 @@ export class WalmartPricingProvider implements StorePricingProvider {
       params.set("publisherId", credentials.publisherId);
     }
 
-    const response = await this.affiliateGet(
+    const storePromise = zipCode
+      ? this.getNearestStore(zipCode).catch(() => undefined)
+      : Promise.resolve(undefined);
+    const responsePromise = this.affiliateGet(
       `/search?${params.toString()}`,
-      credentials
+      credentials,
+      WALMART_SEARCH_TIMEOUT_MS
     );
+    const [response, store] = await Promise.all([responsePromise, storePromise]);
     const payload = (await response.json().catch(() => ({}))) as WalmartSearchResponse;
 
     if (!response.ok) {
@@ -482,16 +536,11 @@ export class WalmartPricingProvider implements StorePricingProvider {
       .map(toCatalogProduct)
       .filter((product): product is CatalogProduct => product !== null);
 
-    if (context.zipCode) {
-      const store = await this.getNearestStore(context.zipCode).catch(
-        () => undefined
-      );
-      if (store) {
-        return products.map((product) => ({
-          ...product,
-          locationId: store.storeId,
-        }));
-      }
+    if (store) {
+      return products.map((product) => ({
+        ...product,
+        locationId: store.storeId,
+      }));
     }
 
     return products;

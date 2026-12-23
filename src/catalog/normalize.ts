@@ -242,6 +242,9 @@ export function upcForStorage(upc: string | undefined | null): string | undefine
 /** 12-digit UPC-A with check digit, for Walmart Affiliate `GET /items?upc=`. */
 export function walmartUpcForLookup(upc: string | undefined | null): string | null {
   const digits = upc?.replace(/\D/g, "") ?? "";
+  // A produce PLU is not a UPC. Padding 4011 to 0000000004011 and then
+  // inventing UPC-A 000000040112 spends a Walmart call on a made-up barcode.
+  if (krogerPluProductId(digits)) return null;
   if (digits.length === 13) {
     const asKroger = parseGtin(digits, { source: "kroger-product-id" });
     if (asKroger?.upcA) return asKroger.upcA;

@@ -54,11 +54,23 @@ describe("krogerTermBinds", () => {
       true
     );
     assert.equal(krogerCommodityBinds("Fresh Bananas", "Bananas"), true);
-    assert.equal(krogerCommodityBinds("Bananas 3 lb", "Bananas"), true);
+    assert.equal(krogerCommodityBinds("Bananas 3 lb", "Bananas"), false);
+    assert.equal(krogerCommodityBinds("Bananas 3 lb", "Bananas 3 lb"), true);
+    assert.equal(krogerCommodityBinds("Chicken Breast 1 lb", "Chicken Breast 2 lb"), false);
     assert.equal(krogerCommodityBinds("Organic Bananas", "Organic Bananas"), true);
     assert.equal(krogerCommodityBinds("Gala Apples", "Granny Smith Apples"), false);
     assert.equal(krogerCommodityBinds("Ribeye Steak", "Sirloin Steak"), false);
     assert.equal(krogerCommodityBinds("Bananas", "Banana Bread"), false);
+    assert.equal(krogerCommodityBinds("Bananas", "Banana Chips"), false);
+    assert.equal(krogerCommodityBinds("Chicken Breast", "Chicken Breast Nuggets"), false);
+    assert.equal(
+      krogerTermBinds({ name: "Bananas", departmentId: "produce" }, { name: "Banana Bread", brand: "Kroger" }),
+      false
+    );
+    assert.equal(
+      krogerTermBinds({ name: "Chicken Breast", departmentId: "meat-seafood" }, { name: "Chicken Thighs", brand: "Kroger" }),
+      false
+    );
     assert.equal(
       krogerTermBinds({ name: "French Bread", departmentId: "bakery" }, { name: "French Bread Loaf", brand: "Kroger" }),
       true

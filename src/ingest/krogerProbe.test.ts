@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, describe, it } from "node:test";
 import app from "../app";
-import { krogerMatchLookupPaused } from "../catalog/krogerLookupFormat";
+import { krogerMatchLookupPaused, krogerNameMatchEnabled } from "../catalog/krogerLookupFormat";
 import { krogerFormatCode, krogerLookupCodes, krogerProbeCandidates } from "../catalog/normalize";
 import { MemoryBudgetStore } from "./budget";
 import { KROGER_PROBE_SAFE_LIMIT, krogerProbeJob, krogerProbeTerm, runKrogerProbe, startKrogerProbeJob } from "./krogerProbe";
@@ -13,12 +13,14 @@ describe("Kroger probe", () => {
   const savedAdmin = process.env.ADMIN_TOKEN;
   const savedFormat = process.env.KROGER_LOOKUP_FORMAT;
   const savedPause = process.env.KROGER_MATCH_LOOKUP_PAUSED;
+  const savedName = process.env.KROGER_NAME_MATCH;
 
   after(() => {
     restore("GG_ADMIN_TOKEN", savedToken);
     restore("ADMIN_TOKEN", savedAdmin);
     restore("KROGER_LOOKUP_FORMAT", savedFormat);
     restore("KROGER_MATCH_LOOKUP_PAUSED", savedPause);
+    restore("KROGER_NAME_MATCH", savedName);
   });
 
   it("is paused unless the flag is turned off, and one env picks the id that is sent", () => {
@@ -26,6 +28,11 @@ describe("Kroger probe", () => {
     assert.equal(krogerMatchLookupPaused(), true);
     process.env.KROGER_MATCH_LOOKUP_PAUSED = "0";
     assert.equal(krogerMatchLookupPaused(), false);
+    delete process.env.KROGER_NAME_MATCH;
+    assert.equal(krogerNameMatchEnabled(), false);
+    process.env.KROGER_NAME_MATCH = "1";
+    assert.equal(krogerNameMatchEnabled(), true);
+    delete process.env.KROGER_NAME_MATCH;
     delete process.env.KROGER_LOOKUP_FORMAT;
     assert.deepEqual(krogerLookupCodes("049000042566"), ["0004900004256"]);
     process.env.KROGER_LOOKUP_FORMAT = "with-check";
