@@ -34,7 +34,7 @@ import {
 import { krogerMatchLookupPaused, krogerNameMatchEnabled } from "../catalog/krogerLookupFormat";
 import { buildKrogerSearchTerm, shorterKrogerSearchTerm } from "../krogerSearchTerm";
 import { KROGER_MATCH_FORMAT, LOOKUP_OUTAGE_HOLD_MS, countLookupQueue, finishLookups, holdLookup, krogerTickForQueue, nextKrogerLookups, nextWalmartLookups, noteMatchCalls, requeueKrogerMisses, type LookupPick } from "./crossLookup";
-import { KROGER_PRODUCT_ID_BATCH, krogerLocationGroup, partitionKrogerBatch } from "./krogerBatch";
+import { KROGER_PRODUCT_ID_BATCH, krogerBatchRecordMatches, krogerLocationGroup, partitionKrogerBatch } from "./krogerBatch";
 import { finishRefresh, holdRefresh, loadStaleRatio, nextRefreshPicks, settleRefreshOutcome, type RefreshPick } from "./refresh";
 import { scanPriceDropAlerts } from "./maintenance";
 import { IngestCheckpoint, IngestLock, ShopperZip } from "./models";
@@ -1258,26 +1258,56 @@ export async function stepKroger(options: {
         if (shorter && calls < options.maxCalls) {
           try {
             const retry = await callKrogerProduct(() => lookupTerm(shorter, pending.locationId));
-            if (retry !== "budget") {
-              await noteMatchCalls("kroger", 1, nowFn());
-              const matched = bindKrogerLookupRecords(retry.records, pending, "term");
-              if (matched.length > 0) {
-                const saved = await upsertCatalogRecords(matched, nowFn());
-                upserted += saved.offers;
-                const finished = await finishLookups("kroger", [lookupPickFromTerm(pending)], nowFn(), { httpStatus: 200, term: true });
-                cp.matchAttempts += finished.attempts;
-                cp.matchHits += finished.hits;
-              } else {
+            if (retry === "budget") {
+              cp.termFallback = pending;
+              paused = "budget";
+              await persist("paused", { lastError: "Kroger daily budget reached" });
+              return "stop";
+            }
+            await noteMatchCalls("kroger", 1, nowFn());
+            const matched = bindKrogerLookupRecords(retry.records, pending, "term");
+            if (matched.length > 0) {
+              const saved = await upsertCatalogRecords(matched, nowFn());
+              upserted += saved.offers;
+              const finished = await finishLookups("kroger", [lookupPickFromTerm(pending)], nowFn(), { httpStatus: 200, term: true });
+              cp.matchAttempts += finished.attempts;
+              cp.matchHits += finished.hits;
+            } else {
+              await markKrogerLookupMiss(lookupPickFromTerm(pending));
+              return "done";
+            }
+            noteKrogerProductSuccess(cp);
+            delete cp.termFallback;
+            await persist("running", { clearError: true });
+            return "done";
+          } catch (retryError) {
+            // A 400 on the shorter term is still a miss. 429 and 5xx stay retryable.
+            if (!krogerClientMiss(retryError)) {
+              const retryKind = retryClass(retryError);
+              if (retryKind === "fatal") {
+                await noteMatchCalls("kroger", 1, nowFn());
                 await markKrogerLookupMiss(lookupPickFromTerm(pending));
                 return "done";
               }
-              noteKrogerProductSuccess(cp);
-              delete cp.termFallback;
-              await persist("running", { clearError: true });
-              return "done";
+              if (retryKind === "server") {
+                const isolated = (cp.serverStrikes ?? 0) === 0;
+                await holdLookup("kroger", pending.key, nowFn(), isolated ? undefined : LOOKUP_OUTAGE_HOLD_MS, {
+                  code: pending.code,
+                  httpStatus: 503,
+                });
+              }
+              cp.termFallback = pending;
+              const outcome = await failKroger(cp, retryError, sleep, nowFn(), {
+                request: "products",
+                term: shorter,
+                lookup: true,
+              });
+              cp = outcome.checkpoint;
+              cp.termFallback = pending;
+              paused = outcome.paused;
+              await persist(outcome.status, { error: outcome.error });
+              return outcome.stop ? "stop" : "done";
             }
-          } catch {
-            // The shorter term is still a miss.
           }
         }
         await noteMatchCalls("kroger", 1, nowFn());
@@ -1571,9 +1601,11 @@ function probeFromPick(picked: LookupPick): KrogerIdFallback {
         return true;
       }
       if (!useBatch) {
+        const pick = batch[0]!;
+        const matched = charged.records.filter((record) => krogerBatchRecordMatches(record, pick));
         let refreshed = 0;
-        if (charged.records.length > 0) {
-          const saved = await upsertCatalogRecords(charged.records, nowFn());
+        if (matched.length > 0) {
+          const saved = await upsertCatalogRecords(matched, nowFn());
           upserted += saved.offers;
           refreshed = saved.offers;
         }
