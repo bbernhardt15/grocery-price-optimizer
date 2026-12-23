@@ -3,9 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e7a45" />
+    <meta name="theme-color" content="#1d4ed8" />
     <title>Return to Grocery Gitter</title>
     <style>
+      @font-face {
+        font-family: "Nunito";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("/fonts/nunito-500.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Nunito";
+        font-style: normal;
+        font-weight: 800;
+        font-display: swap;
+        src: url("/fonts/nunito-800.ttf") format("truetype");
+      }
       :root { color-scheme: light dark; }
       html, body {
         overflow-y: auto;
@@ -16,15 +30,15 @@
         min-height: 100%;
         display: block;
         padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
-        font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-        background: #f4efe6;
-        color: #1c1917;
+        font-family: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+        background: #f7f8fa;
+        color: #14181f;
       }
       @media (prefers-color-scheme: dark) {
-        body { background: #1c221e; color: #f3efe6; }
+        body { background: #0f1115; color: #f3f4f6; }
       }
       main { width: min(28rem, 100%); display: flex; flex-direction: column; gap: 12px; }
-      h1 { font-family: Palatino, Georgia, serif; font-size: 2rem; line-height: 1.15; margin: 0; }
+      h1 { font-family: "Nunito", "Avenir Next", ui-sans-serif, system-ui, sans-serif; font-size: 2rem; line-height: 1.15; margin: 0; font-weight: 800; }
       p { margin: 0; line-height: 1.4; }
       a {
         display: block;
@@ -35,12 +49,13 @@
         line-height: 52px;
         font-weight: 750;
       }
-      #back { background: #0e7a45; color: #fff; }
-      #next { background: transparent; color: inherit; border: 1px solid #c8bfb0; }
-      .note { color: #5c5348; font-size: 0.95rem; }
+      #back { background: #181c24; color: #fff; }
+      #next { background: transparent; color: inherit; border: 1px solid #dde2ea; }
+      .note { color: #525b68; font-size: 0.95rem; }
       @media (prefers-color-scheme: dark) {
-        .note { color: #c3baac; }
-        #next { border-color: #3d463f; }
+        .note { color: #a1a9b8; }
+        #next { border-color: #2a303b; }
+        #back { background: #f3f4f6; color: #111318; }
       }
     </style>
   </head>

@@ -22,19 +22,19 @@ const FLOW = [
   {
     id: "place",
     title: "Where do you shop?",
-    hint: "Enter a ZIP. Stores within about 25 miles stay checked.",
+    hint: "Enter a ZIP to see nearby stores.",
     kind: "place",
   },
   {
     id: "connect",
     title: "Connect a store?",
-    hint: "Optional. You can skip this and connect at checkout.",
+    hint: "Optional. You can connect later at checkout.",
     kind: "connect",
   },
   {
     id: "receipts",
     title: "Teach Gitter your usual groceries",
-    hint: "We'll learn the brands you already buy.",
+    hint: "Use a screenshot or PDF from order history. We'll learn the brands you already buy.",
     kind: "receipts",
   },
 ];

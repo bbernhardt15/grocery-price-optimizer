@@ -18,7 +18,7 @@ export function storeConnectCopy(input = {}) {
   const kroger = has("kroger");
   const walmart = has("walmart");
   const canConnect = Boolean(input.oauthConfigured) && !input.connected && kroger;
-  let body = "Kroger sign-in isn't available on this server. You can still shop, and open a cart at checkout.";
+  let body = "Kroger sign-in isn't available right now. You can still shop, and open a cart at checkout.";
   if (input.connected && kroger) {
     return {
       title: "Kroger connected",
@@ -37,7 +37,7 @@ export function storeConnectCopy(input = {}) {
     title: "Connect a store?",
     body,
     walmart: walmart
-      ? "Walmart has no account connection. Checkout opens a cart link. That is not a sign-in."
+      ? "Walmart has no account connection. Checkout opens a cart link."
       : "",
     now: CONNECT_NOW,
     later: CONNECT_LATER,

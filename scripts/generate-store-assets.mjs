@@ -2,7 +2,7 @@
  * Rebuild the square app icon, favicons, PWA icons, and native splash
  * screens from assets/logo.svg (the white tile) and public/brand/gitter-logo.png.
  * The icon viewBox is square, so resizing does not stretch the cart.
- * Maskable and round icons keep the red border inside the safe circle.
+ * Maskable and round icons keep the cobalt border inside the safe circle.
  */
 import { writeFileSync } from "node:fs";
 import { copyFile, readdir } from "node:fs/promises";
@@ -11,9 +11,11 @@ import sharp from "sharp";
 
 const root = path.resolve(import.meta.dirname, "..");
 const iconSvg = path.join(root, "assets/logo.svg");
+const logoSvg = path.join(root, "public/brand/gitter-logo.svg");
 const logoPng = path.join(root, "public/brand/gitter-logo.png");
 
 await copyFile(iconSvg, path.join(root, "public/brand/gitter-icon.svg"));
+await sharp(logoSvg, { density: 300 }).resize(980, 831, { fit: "fill" }).png().toFile(logoPng);
 
 function writeIco(dest, pngs) {
   const header = Buffer.alloc(6 + pngs.length * 16);

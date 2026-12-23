@@ -299,7 +299,7 @@ export function mountWelcome(deps) {
       if (connectBtn) connectBtn.hidden = true;
       if (ready) ready.hidden = false;
     } else if (!kroger?.oauthConfigured) {
-      if (krogerLine) krogerLine.textContent = "Kroger sign-in isn’t set up on this server.";
+      if (krogerLine) krogerLine.textContent = "Kroger connect is optional. You can do it at checkout.";
       if (connectBtn) connectBtn.hidden = true;
       if (ready) ready.hidden = true;
     } else {

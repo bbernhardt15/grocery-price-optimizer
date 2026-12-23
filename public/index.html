@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="gg-build" content="" />
-    <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)" />
-    <meta name="gg-brand" content="#0e7a45" />
-    <meta name="theme-color" content="#1c221e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+    <meta name="gg-brand" content="#1d4ed8" />
+    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
     <script>
       (function () {
         var theme = "system";
@@ -23,16 +23,16 @@
         root.setAttribute("data-resolved", dark ? "dark" : "light");
         root.style.colorScheme = dark ? "dark" : "light";
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", dark ? "#1c221e" : "#f4efe6");
+        if (meta) meta.setAttribute("content", dark ? "#0f1115" : "#f7f8fa");
       })();
     </script>
     <style>
-      html, body { background: #f4efe6; color-scheme: light; }
+      html, body { background: #f7f8fa; color-scheme: light; }
       @media (prefers-color-scheme: dark) {
-        html, body { background: #1c221e; color-scheme: dark; }
+        html, body { background: #0f1115; color-scheme: dark; }
       }
-      html[data-resolved="light"] { background: #f4efe6; color-scheme: light; }
-      html[data-resolved="dark"], html[data-resolved="dark"] body { background: #1c221e; color-scheme: dark; }
+      html[data-resolved="light"] { background: #f7f8fa; color-scheme: light; }
+      html[data-resolved="dark"], html[data-resolved="dark"] body { background: #0f1115; color-scheme: dark; }
       html.beta-gate-hold .shell,
       html.beta-gate-hold dialog { visibility: hidden; }
       html.welcome-hold .shell { visibility: hidden; }
@@ -68,7 +68,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Grocery Gitter</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/gitter-favicon.ico?v=v99" sizes="any" />
+    <link rel="icon" href="/gitter-favicon.ico?v=v100" sizes="any" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/gitter-icon-16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/gitter-icon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/gitter-icon-48.png" />
@@ -82,6 +82,7 @@
     <link rel="stylesheet" href="/shopper/phoneRetest11.css?v=retest-11" />
     <link rel="stylesheet" href="/shopper/phoneRetest12.css?v=retest-12" />
     <link rel="stylesheet" href="/guide.css?v=guide-1" />
+    <link rel="stylesheet" href="/shopper/launchPolish.css?v=launch-100f" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>
@@ -161,13 +162,13 @@
           </section>
           <section class="menu-group" id="menu-help">
             <p class="menu-kicker" id="help-title">Help</p>
-            <p class="muted">Pick items here. Grocery Gitter chooses the stores when you plan the trip.</p>
+            <p class="muted">Add items, then review the trip. Grocery Gitter picks the stores.</p>
             <button type="button" class="menu-row" id="menu-feedback" hidden><span class="menu-icon" aria-hidden="true">Note</span><span>Send feedback</span></button>
             <button type="button" class="menu-row" id="help-feedback"><span class="menu-icon" aria-hidden="true">Note</span><span>Send feedback</span></button>
             <a class="menu-row" id="help-privacy" href="/privacy"><span class="menu-icon" aria-hidden="true">Priv</span><span>Privacy</span></a>
             <a class="menu-row" id="help-terms" href="/terms"><span class="menu-icon" aria-hidden="true">Terms</span><span>Terms</span></a>
           </section>
-          <p id="app-version" class="muted app-version">v99</p>
+          <p id="app-version" class="muted app-version">v100</p>
           </div>
         </aside>
       </div>

@@ -1,4 +1,4 @@
-const CACHE = "grocery-gitter-shell-v99";
+const CACHE = "grocery-gitter-shell-v100";
 const SHARE_CACHE = "gg-import-share";
 
 self.addEventListener("install", (event) => {
@@ -65,7 +65,14 @@ function shellAsset(url) {
   const path = url.pathname;
   if (path === "/sw.js") return false;
   if (path === "/" || path === "/index.html") return true;
-  return path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".html") || path.startsWith("/shopper/");
+  return (
+    path.endsWith(".js") ||
+    path.endsWith(".css") ||
+    path.endsWith(".html") ||
+    path.endsWith(".ttf") ||
+    path.startsWith("/shopper/") ||
+    path.startsWith("/fonts/")
+  );
 }
 
 self.addEventListener("fetch", (event) => {

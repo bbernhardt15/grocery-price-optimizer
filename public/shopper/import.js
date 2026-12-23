@@ -224,13 +224,13 @@ export function mountImport(deps) {
         <button type="button" class="import-mic" id="import-mic" aria-pressed="false" aria-label="Speak your list">
           ${MIC}<span>Speak</span>
         </button>
-        <p class="import-lead">Say the items, or paste a note, a cart, or a recipe. The microphone stays on only while you are speaking.</p>
+        <p class="import-lead">Say the items, or paste a list.</p>
         <label class="sr-only" for="import-paste">Your list</label>
         <textarea id="import-paste" class="import-paste" placeholder="Milk, bread, eggs…"></textarea>
         <button type="submit" class="primary" id="import-find" disabled>Find these items</button>
         <div class="import-tools">
           <button type="button" class="ghost" id="import-photo">Photo or screenshot</button>
-          <p id="import-photo-note" class="import-lead" hidden>Photo import needs photo reading, which isn't set up on this server. Paste a list, or upload a PDF or a text file.</p>
+          <p id="import-photo-note" class="import-lead" hidden>Photo import isn't set up yet. Paste a list, or upload a PDF or a text file.</p>
           <button type="button" class="ghost" id="import-file">Upload a list</button>
           <button type="button" class="ghost" id="import-link-toggle">Paste a link</button>
         </div>

@@ -3,7 +3,7 @@
  * the names are shortened and the barcode is missing.
  */
 
-import { basketTeaserHtml, frequencyLine, learnedCategory, modeLine } from "./intakePresent.js";
+import { basketTeaserHtml, frequencyLine, learnedCategory } from "./intakePresent.js";
 import { isStoreBrand } from "./productPreference.js";
 import { learnedActionsHtml } from "./learnedActions.js";
 import { learnedRulePillHtml } from "./learnedRule.js";
@@ -14,7 +14,7 @@ export const RECEIPT_TITLE = "Teach Gitter your usual groceries";
 export const ADD_TRIP_LABEL = "Add these items to my trip";
 export const EMPTY_TRIP_LABEL = "Start with an empty trip";
 
-export const RECEIPT_HINT = "We'll learn the brands you already buy.";
+export const RECEIPT_HINT = "Use a screenshot or PDF from the store's order history. We'll learn the brands you already buy.";
 
 export const LEARNED_PURPOSE =
   "This teaches the brands you already buy. It does not add them to a trip until you say so.";
@@ -126,9 +126,10 @@ export function receiptUploadHtml() {
     <label class="drop-zone drop-primary drop-hero">
       <input id="profile-receipt-input" type="file" accept="image/*,.pdf,.txt,.csv,text/plain,application/pdf" multiple />
       <span class="drop-title">Drop PDFs or screenshots</span>
-      <span class="muted">Tap to upload. Skip is up top if you want to do this later.</span>
+      <span class="muted">Tap to upload a screenshot or PDF from order history.</span>
     </label>
     <div id="profile-receipt-files" class="receipt-files"></div>
+    <p class="digital-note">Use digital order history. Paper receipts are a poor source.</p>
     <p class="paper-note quiet">${escapeText(PAPER_WARNING)}</p>
     <details class="where-find faq-accordion" data-faq="1">
       <summary>Where do I find it?</summary>
@@ -210,10 +211,8 @@ export function brandChipMarkup(brands, options = {}) {
 /** Inner markup for one learned card. The section element stays put. */
 export function learnedCardInnerHtml(row, options = {}) {
   const guess = row?.confidence === "low" ? `<p class="confidence">Is this right?</p>` : "";
-  const choice = learnedChoice(row);
-  const mode = modeLine(row);
-  const metaBits = [mode !== choice ? mode : "", frequencyLine(row)].filter(Boolean);
-  const meta = metaBits.length ? `<p class="learned-meta">${escapeText(metaBits.join(" · "))}</p>` : "";
+  const frequency = frequencyLine(row);
+  const meta = frequency ? `<p class="learned-meta">${escapeText(frequency)}</p>` : "";
   const pending = Boolean(options.pending);
   const picker = options.editing
     ? learnedPickerHtml(row, options.brands || [], {
@@ -226,7 +225,6 @@ export function learnedCardInnerHtml(row, options = {}) {
   return `<div class="learned-copy">
           <h3>${escapeText(row?.label || row?.family)}</h3>
           ${learnedRulePillHtml(row)}
-          <p>${escapeText(choice)}</p>
           ${meta}
           ${guess}
         </div>

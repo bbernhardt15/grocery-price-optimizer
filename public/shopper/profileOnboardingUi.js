@@ -236,7 +236,7 @@ export function mountProfileOnboarding(deps = {}) {
         <div id="profile-zip-choices" class="zip-choices" hidden></div>
         <p id="profile-zip-error" class="status" role="alert" hidden></p>
         <button type="button" class="ghost" id="profile-use-location">Use my location</button>
-        <p id="profile-store-note" class="muted">Stores within about 25 miles show up here.</p>
+        <p id="profile-store-note" class="muted">Nearby stores show up here.</p>
         <div id="profile-store-list" class="store-choices"></div>`;
     }
     if (step.kind === "connect") {
@@ -548,7 +548,7 @@ export function mountProfileOnboarding(deps = {}) {
       placeStoresState = "need-zip";
       if (note) {
         note.hidden = false;
-        note.textContent = "Stores within about 25 miles show up here.";
+        note.textContent = "Nearby stores show up here.";
       }
       return;
     }

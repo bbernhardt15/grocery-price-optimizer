@@ -12,10 +12,11 @@ function pngSize(buf: Buffer): { width: number; height: number; colorType: numbe
   };
 }
 
-test("store icon and splash come from the red cart on a white tile", () => {
+test("store icon and splash come from the cobalt cart on a white tile", () => {
   const logo = readFileSync(new URL("../assets/logo.svg", import.meta.url), "utf8");
-  assert.match(logo, /#E8121E/);
+  assert.match(logo, /#1d4ed8/);
   assert.match(logo, /#FFFFFF/);
+  assert.equal(logo.includes("#E8121E"), false);
   assert.equal(logo.includes("#1c221e"), false);
   assert.equal(logo.includes("#7dcea0"), false);
   assert.match(logo, /viewBox="0 0 256 256"/);

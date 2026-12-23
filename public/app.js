@@ -139,6 +139,7 @@ import {
 import { pathWithoutSession, sessionFromSearch, SESSION_KEY } from "./shopper/account.js";
 import { packageChoices, paywallView, platformOf, sdkKeyFor } from "./shopper/billing.js";
 import { displayProductName, listItemTitle, shortProductTitle, stagedQuantity } from "./shopper/familyTile.js";
+import { matchPlanLinePrice } from "./shopper/summaryPrice.js";
 import { selectBestValue, unitSortLabel, valueRow } from "./shopper/bestValue.js";
 import { bottomChrome, planBarCopy, pricesAreIn, readFlowStep, shouldAskToSignIn, stepTitle, totalPhrase } from "./shopper/flow.js";
 import { nextTrapTarget, swipeClosesDrawer } from "./shopper/drawer.js";
@@ -1159,6 +1160,13 @@ function openPastTrips() {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
+function summaryLinePrice(entry) {
+  const index = [...list.values()].indexOf(entry);
+  const matched = matchPlanLinePrice(entry, currentTrip()?.stores || [], index);
+  if (matched > 0) return matched;
+  return catalogTripEstimate([entry]).total;
+}
+
 function openTripSummary() {
   const dialog = $("trip-summary");
   const host = $("trip-summary-body");
@@ -1168,12 +1176,13 @@ function openTripSummary() {
     host.innerHTML = `<p class="muted">Nothing in this trip yet.</p>`;
   } else {
     const catalog = catalogTripEstimate(rows);
-    const total = Number(lastBarTotal) > 0 ? lastBarTotal : catalog.total;
+    const lineTotal = rows.reduce((sum, entry) => sum + summaryLinePrice(entry), 0);
+    const total = Number(lastBarTotal) > 0 ? lastBarTotal : lineTotal > 0 ? lineTotal : catalog.total;
     host.innerHTML = `<ul class="trip-summary-list">${rows
       .map((entry) => {
         const id = entry.itemId || entry.product?.id || "";
         const title = listItemTitle(entry.product).title;
-        const price = catalogTripEstimate([entry]).total;
+        const price = summaryLinePrice(entry);
         return `<li>
           <span>${escapeHtml(title)}</span>
           <span>${price > 0 ? escapeHtml(money(price)) : ""}</span>
@@ -1185,7 +1194,7 @@ function openTripSummary() {
           <button type="button" class="text-btn" data-summary-remove="${escapeHtml(id)}">Remove</button>
         </li>`;
       })
-      .join("")}</ul><p class="value-paid"><span>Estimated total</span><strong>${total > 0 ? escapeHtml(money(total)) : ""}</strong></p>`;
+      .join("")}</ul>${total > 0 ? `<p class="value-paid"><span>Estimated total</span><strong>${escapeHtml(money(total))}</strong></p>` : ""}`;
   }
   if (!dialog.open) dialog.showModal();
 }

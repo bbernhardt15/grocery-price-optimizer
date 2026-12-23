@@ -14,7 +14,7 @@ body:has(#gitter-guide:not([hidden]))::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: rgba(8, 12, 10, 0.45);
+  background: var(--backdrop);
   z-index: 70;
   pointer-events: none;
 }
@@ -121,7 +121,7 @@ body:has(.filters.open) #gitter-guide {
   overflow: hidden;
 }
 #gitter-receipt-sheet::backdrop {
-  background: rgba(8, 12, 10, 0.72);
+  background: var(--backdrop);
 }
 #gitter-receipt-sheet .gitter-guide-copy {
   min-height: 0;
