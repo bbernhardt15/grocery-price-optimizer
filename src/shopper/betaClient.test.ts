@@ -171,8 +171,8 @@ describe("beta client", () => {
     assert.match(feedbackSheetHtml(), /What screen were you on/);
     assert.match(feedbackSheetHtml(), /name="rating"/);
     for (const page of [privacy, terms]) {
-      assert.match(page, /DRAFT/);
-      assert.match(page, /attorney/i);
+      assert.doesNotMatch(page, /DRAFT/);
+      assert.doesNotMatch(page, /\[LEGAL NAME\]|\[CONTACT EMAIL\]|\[MAILING ADDRESS\]|\[GOVERNING LAW\]/);
       assert.match(page, /ZIP code/);
       assert.match(page, /Receipts parsed down to item names/);
       assert.match(page, /Kroger sign-in \(OAuth\)/);
