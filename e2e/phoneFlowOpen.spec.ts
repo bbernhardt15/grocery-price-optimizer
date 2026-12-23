@@ -2,6 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+/** Keep coupon fixtures ahead of the shopper calendar so they do not expire. */
+function futureCouponDay(daysAhead = 30): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64"
@@ -278,7 +288,7 @@ test("a coupon photo fills the amount and the note", async ({ page }) => {
       contentType: "application/json",
       body: JSON.stringify({
         source: "screenshot",
-        coupon: { storeName: "Kroger", itemName: "Whole Milk", kind: "dollars", amount: 1.5, expiresOn: "2026-12-01", gaps: [] },
+        coupon: { storeName: "Kroger", itemName: "Whole Milk", kind: "dollars", amount: 1.5, expiresOn: futureCouponDay(), gaps: [] },
       }),
     });
   });
