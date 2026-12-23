@@ -74,7 +74,7 @@ A guest who only has the share link can delete their own device rows. They canno
 
 Signing out (`POST /api/auth/logout`) clears this session only. It does not delete the account. A request with no session still deletes only this device, and the response includes `account.deleted: false`.
 
-Sentry crash reports are not part of this delete. They are sent only when `SENTRY_DSN` is set, and a report is not tied to an account or to `gg-device`. The button does not remove them. Email [CONTACT EMAIL] with the approximate time and whether it was the website, iPhone, or Android to ask for a matching report to be removed.
+Sentry crash reports are not part of this delete. They are sent only when `SENTRY_DSN` is set, and a report is not tied to an account or to `gg-device`. The button does not remove them. Email `support@grocerygitter.org` with the approximate time and whether it was the website, iPhone, or Android to ask for a matching report to be removed.
 
 Deleting the account does not cancel an App Store or Google Play subscription. The shopper cancels that in the store. A later RevenueCat event for the deleted account returns `stored: false`.
 
@@ -106,7 +106,7 @@ These are not deleted. Removing them would change counts other shoppers rely on,
 
 Product documents (`CatalogMaster`, `CatalogOffer`), ingest checkpoints, and shelf cache are catalog data, not a shopper profile.
 
-Host request logs (IP address, time, path), when the host keeps them, are outside this button. Email [CONTACT EMAIL] to ask about a ZIP total, a search phrase, or a request log.
+Host request logs (IP address, time, path), when the host keeps them, are outside this button. Email `support@grocerygitter.org` to ask about a ZIP total, a search phrase, or a request log.
 
 ## Response
 

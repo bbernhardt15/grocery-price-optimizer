@@ -2,12 +2,17 @@
 
 Grocery Gitter’s iOS and Android shells are ready to archive. This file is the list of what is already in the repo, and what you still do on a Mac and in the store consoles. The repo does not submit either store.
 
-Public pages, after the site is deployed:
+Public pages. `/privacy` and `/terms` are filled in [PR #117](https://github.com/bbernhardt15/grocery-price-optimizer/pull/117) with the approved operator `FIVE:25 ENTERPRISES, LLC`, mailing address `6809 Main St #1106, Cincinnati, OH 45244`, contact `support@grocerygitter.org`, and Ohio governing law. Those pages are filled in for launch. Merge PR #117 before you paste the URLs into a store listing.
 
-- Privacy: `https://grocery-price-optimizer-production.up.railway.app/privacy`
-- Terms: `https://grocery-price-optimizer-production.up.railway.app/terms`
+Custom domain `grocerygitter.org` / `www.grocerygitter.org` is being attached on Railway. Use the `www` URLs in the store consoles only after DNS and SSL are verified live. Until then, the Railway fallback is the live origin:
 
-Replace every `[BRACKET]` on those pages before you send the apps to review. The app does not know your legal name, email, mailing address, or governing law.
+| Page | Pending custom domain | Live Railway fallback |
+| --- | --- | --- |
+| Home / Support | `https://www.grocerygitter.org/` | `https://grocery-price-optimizer-production.up.railway.app/` |
+| Privacy | `https://www.grocerygitter.org/privacy` | `https://grocery-price-optimizer-production.up.railway.app/privacy` |
+| Terms | `https://www.grocerygitter.org/terms` | `https://grocery-price-optimizer-production.up.railway.app/terms` |
+
+The native shells still default the API origin to `https://grocery-price-optimizer-production.up.railway.app` (`public/native-shell.js` and `CAPACITOR_API_URL` in `codemagic.yaml`). Do not switch that bake to the custom domain until DNS and SSL are verified. Copy-paste listing fields, privacy worksheets, and the console checklist are in [STORE_SUBMISSION_KIT.md](STORE_SUBMISSION_KIT.md).
 
 ## Identifiers and versions
 
@@ -29,7 +34,7 @@ Bump the build number on every upload, even when the version shoppers see stays 
 
 ## Icons and splash screens
 
-The source mark is `assets/logo.svg`: a sage **G** and a leaf on the dark canvas `#1c221e` (the same color as the app’s dark theme). Greens are `#7dcea0` and `#0e7a45`.
+The source mark is `assets/logo.svg`: a red shopping cart (`#E8121E`) on a white canvas, from PR #114.
 
 `npm run assets:generate` rebuilds everything from that file with `@capacitor/assets`:
 
@@ -37,11 +42,11 @@ The source mark is `assets/logo.svg`: a sage **G** and a leaf on the dark canvas
 - iOS launch images, 2732×2732, light and dark: `ios/App/App/Assets.xcassets/Splash.imageset/`
 - Android legacy and round icons, plus adaptive foreground and background layers, under `android/app/src/main/res/mipmap-*`
 - Android splash PNGs, including night mode, under `drawable*`
-- Home-screen icons: `public/icons/icon-192.png`, `icon-512.png`, and `apple-touch-icon.png`
+- Home-screen icons: `public/icons/gitter-icon-192.png`, `gitter-icon-512.png`, and `gitter-apple-touch-icon.png`
 
 The adaptive icon XML insets the foreground and background by 16.7% so the mark stays inside the circle and squircle masks. The launch screen and the Capacitor splash background are `#1c221e`.
 
-You do not draw a second icon for the stores. Upload the 1024×1024 iOS icon to App Store Connect (it must stay opaque, with no rounded corners — Apple masks it). Upload `public/icons/icon-512.png` as the Play high-res icon.
+You do not draw a second icon for the stores. Upload the 1024×1024 iOS icon to App Store Connect (it must stay opaque, with no rounded corners — Apple masks it). Upload `public/icons/gitter-icon-512.png` as the Play high-res icon.
 
 ## Screenshots you still take
 
@@ -68,7 +73,7 @@ Also upload a large iPhone size if you do not want the biggest phones to use a s
 | 7-inch tablet screenshots | Same file rules | Yes if the listing is offered on tablets. The app does not force phones only |
 | 10-inch tablet screenshots | Same file rules | Same as 7-inch |
 | Feature graphic | 1024×500 JPEG or 24-bit PNG | Yes |
-| High-res icon | 512×512 PNG | Yes. Use `public/icons/icon-512.png` |
+| High-res icon | 512×512 PNG | Yes. Use `public/icons/gitter-icon-512.png` |
 
 ## Privacy answers, from the code
 
@@ -107,7 +112,7 @@ What the app actually handles:
 - **Analytics.** None in the app. The host may keep ordinary request logs (IP address, time, path).
 - **Crash reports.** When `SENTRY_DSN` is set, the website, the server, and the iOS and Android shells send Sentry an error message, stack trace, release git sha, OS or browser, and the page or API path. They do not send an email, a name, the grocery list, a Kroger token, the `kroger_shopper` cookie, other cookies, or Authorization headers. Reports are not tied to the random price-alert id. Sentry holds them. They are not MongoDB rows. With `SENTRY_DSN` unset, nothing is sent.
 - **Sale of data.** No.
-- **Deletion.** Settings → **Delete my data**, then type `DELETE`. The control is on the top bar, in My list, and in the footer, on the website and in the Capacitor shells. It removes this device’s saved list and preferences, price watches, alert records, and push subscriptions for this device, shared lists this device created (the link stops working), and the Kroger cookie after a revoke call. If this device is signed in, it also deletes the Grocery Gitter account, including the free or pro entitlement, and the other devices on it. It does not cancel an App Store or Google Play subscription. On iOS and Android it also opens the system browser to `/api/kroger/logout`, because that cookie is set there during Kroger login, not in the WebView. Doing it again is safe and deletes nothing further. ZIP hit counts (`ShopperZip`) and search or list phrases used to prioritize catalog refresh (`CatalogDemand`) are not tied to a device and are left in place. Host request logs are not deleted by the button. Crash reports in Sentry are not deleted by the button: they are not tied to an account. Email [CONTACT EMAIL] if the in-app control does not work, to ask about a ZIP total or a search phrase, or to ask for a crash report to be removed. Include the approximate time and the platform (website, iPhone, or Android) so a matching Sentry event can be deleted. If that is not enough to find it, say so.
+- **Deletion.** Settings → **Delete my data**, then type `DELETE`. The control is on the top bar, in My list, and in the footer, on the website and in the Capacitor shells. It removes this device’s saved list and preferences, price watches, alert records, and push subscriptions for this device, shared lists this device created (the link stops working), and the Kroger cookie after a revoke call. If this device is signed in, it also deletes the Grocery Gitter account, including the free or pro entitlement, and the other devices on it. It does not cancel an App Store or Google Play subscription. On iOS and Android it also opens the system browser to `/api/kroger/logout`, because that cookie is set there during Kroger login, not in the WebView. Doing it again is safe and deletes nothing further. ZIP hit counts (`ShopperZip`) and search or list phrases used to prioritize catalog refresh (`CatalogDemand`) are not tied to a device and are left in place. Host request logs are not deleted by the button. Crash reports in Sentry are not deleted by the button: they are not tied to an account. Email `support@grocerygitter.org` if the in-app control does not work, to ask about a ZIP total or a search phrase, or to ask for a crash report to be removed. Include the approximate time and the platform (website, iPhone, or Android) so a matching Sentry event can be deleted. If that is not enough to find it, say so.
 
 The shopper UI does not call the FatSecret catalog route. Do not list that as data the app collects.
 
@@ -140,7 +145,7 @@ Data Not Linked to You:
 | Diagnostics → Other Diagnostic Data | Yes | Host request logs (IP, time, path), if you can read them. App Functionality. Separate from Sentry |
 | Advertising Data | No | |
 
-Privacy Policy URL: the deployed `/privacy` link above. Support URL: the same site’s home page.
+Privacy Policy URL: `https://www.grocerygitter.org/privacy` after DNS and SSL are verified; until then use `https://grocery-price-optimizer-production.up.railway.app/privacy`. Support URL: the same site’s home page (`https://www.grocerygitter.org/` or the Railway fallback). Marketing URL can be the same home page. Contact email: `support@grocerygitter.org`. Operator: `FIVE:25 ENTERPRISES, LLC`, `6809 Main St #1106, Cincinnati, OH 45244`.
 
 Age rating: no ads, no unrestricted web view of arbitrary sites beyond the store links, no gambling. There is user-to-user sharing of a grocery list through a link the shopper sends, including an optional display name. You still click through Apple’s questionnaire. The app is a shopping tool for adults.
 
@@ -150,7 +155,7 @@ Export compliance: `Info.plist` sets `ITSAppUsesNonExemptEncryption` to false. T
 
 - Collect or share user data: **Yes**
 - All collected data encrypted in transit: **Yes** (HTTPS)
-- Users can ask for deletion: **Yes.** Settings → Delete my data (type DELETE). With no session, that deletes the device’s server rows. With a session, it also deletes the Grocery Gitter account, including the free or pro entitlement. It does not cancel an App Store or Google Play subscription. It invalidates shared lists that device created, unsubscribes push, and drops the Kroger token. Revoke link by itself still does not delete a list, and turning alerts off still does not delete a watch. Aggregate ZIP totals and search phrases are not linked to the shopper. Crash reports are not tied to an account and are not removed by the button. Email [CONTACT EMAIL] if the in-app control does not work, or with the approximate time and whether it was the website, iPhone, or Android to ask for a crash report to be removed
+- Users can ask for deletion: **Yes.** Settings → Delete my data (type DELETE). With no session, that deletes the device’s server rows. With a session, it also deletes the Grocery Gitter account, including the free or pro entitlement. It does not cancel an App Store or Google Play subscription. It invalidates shared lists that device created, unsubscribes push, and drops the Kroger token. Revoke link by itself still does not delete a list, and turning alerts off still does not delete a watch. Aggregate ZIP totals and search phrases are not linked to the shopper. Crash reports are not tied to an account and are not removed by the button. Email `support@grocerygitter.org` if the in-app control does not work, or with the approximate time and whether it was the website, iPhone, or Android to ask for a crash report to be removed
 - Data sold: **No**
 - Data shared for advertising: **No**
 
@@ -196,7 +201,7 @@ Leave `CAPACITOR_SERVER_URL` unset so the WebView bundles `public/` and calls th
 6. Choose Any iOS Device (arm64), then Product → Archive.
 7. In the Organizer, Distribute App → App Store Connect → Upload.
 8. In App Store Connect, attach the build, paste the privacy URL, add the screenshots above, and enter the nutrition labels from this file.
-9. Submit for review when the privacy and terms pages are live and the `[BRACKET]` placeholders are filled in.
+9. Submit for review when `/privacy` and `/terms` from PR #117 are live on the URL you paste into App Store Connect. Prefer `https://www.grocerygitter.org/privacy` after DNS and SSL are verified; until then use the Railway fallback.
 
 A paid developer account is not required to run the simulator. It is required for this upload.
 
