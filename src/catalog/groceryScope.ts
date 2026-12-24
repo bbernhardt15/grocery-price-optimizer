@@ -96,6 +96,18 @@ const ALLOW_KEYS = new Set(WALMART_CATEGORY_ALLOW.map((entry) => entry.toLowerCa
 export const GROCERY_CONSUMABLE_NAME =
   /\b(?:detergents?|dish soap|dishwasher\s+(?:detergent|soap|pods?|pacs?|tablets?)|laundry\s+(?:detergent|pods?|pacs?)|paper towels?|toilet paper|bath tissue|facial tissues?|paper plates?|napkins?|trash bags?|garbage bags?|aluminum foil|plastic wrap|storage bags?|sandwich bags?|freezer bags?|diapers?|baby wipes?|infant formula|baby formula|dog foods?|cat foods?|cat litter|batteries|light bulbs?|led bulbs?)\b/i;
 
+/** Trailing bonus-tote promos are not the product. */
+export function stripPromoTote(name: string): string {
+  return name.replace(/\s*(?:\+|with)\s*(?:free\s+)?(?:reusable\s+)?totes?(?:\s+bags?)?\s*$/i, "").trim();
+}
+
+/** Microwave-ready meals, cups, and pouches are food, not ovens. */
+export function isMicrowaveFoodName(name: string): boolean {
+  const text = name.trim();
+  if (!/\bmicrowaves?\b/i.test(text) || /\b(?:ovens?|appliances?)\b/i.test(text)) return false;
+  return /\b(?:cups?|mac(?:aroni)?|rice|chili|dumplings|pasta|pouches?|ready|meals?|popcorn|oatmeal|soups?)\b/i.test(text);
+}
+
 /** Durable-good titles. Checked only when the name is not a consumable above. */
 export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   { id: "appliance-delivery", test: /\bappliance delivery\b|\b(?:furniture|mattress|appliance)\s+delivery\b/i },
@@ -146,6 +158,9 @@ function keepDespiteGearName(title: string, ruleId: string): boolean {
   if (ruleId === "drinkware") {
     return /\b(?:k-?cups?|coffee pods?|paper cups?|dixie)\b/i.test(title);
   }
+  if (ruleId === "appliances") {
+    return isMicrowaveFoodName(title);
+  }
   return false;
 }
 
@@ -170,7 +185,7 @@ export function categoryAllowed(segment: string): boolean {
  * the rest of the allow list).
  */
 export function groceryScopeDenial(categories: string[] | undefined, name: string): string | null {
-  const title = name.trim();
+  const title = stripPromoTote(name.trim());
   if (title) {
     for (const rule of WALMART_NAME_DENY) {
       if (
@@ -191,7 +206,7 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
   }
   if (title) {
     for (const rule of WALMART_NAME_DENY) {
-      if (rule.test.test(title)) return rule.id;
+      if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
     }
   }
   let deny: string | null = null;

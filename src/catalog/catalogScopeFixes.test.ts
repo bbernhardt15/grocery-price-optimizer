@@ -146,3 +146,73 @@ describe("live catalog scope false positives", () => {
     assert.equal(mapToDepartment(undefined, "Roma Tomato").departmentId, "produce");
   });
 });
+
+describe("live filtered dry-run food false positives", () => {
+  const KEEP: Array<{ name: string; categories?: string[]; departmentId?: string }> = [
+    { name: "KG Original Non-Dairy Powdered Coffee Creamer 16 oz 2 Pack + Free Reusable Tote Bag" },
+    { name: "Simple Truth Organic House Blend Medium Dark Roast Whole Bean Coffee, 2 PACK + Free Reusable Tote Bag" },
+    { name: "KG Mercado Cuban Style Espresso Ground Coffee 22 oz 2 Pack+ Free Reusable Tote Bag" },
+    { name: "KG Instant Non-Fat Dry Milk Pouches 3.2 oz 2 Pack+ Free Reusable Tote Bag" },
+    { name: "KG Instant Non-Fat Dry Milk Pouches 3.2 oz 2 Pack+ Free Reusable Tote Bag", categories: ["Apparel"] },
+    { name: "Rapid Fire Immune Brew Coffee Pods, Super Mushroom Coffee, 16 Pods, Works in K-Cup Brewers", departmentId: "beverages" },
+    { name: "Annie's Real Aged Cheddar Microwave Mac and Cheese with Organic Pasta, 4 Cups, 8.04 oz" },
+    { name: "Hormel Chili With Beans, 15 Oz Microwave Cup" },
+    { name: "Dinty Moore: Chicken & Dumplings Microwave Cup, 7.5 oz" },
+    { name: "Lundberg Family Farms White Jasmine Rice - Microwave Ready in 90 Seconds, 8oz Pouch" },
+    { name: "Lundberg Organic Cilantro Lime Rice - Microwave Ready in 90 Seconds, 8oz Pouch" },
+    { name: "Veetee- Thai Jasmine Rice - 10.6oz Microwave Ready" },
+    { name: "BADIA SEASONING BAGEL EVERYTHNG (PACK of 6)", categories: ["Food/Shop by Brand"], departmentId: "pantry" },
+    { name: "Badia Adobo Seasoning with Cilantro & Lime, 12.75 oz", categories: ["Food/Shop by Brand"], departmentId: "pantry" },
+    { name: "Baker's Unsweetened Chocolate Premium Baking Bar with 100 % Cacao, 4 oz Box", categories: ["Food/Baking/Frosting, Toppings & Decorations"], departmentId: "pantry" },
+    { name: "Baker's Semi-Sweet Chocolate Premium Baking Bar with 56% Cacao, 4 oz Box", categories: ["Frosting, Toppings & Decorations"], departmentId: "pantry" },
+    { name: "Simple Truth Organic™ Minced Garlic", departmentId: "produce" },
+    { name: "(3 pack) Lucky Leaf Premium Caramel Apple Pie Filling 21 oz Can", departmentId: "pantry" },
+    { name: "bettergoods Spring Fruit Spreads Combo Pack, 18.4 oz, 2 Count", departmentId: "pantry" },
+    { name: "Bob's Red Mill Coconut Flakes", departmentId: "pantry" },
+    { name: "Bob's Red Mill Whole Grain Red Bulgur", departmentId: "pantry" },
+    { name: "Bob's Red Mill Yellow Corn Polenta", departmentId: "pantry" },
+    { name: "Bragg® Nutritional Yeast Seasoning", departmentId: "pantry" },
+  ];
+
+  const REJECT = [
+    "Reusable Tote Bag",
+    "Contact Lens Case",
+    "KitchenAid Wire Strainer",
+    "Pyrex Deep Dish Baker",
+    "Apple HomePod",
+    "Evening Primrose Oil",
+    "Cat Litter Box",
+    "AppleCare+",
+    "iPad Case",
+    "Fisher-Price Coffee Mug Toy",
+    "Manna Tumbler",
+    "PUR Water Filter",
+    "Pet Water Fountain",
+    "Astroglide",
+    "GE Profile Microwave",
+    "Hamilton Beach Microwave Oven",
+  ];
+
+  it("keeps tote-bundle foods, microwave meals, seasonings, baking chocolate, and pantry staples in scope", () => {
+    for (const row of KEEP) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, false, `${row.name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.notEqual(mapped.reason, "none", row.name);
+      if (row.departmentId) {
+        assert.equal(mapped.departmentId, row.departmentId, `${row.name} → ${mapped.departmentId}`);
+      }
+    }
+  });
+
+  it("keeps real non-grocery gear, filters, and microwave ovens out of scope", () => {
+    for (const name of REJECT) {
+      const mapped = mapToDepartment(undefined, name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, true, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(mapToDepartment(["Apparel"], "Reusable Tote Bag").departmentId, "other");
+    assert.equal(groceryScopeDenial(undefined, "Rubbermaid Take Alongs Mini Food Storage Containers"), null);
+    assert.notEqual(groceryScopeDenial(undefined, "Rubbermaid Take Alongs Mini Food Storage Containers"), "laundry-storage");
+  });
+});
