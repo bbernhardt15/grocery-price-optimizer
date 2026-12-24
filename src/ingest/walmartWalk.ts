@@ -107,7 +107,7 @@ function taxonomyPath(reported: string, parentPath: string, name: string): strin
 }
 
 /** Bump when grocery leaves change so a resume re-reads the Walmart tree. */
-export const WALMART_TAXONOMY_VERSION = 9;
+export const WALMART_TAXONOMY_VERSION = 10;
 
 /**
  * A crawled item is stored only when it lands in a grocery department.

@@ -37,6 +37,8 @@ export const WALMART_CATEGORY_DENY: readonly ScopeRule[] = [
     test: /\blaundry\b.*\b(?:storage|organization)\b|\bstorage\b.*\borganization\b|\bhome organization\b|\bcloset organization\b/i,
   },
   { id: "furniture", test: /^(?:furniture|mattresses?|home decor|home décor)$/i },
+  { id: "bedding", test: /^(?:bedding|bed(?:ding)?\s*(?:&|and)\s*bath|comforters?|bed pillows?|mattress toppers?)$/i },
+  { id: "drinkware", test: /^(?:drinkware|tumblers?|travel mugs?|coffee mugs?)$/i },
   { id: "electronics", test: /^(?:electronics|tvs?|video games?)$/i },
   {
     id: "movies",
@@ -106,7 +108,15 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
     id: "storage-furniture",
     test: /\b(?:closet organizers?|storage cabinets?|shelving units?|bookcases?|dressers?)\b/i,
   },
-  { id: "furniture", test: /\b(?:sofas?|couches?|mattresses?|nightstands?|sectionals?)\b/i },
+  { id: "furniture", test: /\b(?:sofas?|couches?|mattresses?|nightstands?|sectionals?|beautyrest)\b/i },
+  {
+    id: "bedding",
+    test: /\b(?:comforter|duvet|bedspread|mattress pad|mattress topper|bed pillows?|throw pillows?)\b|\bbeautyrest\b|\b(?:sheet sets?|bed sheets?)\b/i,
+  },
+  {
+    id: "drinkware",
+    test: /\b(?:drinkware|tumblers?|travel mugs?|coffee mugs?|ceramic mugs?)\b/i,
+  },
   { id: "electronics", test: /\b(?:televisions?|laptops?|headphones?|iphones?|ipads?|applecare\+?|apple\s*watch(?:es)?|macbooks?|airpods|smartphones?)\b|\b\d{2,3}\s*(?:inch|in)\s+tvs?\b/i },
   { id: "live-plant", test: /\b(?:live plants?|potted plants?|nursery)\b/i },
   { id: "faux-fruit", test: /\bfaux\b[^.]{0,24}\bfruits?\b|\bartificial\s+fruits?\b/i },
@@ -129,6 +139,12 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
 function keepDespiteGearName(title: string, ruleId: string): boolean {
   if (ruleId === "lunch-box") {
     return /\blunchables?\b|\bpaper\s+lunch\s+bags?\b|\bsandwich\s+bags?\b/i.test(title);
+  }
+  if (ruleId === "bedding") {
+    return /\b(?:dog|cat|pet|puppy|kitten|cedar|small animal)\s+bedding\b|\bcedar bedding\b/i.test(title);
+  }
+  if (ruleId === "drinkware") {
+    return /\b(?:k-?cups?|coffee pods?|paper cups?|dixie)\b/i.test(title);
   }
   return false;
 }
@@ -157,7 +173,15 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
   const title = name.trim();
   if (title) {
     for (const rule of WALMART_NAME_DENY) {
-      if (rule.id === "milk-replacer" || rule.id === "lunch-box" || rule.id === "pet-gear" || rule.id === "toys") {
+      if (
+        rule.id === "milk-replacer" ||
+        rule.id === "lunch-box" ||
+        rule.id === "pet-gear" ||
+        rule.id === "toys" ||
+        rule.id === "drinkware" ||
+        rule.id === "bedding" ||
+        rule.id === "furniture"
+      ) {
         if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
       }
     }

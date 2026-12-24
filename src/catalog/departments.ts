@@ -138,9 +138,9 @@ const RULES: readonly Rule[] = [
   { test: /\bdixie\b|\bcup lids?\b/i, departmentId: "household", subcategory: "Paper" },
   { test: /\bgift (?:towers?|baskets?|sets?)\b/i, departmentId: "pantry", subcategory: "Gifts" },
   { test: /\b(?:ketchup|mustard|mayonnaise|salad dressing)\b/i, departmentId: "pantry", subcategory: "Condiments" },
-  { test: /shampoo|conditioner/i, departmentId: "personal-care", subcategory: "Hair" },
+  { test: /(?<!horse\s)(?<!equine\s)(?:shampoo|conditioner)/i, departmentId: "personal-care", subcategory: "Hair" },
   { test: /toothpaste|toothbrush|mouthwash/i, departmentId: "personal-care", subcategory: "Oral Care" },
-  { test: /deodorant|body wash|lotion|personal care|beauty|hair care/i, departmentId: "personal-care", subcategory: "Body" },
+  { test: /deodorant|body wash|lotion|personal care|\bbeauty\b|hair care|hair oils?/i, departmentId: "personal-care", subcategory: "Hair" },
   { test: /ice cream|frozen dessert|gelato/i, departmentId: "frozen", subcategory: "Ice Cream" },
   { test: /frozen (?:vegetable|pea|corn|meal|pizza|dinner)/i, departmentId: "frozen", subcategory: "Vegetables" },
   { test: /\bfrozen\b/i, departmentId: "frozen" },
@@ -148,17 +148,18 @@ const RULES: readonly Rule[] = [
   { test: /peanut butter|almond butter/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /coconut milk/i, departmentId: "pantry", subcategory: "Canned" },
   { test: /pasta|spaghetti|noodle|macaroni/i, departmentId: "pantry", subcategory: "Pasta & Rice" },
-  { test: /cereal|cheerios|krispies|\bchex\b|oatmeal|oat meal|granola/i, departmentId: "breakfast", subcategory: "Cereal" },
+  { test: /cereal|cheerios|krispies|\bchex\b|oatmeal|oat meal|granola|\boats\b|pancake mix/i, departmentId: "breakfast", subcategory: "Cereal" },
   { test: /\brice\b/i, departmentId: "pantry", subcategory: "Pasta & Rice" },
-  { test: /canned|tomato sauce|pasta sauce|marinara/i, departmentId: "pantry", subcategory: "Canned" },
-  { test: /potato chip|tortilla chip|\bchips\b|pretzel/i, departmentId: "snacks", subcategory: "Chips" },
-  { test: /cracker|cookie/i, departmentId: "snacks", subcategory: "Crackers" },
+  { test: /canned|tomato sauce|pasta sauce|marinara|tomato paste|diced tomatoes|crushed tomatoes|stewed tomatoes|sun[-\s]?dried tomatoes/i, departmentId: "pantry", subcategory: "Canned" },
+  { test: /potato chip|tortilla chip|\bchips\b|pretzel|pringles|tostitos|doritos/i, departmentId: "snacks", subcategory: "Chips" },
+  { test: /cracker|cookie|goldfish/i, departmentId: "snacks", subcategory: "Crackers" },
   { test: /flour|sugar|baking/i, departmentId: "pantry", subcategory: "Baking" },
+  { test: /k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|hot cocoa|cocoa mix/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
+  { test: /coffee|tea bag|green tea|black tea|\btea\b/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
   { test: /\bbreakfast\b/i, departmentId: "breakfast" },
-  { test: /coffee|tea bag|green tea|black tea/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
   { test: /orange juice|apple juice|\bjuice\b/i, departmentId: "beverages", subcategory: "Juice" },
   { test: /soda|cola|\bcoke\b|sparkling water|\bwater\b/i, departmentId: "beverages", subcategory: "Soda" },
-  { test: /beverage|drink/i, departmentId: "beverages" },
+  { test: /\bbeverages?\b|\bdrinks?\b|\bdrinking\b/i, departmentId: "beverages" },
   { test: /\bsnack/i, departmentId: "snacks" },
   { test: /bagel|muffin|croissant/i, departmentId: "bakery", subcategory: "Rolls & Bagels" },
   { test: /tortilla/i, departmentId: "bakery", subcategory: "Tortillas" },
@@ -179,9 +180,23 @@ const RULES: readonly Rule[] = [
   { test: /yogurt/i, departmentId: "dairy-eggs", subcategory: "Yogurt" },
   { test: /butter|margarine/i, departmentId: "dairy-eggs", subcategory: "Butter" },
   { test: /\b(?:heavy|whipping|sour)\s+creams?\b|\bcream\s+cheese\b|\bcreamers?\b|\bhalf\s*(?:&|and)\s*half\b|\bmilk\b|\bdairy\b/i, departmentId: "dairy-eggs", subcategory: "Milk" },
-  { test: /\b(?:bananas?|avocados?|grapes?|applesauce)\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
+  { test: /\b(?:olive|vegetable|canola|avocado|coconut)\s+oils?\b(?![^.]{0,24}\b(?:hair|body|skin|lotion|shampoo)\b)|\b(?:apple cider |white |red wine |balsamic )?vinegar\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\b(?:black|pinto|kidney|cannellini|garbanzo|refried|baked)\s+beans?\b(?!\s+bags?)|\bchickpeas?\b|\blentils?\b/i, departmentId: "pantry", subcategory: "Canned" },
+  { test: /\b(?:jams?|jelly|jellies|preserves?)\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\b(?:mixed nuts|pistachios?|almonds?|cashews?|walnuts?|pecans?|peanuts?)\b/i, departmentId: "pantry", subcategory: "Nuts & Seeds" },
+  { test: /\b(?:raisins?|craisins?|dried cranberries|dried fruit)\b/i, departmentId: "pantry" },
+  { test: /\bquinoa\b|\bcocoa powder\b/i, departmentId: "pantry", subcategory: "Baking" },
+  { test: /\b(?:chunk light |albacore )?tuna\b|\bspam\b|\bchili\b/i, departmentId: "pantry", subcategory: "Canned" },
+  { test: /\b(?:chicken|beef|vegetable)\s+broth\b|\bbroth\b/i, departmentId: "pantry" },
+  { test: /\b(?:salad |ranch |italian )?dressings?\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\b(?:maple|pancake|coffee)\s+syrups?\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\bhummus\b/i, departmentId: "pantry" },
+  { test: /\b(?:sun[-\s]?dried|dried)\s+tomatoes?\b/i, departmentId: "pantry", subcategory: "Canned" },
+  { test: /\btomato(?:es)?\b(?!\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?))/i, departmentId: "produce", subcategory: "Vegetables" },
+  { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
   { test: /\bcarrots?\b/i, departmentId: "produce", subcategory: "Vegetables" },
-  { test: /spinach|lettuce|vegetable|broccoli|herb|onion|potato|bok choy|kale|arugula/i, departmentId: "produce", subcategory: "Vegetables" },
+  { test: /\bsoups?\b/i, departmentId: "pantry" },
+  { test: /spinach|lettuce|vegetable|broccoli|herb|onion|potato|bok choy|kale|arugula|green beans?/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /produce/i, departmentId: "produce" },
   { test: /\bpantry\b|\bcondiments?\b|\bsauce\b|\bsoup\b/i, departmentId: "pantry" },
 ];
@@ -528,7 +543,7 @@ export function isTopicalCareName(name: string): boolean {
  * Browse hides these from food and can pull the health ones into Personal Care.
  */
 export const MISFILED_GROCERY_NAME =
-  /applecare|\biphones?\b|\bipads?\b|\bapple\s*watch|\blive plants?\b|\bpotted plants?\b|\bfaux\b[^.]{0,24}\bfruits?\b|calamine|jock\s*itch|anti-?itch|antifungal|pain\s+reliev|athlete'?s\s*foot|bed\s*sores?|homeopath|arnica|ointments?|lotions?|roll-?ons?|\bpain\s+relief\b|topicals?|\bcrutch(?:es)?\b|\bwheelchair(?:s)?\b|\brollator(?:s)?\b|chicken\s+coops?|\bnespresso\s+(?:machines?|makers?|brewers?)|\bkeurig\s+(?:machines?|makers?|brewers?)|\*{2,}\s*discontinued/i;
+  /applecare|\biphones?\b|\bipads?\b|\bapple\s*watch|\blive plants?\b|\bpotted plants?\b|\bfaux\b[^.]{0,24}\bfruits?\b|calamine|jock\s*itch|anti-?itch|antifungal|pain\s+reliev|athlete'?s\s*foot|bed\s*sores?|homeopath|arnica|ointments?|lotions?|roll-?ons?|\bpain\s+relief\b|topicals?|\bcrutch(?:es)?\b|\bwheelchair(?:s)?\b|\brollator(?:s)?\b|chicken\s+coops?|\bnespresso\s+(?:machines?|makers?|brewers?)|(?<!for\s)(?<!with\s)\bkeurig\s+(?:machines?|makers?|brewers?)|\bdrinkware\b|\btumblers?\b|\bbeautyrest\b|\*{2,}\s*discontinued/i;
 
 /** The aisle a shopper should see, even when the stored department is stale. */
 export function browseDepartment(categories: string[] | undefined, name: string, stored?: string): string {
@@ -682,7 +697,8 @@ function petNameOverride(name: string): MappedDepartment | null {
   if (/\b(?:dog|puppy)\s+(?:foods?|treats?)\b/i.test(name)) {
     return departmentFromName("pet", "pet-food", "Dog");
   }
-  if (/\b(?:cat|kitten|kitty)\s+(?:foods?|treats?)\b/i.test(name)) {
+  const petFoodName = name.replace(/\bhello\s+kitty\b/gi, " ");
+  if (/\b(?:cat|kitten|kitty)\s+(?:foods?|treats?)\b/i.test(petFoodName)) {
     return departmentFromName("pet", "pet-food", "Cat");
   }
   if (/\b(?:cat|kitty|pet|clumping|crystal)\s+litter\b/i.test(name)) {
@@ -835,6 +851,7 @@ export function isOralSupplementName(name: string): boolean {
   const text = name.trim();
   if (!text || FOOD_TABLET.test(text)) return false;
   if (/\b(?:k-?cups?|coffee pods?|espresso pods?|coffee capsules?|espresso capsules?)\b/i.test(text)) return false;
+  if (/\b(?:nespresso|keurig|vertuo|dolce gusto)\b/i.test(text) && /\b(?:capsules?|pods?)\b/i.test(text)) return false;
   if (/\b(?:laundry|dishwasher|detergent)\b/i.test(text)) return false;
   if (!DOSAGE_FORM.test(text)) return false;
   if (SUPPLEMENT_SIGNAL.test(text)) return true;
@@ -861,16 +878,70 @@ export function isHydrationDrinkName(name: string): boolean {
   return /\b(?:drinks?|hydration)\b/i.test(name) && /\b(?:tablets?|powders?|mix(?:es)?|packets?|sticks?|multipliers?)\b/i.test(name);
 }
 
-/**
- * Makers, machines, and brewers leave beverages even when the name also says K-Cup.
- * Pods and K-Cups with no machine word stay in beverages. A brand's filters stay out too.
- */
-export function isCoffeeHardwareName(name: string): boolean {
-  if (/\b(?:machines?|makers?|brewers?)\b/i.test(name) && /\b(?:coffee|espresso|k-?cups?|nespresso|keurig)\b/i.test(name)) {
+/** Compatibility lines such as "for Keurig K-Cup Brewers" describe pods, not a machine. */
+const COFFEE_COMPATIBLE_WITH =
+  /\b(?:for|compatible with|fits|works with)\b.{0,90}?\b(?:k-?cup\s+|k\s+cup\s+)?(?:brewers?|machines?|makers?)\b/gi;
+
+const COFFEE_CONSUMABLE =
+  /\b(?:k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|tea bags?|hot cocoa|cocoa mix|ground coffee|coffee beans?)\b/i;
+
+/** Holders, reusable pods, and cleaning pods are accessories, not grocery drinks. */
+export function isCoffeeAccessoryName(name: string): boolean {
+  const text = name.trim();
+  if (!text) return false;
+  if (/\b(?:pod holders?|k-?cup holders?|filter holders?|carousels?)\b/i.test(text)) return true;
+  if (/\breusable\b/i.test(text) && /\b(?:k-?cups?|k\s+cups?|pods?|capsules?|filters?|coffee)\b/i.test(text)) {
     return true;
   }
-  if (/\b(?:k-?cups?|coffee pods?|espresso pods?|coffee capsules?|espresso capsules?|\bpods?\b)\b/i.test(name)) return false;
-  return /\b(?:nespresso|keurig|krups|mr\.?\s*coffee|hamilton beach)\b/i.test(name) && /\b(?:descal\w*|frothers?|accessories|accessory|drip trays?|water filters?|pod holders?|filters?)\b/i.test(name);
+  if (/\bcleaning\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?|k\s+cups?)\b/i.test(text)) return true;
+  return false;
+}
+
+/** Pods, K-Cups, capsules, paper filters, cocoa, and similar grocery drinks. */
+export function isCoffeeConsumableName(name: string): boolean {
+  const text = name.trim();
+  if (!text || /\bcocoa butter\b/i.test(text) || isCoffeeAccessoryName(text)) return false;
+  if (COFFEE_CONSUMABLE.test(text)) return true;
+  return /\b(?:nespresso|keurig|vertuo)\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?)\b/i.test(text);
+}
+
+/**
+ * Makers, machines, brewers, holders, reusable pods, and cleaning pods leave
+ * beverages even when the name also says K-Cup. Paper coffee filters stay grocery.
+ */
+export function isCoffeeHardwareName(name: string): boolean {
+  const text = name.trim();
+  if (!text) return false;
+  if (isCoffeeAccessoryName(text)) return true;
+  const stripped = text.replace(COFFEE_COMPATIBLE_WITH, " ");
+  if (
+    /\b(?:machines?|makers?|brewers?)\b/i.test(stripped) &&
+    /\b(?:coffee|espresso|k-?cups?|k\s+cups?|nespresso|keurig)\b/i.test(stripped)
+  ) {
+    return true;
+  }
+  if (isCoffeeConsumableName(text)) return false;
+  if (/\bcoffee filters?\b/i.test(text) && !/\bwater filters?\b/i.test(text)) return false;
+  if (
+    /\b(?:nespresso|keurig)\b/i.test(text) &&
+    /\b(?:descal\w*|frothers?|accessories|accessory|drip trays?|water filters?|pod holders?|filters?)\b/i.test(text)
+  ) {
+    return true;
+  }
+  return (
+    /\b(?:krups|mr\.?\s*coffee|hamilton beach)\b/i.test(text) &&
+    /\b(?:descal\w*|frothers?|accessories|accessory|drip trays?|water filters?|pod holders?)\b/i.test(text)
+  );
+}
+
+/** Garden gear and furniture that share a food word. */
+function groceryNameFalseFriend(name: string): string | null {
+  if (/\bbean bags?\b|\bbeanbag(?:\s+chairs?)?\b/i.test(name)) return "bean-bag";
+  if (/\btomato(?:es)?\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?)\b/i.test(name)) {
+    return "garden";
+  }
+  if (/\b(?:heirloom\s+)?(?:tomato|vegetable|herb)s?\s+seeds?\b/i.test(name)) return "garden";
+  return null;
 }
 
 function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: boolean } | { mapped?: undefined; blockHealth: boolean } {
@@ -885,8 +956,26 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     return { mapped: departmentFromName("other", "litter-robot"), blockHealth: true };
   }
   const denial = groceryScopeDenial(undefined, text);
-  if (denial === "milk-replacer" || denial === "lunch-box" || denial === "pet-gear" || denial === "toys") {
+  if (
+    denial === "milk-replacer" ||
+    denial === "lunch-box" ||
+    denial === "pet-gear" ||
+    denial === "toys" ||
+    denial === "drinkware" ||
+    denial === "bedding" ||
+    denial === "furniture"
+  ) {
     return { mapped: departmentFromName("other", denial), blockHealth: true };
+  }
+  if (/\bhello\s+kitty\b/i.test(text) && /\b(?:food\s+trucks?|toys?|playsets?|dolls?|figures?)\b/i.test(text)) {
+    return { mapped: departmentFromName("other", "toys"), blockHealth: true };
+  }
+  if (/\b(?:horses?|equine)\b/i.test(text) && /\b(?:shampoo|conditioner|groom(?:ing)?)\b/i.test(text)) {
+    return { mapped: departmentFromName("pet", "horse-care"), blockHealth: true };
+  }
+  const foodFalseFriend = groceryNameFalseFriend(text);
+  if (foodFalseFriend) {
+    return { mapped: departmentFromName("other", foodFalseFriend), blockHealth: true };
   }
   if (looksLikeBook(text) && /\bgift (?:towers?|baskets?|sets?)\b/i.test(text)) {
     return { mapped: departmentFromName("other", "gift-book"), blockHealth: true };
@@ -913,6 +1002,9 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (isMobilityGearName(text) || isFarmEquipmentName(text) || isCoffeeHardwareName(text)) {
     return { mapped: departmentFromName("other", "non-grocery"), blockHealth: true };
+  }
+  if (isCoffeeConsumableName(text)) {
+    return { mapped: departmentFromName("beverages", "coffee-consumable", "Coffee & Tea"), blockHealth: true };
   }
   if (isTopicalCareName(text)) {
     const bucket = /\b(?:homeopath\w*|arnica\w*|\bpain\b|medicin\w*|analgesic)\b/i.test(text) ? "Health" : "Body";
