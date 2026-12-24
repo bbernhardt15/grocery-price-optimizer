@@ -599,4 +599,98 @@ describe("final live food and beverage false positives", () => {
     assert.equal(groceryScopeDenial(undefined, "Apple iPhone 5 32gb"), "electronics");
     assert.notEqual(mapToDepartment(undefined, "Grapeseed Oil Hair Serum").departmentId, "pantry");
   });
+
+  it("keeps adversarial soda, oil, baby, and brand-gear counterexamples out of grocery aisles", () => {
+    const sodaHardware = [
+      "SodaStream Carbonator Bottle with Cola Flavor Drops",
+      "SodaStream Fizz & Go Carbonator Bottle Cola Flavor",
+      "SodaStream Terra Sparkling Water Maker with Cola Syrup",
+      "SodaStream CO2 Cylinder and Cola Syrup Bundle",
+      "SodaStream Machine Cola Flavor Pack",
+      "Soda Stream 6093976 30 oz Fizz & Go Carbonator Bottle - Pink",
+    ];
+    for (const name of sodaHardware) {
+      assert.equal(isSodaMakerHardwareName(name), true, name);
+      assert.equal(isSodaMakerConsumableName(name), false, name);
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(mapToDepartment(undefined, "SodaStream USA 238131 440 ml Cola Soda Mix").departmentId, "beverages");
+
+    const seasonalRejects = [
+      "Grapeseed Oil Diffuser Blend",
+      "Grapeseed Oil Candle",
+      "Akasha Faux Orange Fruit Nectar",
+      "Fruit Nectar Scented Candle",
+    ];
+    for (const name of seasonalRejects) {
+      const mapped = mapToDepartment(["Seasonal"], name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(groceryScopeDenial(["Seasonal"], "Akasha Faux Orange Fruit Nectar"), "faux-fruit");
+    assert.equal(
+      mapToDepartment(
+        ["Seasonal"],
+        "Tonnelli 100% Pure Kosher Grapeseed Oil, 33.8oz Bottle, Gourmet Quality, Product of Spain, Non GMO Verified, Certified Kosher, Perfect for High Heat Frying and Cooking"
+      ).departmentId,
+      "pantry"
+    );
+    assert.equal(mapToDepartment(["Seasonal"], "Shahia Premium Fruit Nectar Cocktail, 33.8 Fl Oz").departmentId, "beverages");
+    assert.notEqual(mapToDepartment(undefined, "Grapeseed Oil Hair Serum").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Evening Primrose Oil").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Elegant Expressions by Hosley Warming Oil, Vanilla Berry Bliss").departmentId, "other");
+
+    const babyGear = [
+      "Parent Choice Little Fruits Pacifier",
+      "Little Fruits Silicone Bib",
+      "Little Fruits Teether",
+      "Apple Bites Silicone Teether",
+      "Fruit Bites Pacifier Clip",
+      "Apple Bites Baby Bib",
+    ];
+    for (const name of babyGear) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapToDepartment(["Baby"], name).departmentId, "other", name);
+    }
+    assert.equal(mapToDepartment(undefined, "Chiquita: Red Apple Bites, 12 oz").departmentId, "produce");
+    assert.equal(mapToDepartment(undefined, "Parent's Choice: Pineapple-Pear Little Fruits, 1 oz").departmentId, "baby");
+    assert.equal(
+      mapToDepartment(undefined, "Once Upon a Farm™ Organic Smart Wheels Pineapple & Greens Bars").departmentId,
+      "baby"
+    );
+    assert.equal(mapToDepartment(undefined, "Once Upon a Farm Baby Lotion Bar").departmentId, "personal-care");
+    assert.notEqual(mapToDepartment(undefined, "Once Upon a Farm Baby Lotion Bar").departmentId, "baby");
+
+    const brandGear = [
+      "Tater Tots Air Fryer",
+      "Mikes Harder Insulated Cooler Bag",
+      "Mikes Harder Koozie",
+      "Atkins Shaker Bottle",
+      "Atkins Blender Bottle 28 oz",
+      "Atkins Diet Tablets",
+      "Atkins Workout Resistance Band",
+      "Day Break Alarm Clock",
+      "Crumble Bar Scented Candle",
+      "Keto Shake Shaker Bottle",
+      "Keto Shake Blender Bottle",
+    ];
+    for (const name of brandGear) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(mapToDepartment(undefined, "Keto Shake Supplement Capsules").departmentId, "personal-care");
+    assert.notEqual(mapToDepartment(undefined, "Keto Shake Supplement Capsules").departmentId, "beverages");
+    assert.equal(mapToDepartment(undefined, "Roots Farm Fresh World Famous Tater Tots").departmentId, "frozen");
+    assert.equal(mapToDepartment(undefined, "Microbreweries Mikes Harder Fruit Punch 1/24c").departmentId, "beverages");
+    const atkins = mapToDepartment(undefined, "Atkins Day Break: 5 Fruit Crumble Bars, 6 Oz");
+    assert.equal(atkins.departmentId === "snacks" || atkins.departmentId === "breakfast", true, atkins.departmentId);
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "ZonePerfect Keto Shake, Pineapple Coconut, True Keto Macros To Burn Body Fat, Made With MCTs"
+      ).departmentId,
+      "beverages"
+    );
+  });
 });

@@ -110,29 +110,26 @@ export function isMicrowaveFoodName(name: string): boolean {
 
 const SODA_MAKER_BRAND = /\b(?:soda[\s-]*streams?|sodastreams?)\b/i;
 const SODA_MAKER_HARDWARE =
-  /\b(?:carbonators?|carbonating bottles?|carbonator bottles?|co2|cylinders?|cartridges?|sparkling water makers?|soda makers?|soda machines?)\b/i;
+  /\b(?:carbonators?|carbonating bottles?|carbonator bottles?|co2|cylinders?|cartridges?|sparkling water makers?|soda makers?|soda machines?|machines?|makers?|bottles?|kits?)\b/i;
 const SODA_MAKER_CONSUMABLE =
   /\b(?:soda mix(?:es)?|drink mix(?:es)?|syrups?|flavou?r(?:s|ings?)?(?:\s+packs?)?|drops)\b/i;
 
-/** SodaStream syrup, soda mix, and flavor packs are grocery drinks. */
+/** SodaStream syrup, soda mix, and flavor packs are grocery drinks. Hardware wins when both appear. */
 export function isSodaMakerConsumableName(name: string): boolean {
   const text = name.trim();
   if (!text || !SODA_MAKER_CONSUMABLE.test(text)) return false;
-  if (SODA_MAKER_HARDWARE.test(text) && !/\b(?:mix(?:es)?|syrups?|flavou?rs?)\b/i.test(text)) return false;
+  if (SODA_MAKER_HARDWARE.test(text)) return false;
   return SODA_MAKER_BRAND.test(text) || /\bsoda mix(?:es)?\b/i.test(text);
 }
 
 /** Carbonator bottles, machines, and CO2 cylinders stay out of the grocery catalog. */
 export function isSodaMakerHardwareName(name: string): boolean {
   const text = name.trim();
-  if (!text || isSodaMakerConsumableName(text)) return false;
+  if (!text) return false;
   if (/\bcarbonator bottles?\b|\bcarbonating bottles?\b/i.test(text)) return true;
   if (!SODA_MAKER_BRAND.test(text) && !/\bcarbonators?\b/i.test(text)) return false;
-  return (
-    SODA_MAKER_HARDWARE.test(text) ||
-    /\b(?:bottles?|machines?|makers?|kits?|refills?)\b/i.test(text) ||
-    SODA_MAKER_BRAND.test(text)
-  );
+  if (SODA_MAKER_HARDWARE.test(text)) return true;
+  return !isSodaMakerConsumableName(text);
 }
 
 /** Durable-good titles. Checked only when the name is not a consumable above. */
