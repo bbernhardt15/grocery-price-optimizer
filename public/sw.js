@@ -1,4 +1,4 @@
-const CACHE = "grocery-gitter-shell-v101";
+const CACHE = "grocery-gitter-shell-v102";
 const SHARE_CACHE = "gg-import-share";
 
 self.addEventListener("install", (event) => {

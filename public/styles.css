@@ -2498,6 +2498,26 @@ body[data-browse="open"] #shelf-entry { display: none !important; }
 .receipt-items { display: flex; flex-direction: column; }
 .receipt-items li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .receipt-saved { margin: 0; color: var(--accent); font-weight: 750; }
+.before-tax { color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+.planned-paid {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px;
+  background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink);
+}
+.planned-paid h4 { margin: 0; font-size: 0.92rem; }
+.planned-paid ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.planned-paid li { display: flex; justify-content: space-between; gap: 12px; }
+.planned-paid-paste { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.planned-paid-paste textarea {
+  width: 100%; min-height: 4.5rem; resize: vertical; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; padding: 8px 10px;
+}
+.drive-cost { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.drive-cost p { margin: 0; }
+.stop-cost-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.stop-cost-field input {
+  width: 4.5rem; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; padding: 6px 8px;
+}
 .layout-note { margin: 4px 0 8px; color: var(--muted); }
 
 /* Phone test ten: handoff sheets scroll inside themselves. The page keeps rubber-banding. */

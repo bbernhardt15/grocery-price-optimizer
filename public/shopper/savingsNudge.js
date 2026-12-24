@@ -17,8 +17,9 @@ function escapeText(value) {
 
 /**
  * @param {{ best?: { stops?: number, total?: number }, baseline?: { storeName?: string, total?: number, complete?: boolean }, saved?: number } | null | undefined} plans
+ * @param {{ extraStops?: number, extraMiles?: number | null, extraStopCost?: number, milesKnown?: boolean } | null | undefined} drive
  */
-export function savingsNudge(plans) {
+export function savingsNudge(plans, drive) {
   const best = plans?.best;
   const baseline = plans?.baseline;
   const stops = Math.floor(Number(best?.stops) || 0);
@@ -26,16 +27,34 @@ export function savingsNudge(plans) {
   const saved = Number.isFinite(Number(plans?.saved)) ? roundMoney(plans.saved) : roundMoney(single - Number(best?.total));
   if (!baseline?.complete || !baseline.storeName || stops < 2) return null;
   if (!Number.isFinite(single) || single <= 0 || !(saved > 0.009)) return null;
+  const extraCost = Math.max(0, Number(drive?.extraStopCost) || 0);
+  const net = roundMoney(saved - extraCost);
   const ratio = saved / single;
-  if (saved + 0.009 >= NUDGE_DOLLARS && ratio + 1e-9 >= NUDGE_RATIO) return null;
+  const grocerySmall = saved + 0.009 < NUDGE_DOLLARS || ratio + 1e-9 < NUDGE_RATIO;
+  const driveEatsSavings = extraCost > 0.009 && net + 0.009 < NUDGE_DOLLARS;
+  if (!grocerySmall && !driveEatsSavings) return null;
   const lead = stops === 2 ? "Two stores" : `${stops} stores`;
+  let text = `${lead} only saves ${formatMoney(saved)}. Shop just at ${baseline.storeName} for ${formatMoney(single)} instead?`;
+  if (extraCost > 0.009) {
+    const miles =
+      drive?.milesKnown && Number.isFinite(Number(drive.extraMiles))
+        ? ` about ${Number(drive.extraMiles)} extra miles and`
+        : "";
+    const leftover =
+      net > 0.009
+        ? `leaves ${formatMoney(net)} after that cost`
+        : `is more than that grocery savings`;
+    text = `${lead} save ${formatMoney(saved)} on groceries, but${miles} an extra-stop estimate of ${formatMoney(extraCost)} ${leftover}. Shop just at ${baseline.storeName} for ${formatMoney(single)} instead?`;
+  }
   return {
     saved,
     ratio,
     stops,
     storeName: baseline.storeName,
     singleTotal: roundMoney(single),
-    text: `${lead} only saves ${formatMoney(saved)}. Shop just at ${baseline.storeName} for ${formatMoney(single)} instead?`,
+    extraStopCost: extraCost,
+    netSaved: net,
+    text,
   };
 }
 
