@@ -23,4 +23,10 @@ describe("savings nudge", () => {
     assert.equal(savingsNudge(plans(0, 100)), null);
     assert.equal(savingsNudge({ ...plans(2, 100), best: { stops: 1, total: 98 } }), null);
   });
+
+  it("still nudges when the grocery save is real but the extra stop costs more", () => {
+    const nudge = savingsNudge(plans(6, 100), { extraStopCost: 5, extraMiles: 4, milesKnown: true });
+    assert.ok(nudge);
+    assert.match(nudge.text, /extra-stop estimate/);
+  });
 });

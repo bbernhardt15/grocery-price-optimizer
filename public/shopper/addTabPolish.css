@@ -350,7 +350,8 @@
 :root[data-resolved="dark"] .theme-card .starter,
 :root[data-resolved="dark"] .feature-card,
 :root[data-resolved="dark"] .trip-receipt,
-:root[data-resolved="dark"] .past-empty {
+:root[data-resolved="dark"] .past-empty,
+:root[data-resolved="dark"] .planned-paid {
   color: var(--ink);
   border-color: var(--line);
 }

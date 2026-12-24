@@ -81,6 +81,139 @@ export function tripValueSummary(input = {}) {
   };
 }
 
+function foldMatch(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/['’]/g, "'")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9'%. ]+/g, " ")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:fl|oz|lb|lbs|ct|pk|pack|count|ml|g)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function namesClose(left, right) {
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (left.length < 4 || right.length < 4) return false;
+  return left.includes(right) || right.includes(left);
+}
+
+function digits(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+function plannedLineCents(line) {
+  const qty = Math.max(1, Math.min(99, Math.floor(Number(line?.quantity) || 1)));
+  const itemTotal = Number(line?.itemTotal);
+  if (Number.isFinite(itemTotal) && itemTotal >= 0) return Math.round(itemTotal * 100);
+  const cents = Number(line?.priceCents);
+  if (Number.isFinite(cents) && cents >= 0) return Math.round(cents);
+  const price = Number(line?.price);
+  if (Number.isFinite(price) && price >= 0) return Math.round(price * qty * 100);
+  return null;
+}
+
+function paidLineCents(line) {
+  const price = Number(line?.price);
+  if (!Number.isFinite(price) || price < 0) return null;
+  const qty = Math.max(1, Math.min(99, Math.floor(Number(line?.quantity) || 1)));
+  return Math.round(price * qty * 100);
+}
+
+function unmatchedProofNote(unmatchedPlanned, unmatchedPaid, missingPaidPrice) {
+  const parts = [];
+  if (unmatchedPlanned === 1) parts.push("1 planned item was not on the order history");
+  else if (unmatchedPlanned > 1) parts.push(`${unmatchedPlanned} planned items were not on the order history`);
+  if (unmatchedPaid === 1) parts.push("1 order-history item was not on the plan");
+  else if (unmatchedPaid > 1) parts.push(`${unmatchedPaid} order-history items were not on the plan`);
+  if (missingPaidPrice === 1) parts.push("1 matched item had no paid price");
+  else if (missingPaidPrice > 1) parts.push(`${missingPaidPrice} matched items had no paid price`);
+  if (!parts.length) return "";
+  return `${parts.join(". ")}. Those lines are left out of the totals.`;
+}
+
+/**
+ * Compare paid digital-order lines with the planned trip, line by line.
+ * Unmatched lines stay out of the subtotals.
+ * @param {object[]} planned
+ * @param {object[]} paid
+ */
+export function reconcilePaidToPlanned(planned, paid) {
+  const planRows = (planned || []).filter((line) => String(line?.name || "").trim());
+  const paidRows = (paid || []).filter((line) => String(line?.name || "").trim());
+  const used = new Set();
+  const matches = [];
+  let unmatchedPlanned = 0;
+  let missingPaidPrice = 0;
+
+  for (const plan of planRows) {
+    const planUpc = digits(plan.upc);
+    const planName = foldMatch(`${plan.brand || ""} ${plan.name || ""}`);
+    let hit = -1;
+    if (planUpc) {
+      hit = paidRows.findIndex((row, index) => !used.has(index) && digits(row.upc) === planUpc);
+    }
+    if (hit < 0) {
+      hit = paidRows.findIndex((row, index) => !used.has(index) && namesClose(planName, foldMatch(`${row.brand || ""} ${row.name || ""}`)));
+    }
+    if (hit < 0) {
+      unmatchedPlanned += 1;
+      continue;
+    }
+    used.add(hit);
+    const paidLine = paidRows[hit];
+    const plannedCents = plannedLineCents(plan);
+    const paidCents = paidLineCents(paidLine);
+    if (plannedCents == null || paidCents == null) {
+      missingPaidPrice += 1;
+      continue;
+    }
+    matches.push({
+      name: String(plan.name || paidLine.name || "Item").trim().slice(0, 80),
+      plannedQty: Math.max(1, Math.min(99, Math.floor(Number(plan.quantity) || 1))),
+      paidQty: Math.max(1, Math.min(99, Math.floor(Number(paidLine.quantity) || 1))),
+      plannedCents,
+      paidCents,
+      varianceCents: paidCents - plannedCents,
+    });
+  }
+
+  const unmatchedPaid = paidRows.length - used.size;
+  const plannedSubtotalCents = matches.reduce((sum, row) => sum + row.plannedCents, 0);
+  const paidSubtotalCents = matches.reduce((sum, row) => sum + row.paidCents, 0);
+  return {
+    matchedLines: matches.length,
+    plannedSubtotalCents,
+    paidSubtotalCents,
+    varianceCents: paidSubtotalCents - plannedSubtotalCents,
+    unmatchedPlanned,
+    unmatchedPaid,
+    unmatchedNote: unmatchedProofNote(unmatchedPlanned, unmatchedPaid, missingPaidPrice),
+    matches,
+  };
+}
+
+/** Flatten a past-trip receipt into planned lines for reconciliation. */
+export function plannedLinesFromTrip(receipt) {
+  const lines = [];
+  for (const store of receipt?.stores || []) {
+    for (const item of store.items || []) {
+      if (!item?.name) continue;
+      lines.push({
+        name: item.name,
+        brand: item.brand || "",
+        quantity: item.quantity,
+        upc: item.upc || "",
+        priceCents: item.priceCents,
+        price: item.price,
+        itemTotal: item.itemTotal,
+      });
+    }
+  }
+  return lines;
+}
+
 /**
  * Total if every line were bought at one named store. Null when that store
  * does not carry the whole list.
