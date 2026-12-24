@@ -6,13 +6,14 @@ import { entitlementPayload, lockCartHandoffs } from "./applyPlan";
 import { eventAction, presentedSecret, secretsEqual, targetsFor } from "./webhook";
 
 describe("plan limits", () => {
-  it("defaults free to one list and leaves the multi-store split and alerts off", () => {
+  it("defaults free to one list, keeps the split and cart handoffs on, and leaves alerts and typed coupons off", () => {
     const previous = {
       PLAN_FREE_SAVED_LISTS: process.env.PLAN_FREE_SAVED_LISTS,
       PLAN_FREE_SHARED_LISTS: process.env.PLAN_FREE_SHARED_LISTS,
       PLAN_FREE_PRICE_ALERTS: process.env.PLAN_FREE_PRICE_ALERTS,
       PLAN_FREE_MULTI_STORE: process.env.PLAN_FREE_MULTI_STORE,
       PLAN_FREE_CART_HANDOFFS: process.env.PLAN_FREE_CART_HANDOFFS,
+      PLAN_FREE_OWN_COUPONS: process.env.PLAN_FREE_OWN_COUPONS,
       PLAN_PRO_SHARED_LISTS: process.env.PLAN_PRO_SHARED_LISTS,
     };
     delete process.env.PLAN_FREE_SAVED_LISTS;
@@ -20,20 +21,44 @@ describe("plan limits", () => {
     delete process.env.PLAN_FREE_PRICE_ALERTS;
     delete process.env.PLAN_FREE_MULTI_STORE;
     delete process.env.PLAN_FREE_CART_HANDOFFS;
+    delete process.env.PLAN_FREE_OWN_COUPONS;
     delete process.env.PLAN_PRO_SHARED_LISTS;
     try {
       const free = freeLimits();
       assert.equal(free.savedLists, 1);
       assert.equal(free.sharedLists, 1);
       assert.equal(free.priceAlerts, false);
-      assert.equal(free.multiStore, false);
-      assert.equal(free.cartHandoffs, false);
+      assert.equal(free.multiStore, true);
+      assert.equal(free.cartHandoffs, true);
       assert.equal(free.ownCoupons, false);
       assert.equal(proLimits().ownCoupons, true);
+      assert.equal(proLimits().priceAlerts, true);
       assert.equal(proLimits().sharedLists, 0);
       assert.equal(proLimits().multiStore, true);
       assert.equal(withinCap(1, 1), false);
       assert.equal(withinCap(4, 0), true);
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("lets PLAN_FREE_MULTI_STORE and PLAN_FREE_CART_HANDOFFS turn those free features off", () => {
+    const previous = {
+      PLAN_FREE_MULTI_STORE: process.env.PLAN_FREE_MULTI_STORE,
+      PLAN_FREE_CART_HANDOFFS: process.env.PLAN_FREE_CART_HANDOFFS,
+    };
+    process.env.PLAN_FREE_MULTI_STORE = "false";
+    process.env.PLAN_FREE_CART_HANDOFFS = "off";
+    try {
+      const free = freeLimits();
+      assert.equal(free.multiStore, false);
+      assert.equal(free.cartHandoffs, false);
+      assert.equal(free.priceAlerts, false);
+      assert.equal(free.ownCoupons, false);
+      assert.equal(free.savedLists, 1);
     } finally {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];
@@ -108,7 +133,8 @@ describe("cart handoff lock", () => {
       limits: freeLimits(),
     });
     assert.ok(free?.limited.includes("ownCoupons"));
-    assert.ok(free?.limited.includes("cartHandoffs"));
+    assert.equal(free?.limited.includes("cartHandoffs"), false);
+    assert.equal(free?.limited.includes("multiStoreSplit"), false);
   });
 });
 

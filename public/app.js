@@ -373,6 +373,7 @@ function applySharedHandoff() {
   const record = readHandoffResult(localStorage);
   if (!record || record.at <= appliedHandoffAt) return;
   appliedHandoffAt = record.at;
+  betaEvent("handoff_returned");
   rehydrateTrip();
   if (record.kind === "cart") {
     const saved = readKrogerTrip(localStorage);
@@ -443,7 +444,10 @@ function maybeShowReturnPrompt(source) {
     returnScreenOpen: Boolean($("handoff-return")?.open),
   });
   returnWatch = decision.state;
-  if (decision.show) showStoreReturn(decision.store, decision.kind);
+  if (decision.show) {
+    betaEvent("handoff_returned");
+    showStoreReturn(decision.store, decision.kind);
+  }
 }
 
 function chooseBootStep() {
@@ -836,17 +840,22 @@ function applyZip(zip, { reload = true } = {}) {
   const normalized = normalizeZip(zip);
   zipEl.value = normalized;
   paintZipPlace();
-  if (!ZIP_PATTERN.test(normalized)) return { ok: false, reason: "invalid" };
+  if (!ZIP_PATTERN.test(normalized)) {
+    betaEvent("zip_rejected");
+    return { ok: false, reason: "invalid" };
+  }
   localStorage.setItem(ZIP_KEY, normalized);
   const blocked = outOfAreaMessage(normalized);
   if (blocked) {
     showZipStatus(blocked, "error");
     paintStorePicker();
     if (flowStep === "plan" || flowStep === "shop") showOutOfArea(blocked);
+    betaEvent("zip_rejected");
     return { ok: false, reason: "out", message: blocked };
   }
   scheduleWatchSync();
   if (reload) void loadPage(true);
+  betaEvent("zip_accepted");
   return { ok: true };
 }
 
@@ -1765,6 +1774,18 @@ function betaEvent(name) {
   }
 }
 
+const FIRST_ITEM_KEY = "gg-first-item";
+
+function noteFirstItemAdded() {
+  try {
+    if (localStorage.getItem(FIRST_ITEM_KEY) === "1") return;
+    localStorage.setItem(FIRST_ITEM_KEY, "1");
+  } catch {
+    /* private browsing still counts this session's first add */
+  }
+  betaEvent("first_item_added");
+}
+
 function friendlyCartError(message) {
   const text = String(message || "").trim();
   if (!text || /invalid response|upstream|authorize\.json|^\{|products request failed|locations request failed/i.test(text)) {
@@ -1801,6 +1822,7 @@ function applyKrogerReturn(parsed) {
     return;
   }
   landedFromKroger = true;
+  betaEvent("handoff_returned");
   if (parsed.kind === "added") {
     const saved = readKrogerTrip(localStorage);
     toast(krogerAddedConfirmation(parsed.message, saved?.itemCount), 5000);
@@ -2649,6 +2671,7 @@ function addProduct(product, quantity = 1, options = {}) {
   }
   if (readCompletedAt(localStorage)) clearCompletedTrip(localStorage);
   const existing = list.get(product.id) || findListEntry(product.id);
+  const wasEmpty = list.size === 0;
   const next = Math.min(99, (existing?.quantity ?? 0) + quantity);
   const entry = {
     product,
@@ -2667,6 +2690,7 @@ function addProduct(product, quantity = 1, options = {}) {
   }
   list.set(key, entry);
   productsById.set(product.id, product);
+  if (wasEmpty && list.size > 0) noteFirstItemAdded();
   saveList();
   renderEstimate();
   syncCards();
@@ -5087,7 +5111,7 @@ function paintTrip() {
     ${emptyCheckedStoreHtml(shown)}
     ${missing}
     ${showCouponEstimate ? `<section class="coupon-estimate">${couponSummaryMarkup(couponSummary)}</section>` : ""}
-    ${lastOptimize?.entitlement?.plan === "free" ? `<p class="muted">This plan uses one store. <button type="button" class="linkish" data-open-paywall="1">See Grocery Gitter Pro</button> to split the list.</p>` : ""}
+    ${lastOptimize?.entitlement?.limited?.includes?.("multiStoreSplit") ? `<p class="muted">This plan uses one store. <button type="button" class="linkish" data-open-paywall="1">See Grocery Gitter Pro</button> to split the list.</p>` : ""}
     ${offline ? `<p class="offline-note">You're offline. This is the last plan saved on this phone.</p>` : ""}
     ${lastOptimize?.krogerStoreNote ? `<p class="kroger-store-note">${escapeHtml(lastOptimize.krogerStoreNote)}</p>` : ""}
     ${krogerUnpricedHtml(lastOptimize?.krogerUnpriced)}
@@ -5736,6 +5760,7 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
     openDrawer({ focus: "zip" });
     toast(planErrorEl.textContent, 4200);
     paintPlanBar();
+    betaEvent("zip_rejected");
     return "fail";
   }
   const blocked = outOfAreaMessage(zip);
@@ -5746,6 +5771,7 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
     setBusy(trigger, false);
     setBusy(document.querySelector('[data-flow="plan"]'), false);
     toast(blocked, 5200);
+    betaEvent("zip_rejected");
     return "fail";
   }
   if (!list.size) {
@@ -5910,6 +5936,7 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
       return result;
     }
     if (flowStep === "plan") paintReviewLoading(REVIEW_GAVE_UP_STATUS);
+    betaEvent("plan_failed");
     return result;
   } catch (error) {
     if (planAbort !== controller) return "replaced";
@@ -5921,11 +5948,13 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
       showOutOfArea(OUT_OF_AREA_MESSAGE);
       showZipStatus(OUT_OF_AREA_MESSAGE, "error");
       toast(OUT_OF_AREA_MESSAGE, 5200);
+      betaEvent("zip_rejected");
       return "fail";
     }
     if (navigator.onLine === false && !lastOptimize && loadCachedTrip()) {
       showStep("shop", "restore");
       toast("You're offline. Showing the last plan on this phone.");
+      betaEvent("plan_failed");
       return "fail";
     }
     const timedOut = planTimedOut(error);
@@ -5943,6 +5972,7 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
     if (timedOut) {
       planning = false;
       paintReviewLoading(REVIEW_GAVE_UP_STATUS);
+      betaEvent("plan_failed");
       return "fail";
     }
     if (commitDisplayedPlan(listPlanFallback(), { zip, prefetch: quiet && stay })) {
@@ -5972,14 +6002,17 @@ async function planTrip({ stay = false, trigger = null, force = false, quiet = f
       if (flowStep === "plan" && !planReady(lastOptimize)) paintReviewLoading();
     } else if (!heldError && flowStep === "plan" && !planReady(lastOptimize)) {
       paintReviewLoading(timedOut ? REVIEW_GAVE_UP_STATUS : REVIEW_FAILED_STATUS);
+      betaEvent("plan_failed");
     } else if (!heldError && !lastOptimize && !list.size) {
       const state = emptyState(kind || "network");
       tripEl.innerHTML = emptyStateMarkup(state, escapeHtml, "alert");
       ensurePlanRetry(message);
       toast(message);
+      betaEvent("plan_failed");
     } else if (!heldError) {
       ensurePlanRetry(message);
       toast(timedOut ? PLAN_PARTIAL_NOTE : message);
+      betaEvent("plan_failed");
     }
   } finally {
     window.clearTimeout(earlyFallback);
@@ -8854,9 +8887,16 @@ function paintPlan() {
     status.textContent = "Subscriptions are not turned on yet, so every feature stays available.";
     return;
   }
-  status.textContent = billingStatus.pro
-    ? "Grocery Gitter Pro is active on this account."
-    : "One store and one shared list are free. Coupon links stay free. Pro adds the multi-store split, price alerts, unlimited shared lists, cart handoffs, and typing in a coupon you already have.";
+  if (billingStatus.pro) {
+    status.textContent = "Grocery Gitter Pro is active on this account.";
+    return;
+  }
+  const split = billingStatus.limits?.multiStore !== false;
+  const carts = billingStatus.limits?.cartHandoffs !== false;
+  status.textContent =
+    split && carts
+      ? "The multi-store split, cart handoffs, and one shared list are free. Coupon links stay free. Pro adds price alerts, unlimited shared lists, and typing in a coupon you already have."
+      : "One store and one shared list are free. Coupon links stay free. Pro adds the multi-store split, price alerts, unlimited shared lists, cart handoffs, and typing in a coupon you already have.";
 }
 
 function paintPaywall() {
@@ -9866,6 +9906,7 @@ function choosePreference(family, product, options = {}) {
     lock: locked,
     skipAsk: true,
   });
+  betaEvent("match_changed");
   if (options.favorite) {
     const next = learnCategoryFromProduct(acceptAlways(getUserProfile(localStorage), product, "swap"), product);
     saveUserProfile(localStorage, next);
@@ -10548,6 +10589,7 @@ function openNeedsInput() {
           lastOptimize.unavailable = lastOptimize.unavailable.filter((row) => !guideNamesMatch(name, row));
         }
         saveList();
+        betaEvent("match_changed");
       }
       const left = [...list.values()].filter((row) => row.needsInput === true);
       if (!left.length) {
@@ -11266,6 +11308,7 @@ matchSheet = mountMatchSheet({
       lock: Boolean(options.favorite),
       preferredStore: store || "",
     });
+    betaEvent("match_changed");
     if (options.favorite) {
       const next = learnCategoryFromProduct(acceptAlways(getUserProfile(localStorage), product, "match"), product);
       saveUserProfile(localStorage, next);

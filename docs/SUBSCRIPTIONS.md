@@ -10,11 +10,11 @@ Purchases require a Grocery Gitter account. The app sends the account id as the 
 
 | | Free | Pro |
 | --- | --- | --- |
-| Trip plan | One store that can fill the most lines, then the lower total | Split the list across stores |
+| Trip plan | Split the list across stores | Split the list across stores |
 | Saved list | 1 | Unlimited (`0`) |
 | Shared lists | 1 | Unlimited (`0`) |
 | Price alerts | Off | On |
-| Cart handoffs (Kroger, Walmart, Target, Instacart) | Off | On |
+| Cart handoffs (Kroger, Walmart, Target, Instacart) | On | On |
 | Store coupon links and the “look for coupons” list | On | On |
 | Coupons you type in | Off | On |
 
@@ -27,15 +27,15 @@ These numbers are env vars. Pro always keeps price alerts, the multi-store split
 | `PLAN_FREE_SAVED_LISTS` | `1` | Saved lists on the free plan. `0` is unlimited |
 | `PLAN_FREE_SHARED_LISTS` | `1` | Shared lists on the free plan. `0` is unlimited |
 | `PLAN_FREE_PRICE_ALERTS` | `false` | `true`, `1`, `yes`, or `on` to allow alerts without Pro |
-| `PLAN_FREE_MULTI_STORE` | `false` | Allow the multi-store split without Pro |
-| `PLAN_FREE_CART_HANDOFFS` | `false` | Allow Kroger, Instacart, and the other cart links without Pro |
+| `PLAN_FREE_MULTI_STORE` | `true` | Allow the multi-store split without Pro. Set `false`, `0`, `no`, or `off` to keep the split on Pro |
+| `PLAN_FREE_CART_HANDOFFS` | `true` | Allow Kroger, Instacart, and the other cart links without Pro. Set `false`, `0`, `no`, or `off` to keep cart links on Pro |
 | `PLAN_FREE_OWN_COUPONS` | `false` | Allow typing in a coupon you already have without Pro |
 | `PLAN_PRO_SAVED_LISTS` | `0` | `0` is unlimited |
 | `PLAN_PRO_SHARED_LISTS` | `0` | `0` is unlimited |
 
 Set them on the Railway web service. The ingest worker does not read them.
 
-When billing is enforced, `POST /api/optimize-list` for a free shopper uses one store and returns `entitlement: { plan: "free", limited: ["multiStoreSplit", "cartHandoffs", "ownCoupons"] }`. Checkout links on that response are removed. The coupon page link and the item checklist stay. The form for a coupon you type in is hidden. A Pro account gets the split, the store buttons, and that form.
+When billing is enforced, a free shopper still gets the multi-store split and cart handoffs by default. `POST /api/optimize-list` returns `entitlement: { plan: "free", limited: ["ownCoupons"] }`. The form for a coupon you type in is hidden. Price alerts stay off, and a second saved or shared list stays a Pro cap. Set `PLAN_FREE_MULTI_STORE=false` or `PLAN_FREE_CART_HANDOFFS=false` to put that feature back on Pro. With those overrides, a free trip uses one store, checkout links are removed, and `limited` also names `multiStoreSplit` and `cartHandoffs`. A Pro account keeps alerts, extra lists, the split, the store buttons, and typed coupons.
 
 `requirePro` is the Express middleware for a route that should be Pro-only. It calls `next()` when the webhook secret is unset, and when the signed-in account has an active `pro` entitlement. Otherwise it responds 402 `{ code: "pro_required" }`. List, alert, and cart routes check the plan flags above so one free flag can open a single feature. Invalid request bodies stay 400. Kroger still returns 501 when it is not configured and the shopper is allowed to use cart handoffs.
 

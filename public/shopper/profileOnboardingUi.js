@@ -29,6 +29,7 @@ import { applyCheapestDefaults, asksNameBrand, categorySearch, nameBrandsFor, pr
 import { brandKey, displayBrand, isProduceFamily } from "./brandNames.js";
 import { categoryDetailHtml, categoryGateHtml } from "./categoryStage.js";
 import { normalizeZipInput, zipAdvanceError } from "./onboarding.js";
+import { fireProductEvent } from "./betaContext.js";
 import { outOfAreaMessage } from "./serviceArea.js";
 import { applyLearnedReceipts } from "./receiptApply.js";
 import { applyLearnedChoice, learnedCardInnerHtml, learnedSummaryHtml, learnedTripChoiceHtml, receiptUploadHtml, rememberedNameBrand, storeBrandsFor } from "./receiptCopy.js";
@@ -865,6 +866,7 @@ export function mountProfileOnboarding(deps = {}) {
         zipError.textContent = error;
       }
       if (outOfAreaMessage(raw)) deps.setZip?.(normalizeZipInput(raw));
+      else fireProductEvent("zip_rejected");
       zipInput?.focus();
       return null;
     }
@@ -875,6 +877,7 @@ export function mountProfileOnboarding(deps = {}) {
         zipError.hidden = false;
         zipError.textContent = "Enter a 5-digit ZIP.";
       }
+      fireProductEvent("zip_rejected");
       return null;
     }
     deps.setZip?.(zip);

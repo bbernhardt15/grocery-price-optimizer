@@ -33,7 +33,7 @@ Two launch modes. Fill the store forms for the build you actually ship.
 | Mode | Server flags | What the shopper sees |
 | --- | --- | --- |
 | **Free beta** | `AUTH_SECRET` unset (and no Apple / Google / Resend provider). `REVENUECAT_WEBHOOK_SECRET` unset. | Guest shopping. Sign-in hidden. Every current feature stays available, including the multi-store split, price alerts, shared lists, and cart handoffs. `GET /api/billing/status` reports `enforced: false`. |
-| **Paid launch** | `AUTH_SECRET` plus at least one provider. `REVENUECAT_WEBHOOK_SECRET` set. Entitlement id defaults to `pro`. | Optional Sign in with Apple, Google, or email link. Purchases require an account. Free plan: one store, one shared list, coupon links. Pro: multi-store split, price alerts, unlimited shared lists, cart handoffs, typed-in coupons. Website does not charge. |
+| **Paid launch** | `AUTH_SECRET` plus at least one provider. `REVENUECAT_WEBHOOK_SECRET` set. Entitlement id defaults to `pro`. | Optional Sign in with Apple, Google, or email link. Purchases require an account. Free plan: multi-store split, cart handoffs, one saved list, one shared list, coupon links. Pro: price alerts, unlimited saved and shared lists, typed-in coupons. Website does not charge. |
 
 Do not create or reuse a HangAbout RevenueCat project for Grocery Gitter. The Grocery Gitter RevenueCat project does not exist yet.
 
@@ -43,7 +43,7 @@ Use this list when a form asks what the app is. Do not add features that are not
 
 - ZIP gate: a 5-digit ZIP is accepted only when it is in the launch area (a Census ZCTA within 10 miles of both a Kroger-family store and a Walmart Supercenter or Neighborhood Market). Out-of-area copy: “Grocery Gitter isn’t available in your area yet — we need a Kroger-family store and a Walmart nearby.” Reviewer ZIP: **`45103`** (Batavia / Cincinnati area; in the allow-list).
 - Browse departments, search, and typeahead against the catalog. Nearby prices for that ZIP. Kroger is priced for the nearest store. Walmart figures are the walmart.com catalog, not a promise of the nearest store shelf.
-- Shopping list on the device. Plan / Review the split. When billing is off, the planner can split the list across stores. When billing is on, the free plan uses one store and Pro splits.
+- Shopping list on the device. Plan / Review the split. The free plan can split the list across stores. Pro adds price alerts, extra saved lists, and typed coupons.
 - Store handoff: Kroger cart write after Kroger’s own login (optional). Walmart add-to-cart or search link. Target search. Weekly-ad / Flipp when configured. Instacart shopping-list link only when that integration is on and the shopper taps it. Checkout stays with the retailer.
 - Shared lists by link, with an optional display name.
 - Price watches and an in-app alerts panel. Web Push only when VAPID keys are set and the shopper taps Notify this browser. Native shells do not register a phone push token.

@@ -196,7 +196,7 @@ app.get("/api", (_req, res) => {
       "GET /api/admin/beta/feedback/:id/shots/:index":
         "One stored feedback screenshot. Same admin token. The list route returns names and sizes only.",
       "POST /api/beta/events":
-        "Increments one privacy-friendly product counter and, when this device has a saved invite code, the matching per-code count. No account id is stored.",
+        "Increments one privacy-friendly product counter and, when this device has a saved invite code, the matching per-code count. Only the event name is stored. ZIP values, addresses, emails, tokens, and list contents are ignored. No account id is stored.",
       "POST /api/beta/client-errors":
         "Throttled client error log, tagged with the invite code already saved for that device. Also sent to Sentry when SENTRY_DSN is set.",
       "GET /api/admin/beta/feedback":

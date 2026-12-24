@@ -90,12 +90,14 @@ describe("subscriptions", { concurrency: false }, () => {
 
   it("fails open and publishes the planned limits while RevenueCat is unset", async () => {
     delete process.env.REVENUECAT_WEBHOOK_SECRET;
+    delete process.env.PLAN_FREE_MULTI_STORE;
+    delete process.env.PLAN_FREE_CART_HANDOFFS;
     const response = await fetch(`${origin}/api/billing/status`);
     assert.equal(response.status, 200);
     const body = (await response.json()) as {
       enforced: boolean;
       limits: { multiStore: boolean; priceAlerts: boolean };
-      plans: { free: { sharedLists: number; multiStore: boolean }; pro: { sharedLists: number } };
+      plans: { free: { sharedLists: number; multiStore: boolean; cartHandoffs: boolean; priceAlerts: boolean; ownCoupons: boolean }; pro: { sharedLists: number } };
       stripe: { enabled: boolean; note: string };
       keys: { ios: string };
     };
@@ -103,7 +105,10 @@ describe("subscriptions", { concurrency: false }, () => {
     assert.equal(body.limits.multiStore, true);
     assert.equal(body.limits.priceAlerts, true);
     assert.equal(body.plans.free.sharedLists, 1);
-    assert.equal(body.plans.free.multiStore, false);
+    assert.equal(body.plans.free.multiStore, true);
+    assert.equal(body.plans.free.cartHandoffs, true);
+    assert.equal(body.plans.free.priceAlerts, false);
+    assert.equal(body.plans.free.ownCoupons, false);
     assert.equal(body.plans.pro.sharedLists, 0);
     assert.equal(body.stripe.enabled, false);
     assert.match(body.stripe.note, /iOS and Android apps/);
@@ -200,8 +205,9 @@ describe("subscriptions", { concurrency: false }, () => {
     assert.equal(anon.status, 401);
   });
 
-  it("blocks a second shared list, price alerts, and cart handoffs on the free plan", async () => {
+  it("blocks a second shared list and price alerts on the free plan, and leaves cart handoffs open by default", async () => {
     await reset();
+    delete process.env.PLAN_FREE_CART_HANDOFFS;
     const first = await fetch(`${origin}/api/lists`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -252,7 +258,7 @@ describe("subscriptions", { concurrency: false }, () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ items: [{ name: "Milk" }] }),
     });
-    assert.equal(cart.status, 402);
+    assert.equal(cart.status, 501);
     const badInstacart = await fetch(`${origin}/api/instacart/shopping-list`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -264,7 +270,22 @@ describe("subscriptions", { concurrency: false }, () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ items: [{ name: "Milk" }] }),
     });
-    assert.equal(instacart.status, 402);
+    assert.equal(instacart.status, 503);
+
+    process.env.PLAN_FREE_CART_HANDOFFS = "false";
+    const lockedCart = await fetch(`${origin}/api/kroger/cart/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ name: "Milk" }] }),
+    });
+    assert.equal(lockedCart.status, 402);
+    const lockedInstacart = await fetch(`${origin}/api/instacart/shopping-list`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ name: "Milk" }] }),
+    });
+    assert.equal(lockedInstacart.status, 402);
+    delete process.env.PLAN_FREE_CART_HANDOFFS;
 
     delete process.env.REVENUECAT_WEBHOOK_SECRET;
     const openCart = await fetch(`${origin}/api/kroger/cart/start`, {

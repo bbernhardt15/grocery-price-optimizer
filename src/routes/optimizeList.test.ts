@@ -1578,9 +1578,15 @@ describe("POST /api/optimize-list", () => {
     }
   });
 
-  it("keeps a free trip on one store and drops cart links when billing is enforced", async () => {
-    const previous = process.env.REVENUECAT_WEBHOOK_SECRET;
+  it("keeps the free split and cart links on by default when billing is enforced", async () => {
+    const previous = {
+      REVENUECAT_WEBHOOK_SECRET: process.env.REVENUECAT_WEBHOOK_SECRET,
+      PLAN_FREE_MULTI_STORE: process.env.PLAN_FREE_MULTI_STORE,
+      PLAN_FREE_CART_HANDOFFS: process.env.PLAN_FREE_CART_HANDOFFS,
+    };
     delete process.env.REVENUECAT_WEBHOOK_SECRET;
+    delete process.env.PLAN_FREE_MULTI_STORE;
+    delete process.env.PLAN_FREE_CART_HANDOFFS;
     try {
       const open = await optimize({
       zipCode: "45202", groceryList: ["milk", "bread", "bananas"] });
@@ -1601,20 +1607,35 @@ describe("POST /api/optimize-list", () => {
         }>;
         entitlement?: { plan: string; limited: string[] };
       };
-      assert.equal(body.stores.length, 1);
+      assert.ok(body.stores.length > 1);
       assert.equal(body.entitlement?.plan, "free");
-      assert.ok(body.entitlement?.limited.includes("multiStoreSplit"));
-      assert.ok(body.entitlement?.limited.includes("cartHandoffs"));
+      assert.equal(body.entitlement?.limited.includes("multiStoreSplit"), false);
+      assert.equal(body.entitlement?.limited.includes("cartHandoffs"), false);
       assert.ok(body.entitlement?.limited.includes("ownCoupons"));
       assert.equal(body.stores[0].items[0].lineId?.startsWith("0:"), true);
-      assert.equal(body.stores[0].items[0].url, undefined);
-      assert.equal(body.stores[0].items[0].offers?.some((offer) => offer.url), false);
-      assert.equal(body.stores[0].handoff.action.type, "coming_soon");
-      assert.equal(body.stores[0].handoff.action.label, "Grocery Gitter Pro");
-      assert.equal(body.stores[0].handoff.action.url, undefined);
+      assert.equal(Boolean(body.stores[0].items[0].url || body.stores[0].items[0].offers?.some((offer) => offer.url) || body.stores[0].handoff.action.url), true);
+
+      process.env.PLAN_FREE_MULTI_STORE = "false";
+      process.env.PLAN_FREE_CART_HANDOFFS = "false";
+      const locked = await optimize({
+      zipCode: "45202", groceryList: ["milk", "bread", "bananas"] });
+      assert.equal(locked.status, 200);
+      const lockedBody = locked.json as typeof body;
+      assert.equal(lockedBody.stores.length, 1);
+      assert.equal(lockedBody.entitlement?.plan, "free");
+      assert.ok(lockedBody.entitlement?.limited.includes("multiStoreSplit"));
+      assert.ok(lockedBody.entitlement?.limited.includes("cartHandoffs"));
+      assert.ok(lockedBody.entitlement?.limited.includes("ownCoupons"));
+      assert.equal(lockedBody.stores[0].items[0].url, undefined);
+      assert.equal(lockedBody.stores[0].items[0].offers?.some((offer) => offer.url), false);
+      assert.equal(lockedBody.stores[0].handoff.action.type, "coming_soon");
+      assert.equal(lockedBody.stores[0].handoff.action.label, "Grocery Gitter Pro");
+      assert.equal(lockedBody.stores[0].handoff.action.url, undefined);
     } finally {
-      if (previous === undefined) delete process.env.REVENUECAT_WEBHOOK_SECRET;
-      else process.env.REVENUECAT_WEBHOOK_SECRET = previous;
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 });

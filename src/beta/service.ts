@@ -16,6 +16,14 @@ export const PRODUCT_EVENTS = [
   "walmart_opened",
   "trip_completed",
   "feedback_sent",
+  "zip_accepted",
+  "zip_rejected",
+  "first_item_added",
+  "plan_failed",
+  "match_changed",
+  "handoff_returned",
+  /** Reserved for Bundle 2. Accepted and counted; the shopper UI does not fire it yet. */
+  "wrong_product_flagged",
 ] as const;
 
 export type ProductEventName = (typeof PRODUCT_EVENTS)[number];
@@ -519,8 +527,14 @@ export async function recordProductEvent(name: string, code = ""): Promise<boole
   return true;
 }
 
+/** Event posts keep only the counter name. Extra body fields are ignored. */
+export function productEventNameFromBody(body: unknown): string {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "";
+  return clip((body as { name?: unknown }).name, 80);
+}
+
 export async function acceptProductEvent(req: Request, now = Date.now()): Promise<{ status: number; body: Record<string, unknown> }> {
-  const name = req.body && typeof req.body === "object" ? clip((req.body as { name?: unknown }).name, 80) : "";
+  const name = productEventNameFromBody(req.body);
   if (!CLIENT_EVENTS.includes(name as (typeof CLIENT_EVENTS)[number])) {
     return { status: 400, body: { error: "Unknown event." } };
   }

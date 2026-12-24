@@ -48,7 +48,7 @@ curl -s -H "Authorization: Bearer $GG_ADMIN_TOKEN" \
   "https://YOUR-APP/api/admin/beta/feedback.csv?code=mom-uqq6"
 ```
 
-Newest notes are first. Each note includes `code`. The CSV keeps the existing columns and adds `code` at the end. The same token unlocks `GET /api/admin/beta/events`. The counters are onboarding completed, receipt imported, plan built, Kroger cart sent, Walmart opened, trip completed, and feedback sent. `count` is the total across every tester. `byCode` is that total split by invite code. Events from a device with no invite code stay in the total only.
+Newest notes are first. Each note includes `code`. The CSV keeps the existing columns and adds `code` at the end. The same token unlocks `GET /api/admin/beta/events`. The counters are onboarding completed, receipt imported, plan built, Kroger cart sent, Walmart opened, trip completed, feedback sent, ZIP accepted, ZIP rejected, first item added, plan failed, match changed, handoff returned, and wrong product flagged. `wrong_product_flagged` is reserved for a later match-review pass and is counted when a client sends it. Event posts keep only the counter name. ZIP values, addresses, emails, tokens, and list contents are not stored. `count` is the total across every tester. `byCode` is that total split by invite code. Events from a device with no invite code stay in the total only.
 
 ```
 curl -s -H "Authorization: Bearer $GG_ADMIN_TOKEN" \

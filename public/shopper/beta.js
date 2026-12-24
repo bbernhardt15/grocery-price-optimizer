@@ -6,6 +6,7 @@
 
 import { SESSION_KEY } from "./account.js";
 import {
+  CLIENT_EVENTS,
   INVITE_KEY,
   clearInvite,
   clip,
@@ -14,15 +15,6 @@ import {
   readInvite,
   rememberInvite,
 } from "./betaContext.js";
-
-const CLIENT_EVENTS = [
-  "onboarding_completed",
-  "receipt_imported",
-  "plan_built",
-  "kroger_cart_sent",
-  "walmart_opened",
-  "trip_completed",
-];
 
 const ERROR_LIMIT = 5;
 const ERROR_WINDOW_MS = 60_000;
