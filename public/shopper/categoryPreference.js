@@ -436,12 +436,14 @@ export function asksNameBrand(products, familyId) {
 }
 
 /** Cheapest for every category that is still unset or skipped. Never-buy stays. */
-export function applyCheapestDefaults(profile, at = Date.now()) {
+export function applyCheapestDefaults(profile, at = Date.now(), families) {
   let next = parseProfile(profile);
-  for (const category of PREFERENCE_CATEGORIES) {
-    const current = next.categoryPreferences?.[category.id];
+  const rows = Array.isArray(families) && families.length ? families : PREFERENCE_CATEGORIES;
+  for (const category of rows) {
+    const id = category?.id || category;
+    const current = next.categoryPreferences?.[id];
     if (current?.mode === "never" || current?.mode === "brand" || current?.mode === "storeBrand" || current?.mode === "cheapest" || current?.mode === "cheapestPicks") continue;
-    next = setCategoryPreference(next, { family: category.id, mode: "cheapest", brand: "", productId: "", size: "", attributes: [] }, at);
+    next = setCategoryPreference(next, { family: id, mode: "cheapest", brand: "", productId: "", size: "", attributes: [] }, at);
   }
   return next;
 }

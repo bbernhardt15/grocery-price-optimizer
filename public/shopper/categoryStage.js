@@ -27,7 +27,10 @@ export function categoryGateHtml(input) {
       return `<button type="button" class="mini-chip gate-chip" data-gate="${escapeText(category.id)}" aria-pressed="${leftOff ? "true" : "false"}"><span>${escapeText(category.label)}</span> <span class="gate-state">${leftOff ? "Left off" : "Buying"}</span></button>`;
     })
     .join("");
-  return `<p class="profile-label">Every category starts as Buying. Tap one to leave it off. Left off means we will not shop it.</p>
+  const lead = input?.focused
+    ? "These are the categories on this trip, or a short set of staples if the list is empty. Tap one to leave it off. You can fill in the rest later."
+    : "Every category starts as Buying. Tap one to leave it off. Left off means we will not shop it.";
+  return `<p class="profile-label">${lead}</p>
     <div class="mini-row gate-grid" role="group" aria-label="Categories you buy">${chips}</div>
     <button type="button" class="ghost" id="profile-use-defaults">Use defaults: cheapest for everything I skip</button>`;
 }

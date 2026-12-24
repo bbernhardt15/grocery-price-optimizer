@@ -26,6 +26,7 @@ import {
 } from "./profileOnboarding.js";
 import { learnPreference, forgetPreference, isStoreBrand } from "./productPreference.js";
 import { applyCheapestDefaults, asksNameBrand, categorySearch, nameBrandsFor, preferenceCategories, setCategoryPreference } from "./categoryPreference.js";
+import { categoryScopeFor, firstRunCategories, readStoredList } from "./firstRunCategories.js";
 import { brandKey, displayBrand, isProduceFamily } from "./brandNames.js";
 import { categoryDetailHtml, categoryGateHtml } from "./categoryStage.js";
 import { normalizeZipInput, zipAdvanceError } from "./onboarding.js";
@@ -126,6 +127,20 @@ export function mountProfileOnboarding(deps = {}) {
   let readTimer = 0;
   /** @type {(() => void) | null} */
   let dietDone = null;
+  let categoryScope = "all";
+  /** @type {Array<{ id: string, label: string, search?: string, attributes?: Array<{ id: string, label: string }> }>} */
+  let focusedCategories = [];
+
+  function refreshCategoryScope() {
+    categoryScope = categoryScopeFor(draft, returnTo);
+    focusedCategories = firstRunCategories(preferenceCategories(), readStoredList(storage));
+  }
+
+  function activeCategories() {
+    if (lazyFamily) return preferenceCategories();
+    if (categoryScope === "focused" && focusedCategories.length) return focusedCategories;
+    return preferenceCategories();
+  }
 
   function blankCategory() {
     return { mode: "", brand: "", brands: [], productId: "", attributes: [], product: null };
@@ -289,8 +304,8 @@ export function mountProfileOnboarding(deps = {}) {
       return `${restore}${receiptUploadHtml()}`;
     }
     if (step.kind === "products") {
-      const categories = preferenceCategories();
-      if (phase === "gate") return categoryGateHtml({ categories, declined: [...neverIds] });
+      const categories = activeCategories();
+      if (phase === "gate") return categoryGateHtml({ categories, declined: [...neverIds], focused: categoryScope === "focused" && !lazyFamily });
       const current = categories[categoryIndex] || categories[0];
       const saved = draft.categoryPreferences?.[current?.id] || {};
       const mode = categoryDraft.mode || (!categoryDraft.touched ? saved.mode : "") || "";
@@ -949,7 +964,7 @@ export function mountProfileOnboarding(deps = {}) {
   }
 
   async function loadProducts() {
-    const current = preferenceCategories()[categoryIndex];
+    const current = activeCategories()[categoryIndex];
     if (!current || !deps.loadStaple || loadedFor === current.id) return;
     const request = current.id;
     let tiles = [];
@@ -958,7 +973,7 @@ export function mountProfileOnboarding(deps = {}) {
     } catch {
       tiles = [];
     }
-    if (stepId !== "products" || preferenceCategories()[categoryIndex]?.id !== request) return;
+    if (stepId !== "products" || activeCategories()[categoryIndex]?.id !== request) return;
     shelf = tiles || [];
     loadedFor = request;
     const stage = $("profile-stage");
@@ -991,7 +1006,7 @@ export function mountProfileOnboarding(deps = {}) {
   }
 
   function nextDetailIndex(from) {
-    const categories = preferenceCategories();
+    const categories = activeCategories();
     for (let index = from; index < categories.length; index += 1) {
       if (!neverIds.has(categories[index].id)) return index;
     }
@@ -999,7 +1014,7 @@ export function mountProfileOnboarding(deps = {}) {
   }
 
   function showCategory(index) {
-    const categories = preferenceCategories();
+    const categories = lazyFamily ? preferenceCategories() : activeCategories();
     phase = "detail";
     categoryIndex = Math.max(0, Math.min(index, categories.length - 1));
     const saved = draft.categoryPreferences?.[categories[categoryIndex]?.id] || {};
@@ -1017,7 +1032,7 @@ export function mountProfileOnboarding(deps = {}) {
   }
 
   function saveCategory(mode, at) {
-    const current = preferenceCategories()[categoryIndex];
+    const current = (lazyFamily ? preferenceCategories() : activeCategories())[categoryIndex];
     if (!current) return draft;
     const chosen = mode || categoryDraft.mode || "skip";
     draft = setCategoryPreference(
@@ -1574,7 +1589,7 @@ export function mountProfileOnboarding(deps = {}) {
       if (!returnTo) return;
     }
     if (stepId === "products" && !returnTo) {
-      const categories = preferenceCategories();
+      const categories = activeCategories();
       if (phase === "gate") {
         saveNevers(at);
         if (!skipped && !skipRest) {
@@ -1680,6 +1695,7 @@ export function mountProfileOnboarding(deps = {}) {
     shelf = [];
     loadedFor = "";
     phase = "gate";
+    refreshCategoryScope();
     syncNever();
     render();
     if (!dialog.open) dialog.showModal();
@@ -1969,6 +1985,7 @@ export function mountProfileOnboarding(deps = {}) {
     if (target.dataset.edit) {
       returnTo = "summary";
       stepId = target.dataset.edit === "stores" ? "place" : target.dataset.edit;
+      refreshCategoryScope();
       render();
       focusTitle();
       return;
@@ -1977,7 +1994,7 @@ export function mountProfileOnboarding(deps = {}) {
       const at = Date.now();
       if (phase === "detail") saveCategory(categoryDraft.mode || "cheapest", at);
       saveNevers(at);
-      draft = applyCheapestDefaults(draft, at);
+      draft = applyCheapestDefaults(draft, at, categoryScope === "focused" && !lazyFamily ? activeCategories() : undefined);
       persist(draft);
       stepId = "summary";
       phase = "gate";
@@ -2221,6 +2238,7 @@ export function mountProfileOnboarding(deps = {}) {
     openCategory(familyId) {
       openAt("products");
       lazyFamily = familyId || "";
+      categoryScope = "all";
       const index = preferenceCategories().findIndex((category) => category.id === familyId);
       if (index >= 0) showCategory(index);
     },
@@ -2232,6 +2250,8 @@ export function mountProfileOnboarding(deps = {}) {
     },
     openFavorites() {
       openAt("products");
+      refreshCategoryScope();
+      render();
     },
     shouldPrompt() {
       return shouldPromptProfile(storage);

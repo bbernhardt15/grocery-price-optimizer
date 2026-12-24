@@ -42,6 +42,8 @@ const calls: Call[] = [
   { method: "GET", path: "/api/catalog/browse?q=milk&zip=04101" },
   { method: "GET", path: "/api/catalog/suggest?q=milk" },
   { method: "GET", path: "/api/catalog/suggest?q=milk&zip=04101" },
+  { method: "GET", path: "/api/catalog/barcode?upc=0099990000018" },
+  { method: "GET", path: "/api/catalog/barcode?upc=0099990000018&zip=04101" },
   { method: "GET", path: "/api/catalog/coverage" },
   { method: "GET", path: "/api/catalog/coverage?zip=04101" },
   { method: "GET", path: "/api/catalog/products/milk" },

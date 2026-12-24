@@ -12,6 +12,7 @@ import type { BrowseSort, SizeClass } from "../catalog/types";
 import { noteShopperZip } from "../ingest/runner";
 import { flippConsumerEnabled, listWeeklyAdBanners } from "../pricing/flipp/client";
 import { captureServerException } from "../observability/sentry";
+import { lookupCatalogBarcode } from "../catalog/barcodeLookup";
 import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
@@ -114,6 +115,22 @@ router.get("/catalog/placeholder.svg", (req, res) => {
   <text x="160" y="118" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="36" font-weight="700" fill="#fffdf8">${initials}</text>
   <text x="160" y="186" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" fill="#fffdf8">${title}</text>
 </svg>`);
+});
+
+router.get("/catalog/barcode", async (req, res) => {
+  const zipCode = takeZip(req.query.zip ?? req.query.zipCode, res);
+  if (!zipCode) return;
+  const result = await lookupCatalogBarcode(req.query.upc ?? req.query.barcode);
+  if ("error" in result) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  res.json({
+    upc: result.upc,
+    key: result.key,
+    zip: zipCode,
+    products: result.products,
+  });
 });
 
 router.get("/catalog/suggest", async (req, res) => {

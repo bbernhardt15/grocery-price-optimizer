@@ -19,7 +19,7 @@ Name brands and a sensible size are ranked first. A picker hides a missing image
 
 The first-run guide asks how many people (for quantities), allergies, diets, and how many stores are worth the trip. It then walks grocery categories one at a time.
 
-The guide starts with a compact list of every category. Tap the ones you never buy, then answer the rest. **Use defaults: cheapest for everything I skip** fills the ones you did not answer. **Skip rest** leaves those unset. Progress reads like **12 of 29**.
+The first-run guide starts with a compact list of the categories on this trip, or a short staple set if the list is empty. Tap the ones you never buy, then answer the rest. **Use defaults: cheapest for everything I skip** fills the ones you did not answer. **Skip rest** leaves those unset. After setup, editing still walks every category. Progress reads like **2 of 8** on a short first run.
 
 Each category asks the cut or variety first (breast versus drums for chicken; bunch versus packaged for cilantro; yellow, red, or sweet onions). Name brand is a separate step, and only when the shelf has at least three real brands. Cuts are not brands. Sub-brands fold into the parent (Count Chocula is General Mills). Marks, case, and punctuation are folded so Chobani® and Chobani are one chip. Numeric ids, Unbranded, and distributor names such as Japanese Food Express Inc are dropped. Fresh produce skips the brand step and offers store brand, cheapest, or organic. A prepared mix such as chopped cilantro and onions is not a match for either item. There is no price on those tiles.
 

@@ -255,6 +255,66 @@
     padding: 12px 14px calc(16px + var(--safe-bottom));
   }
 }
+.import-barcode {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.import-barcode-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.import-barcode-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.import-barcode-row .primary {
+  flex: none;
+  white-space: nowrap;
+  min-width: 5.75rem;
+}
+.import-barcode-video {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  background: #111;
+  object-fit: cover;
+}
+.import-barcode-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.restock-home-host { margin: 0 0 10px; }
+.restock-home {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.restock-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.restock-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .match-results { display: flex; flex-direction: column; gap: 8px; }
 .match-pick {
   display: flex;
