@@ -33,7 +33,7 @@ describe("GET /api/search-catalog", () => {
         {
           id: "50953",
           name: "Whole Milk",
-          brand: "Friendly Farms",
+          brand: "Kroger",
         },
       ];
     };
@@ -48,7 +48,7 @@ describe("GET /api/search-catalog", () => {
     assert.equal(Array.isArray(body), true);
     assert.equal(body[0].id, "50953");
     assert.equal(body[0].name, "Whole Milk");
-    assert.equal(body[0].brand, "Friendly Farms");
+    assert.equal(body[0].brand, "Kroger");
     const dumped = JSON.stringify(body);
     assert.equal(/price|bestPrice|storeName|offers/i.test(dumped), false);
   });
@@ -71,7 +71,7 @@ describe("GET /api/search-catalog", () => {
     let called = false;
     fatSecretService.searchGlobalCatalog = async () => {
       called = true;
-      return [{ id: "1", name: "Whole Milk", brand: "Friendly Farms" }];
+      return [{ id: "1", name: "Whole Milk", brand: "Kroger" }];
     };
     const missing = await fetch(`${origin}/api/search-catalog?query=milk`);
     assert.equal(missing.status, 400);
@@ -83,6 +83,29 @@ describe("GET /api/search-catalog", () => {
     assert.equal(outsideBody.code, "not_in_service_area");
     assert.equal(/typicalPrice|valuePer|Whole Milk|Friendly/.test(JSON.stringify(outsideBody)), false);
     assert.equal(called, false);
+  });
+
+  it("drops demo rows and other-retailer store brands from a live FatSecret response", async () => {
+    fatSecretService.searchGlobalCatalog = async () => [
+      { id: "794", name: "Whole Milk", brand: "Generic" },
+      { id: "42046", name: "Vitamin D Whole Milk", brand: "Kroger" },
+      { id: "2881960", name: "Whole Milk", brand: "Great Value" },
+      { id: "90317", name: "2% Reduced Fat Milk", brand: "Our Family" },
+      { id: "2959248", name: "1% Lowfat Grade A Milk", brand: "Publix" },
+      { id: "8877146", name: "Fat Free Ultra-Filtered Milk", brand: "Fairlife" },
+      { id: "demo-whole-milk-friendly-farms", name: "Whole Milk", brand: "Friendly Farms" },
+      { id: "demo-whole-milk-good-gather", name: "Whole Milk", brand: "Good & Gather" },
+    ];
+
+    const response = await fetch(`${origin}/api/search-catalog?query=milk&zip=45103`);
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as Array<{ id: string; name: string; brand: string }>;
+    assert.deepEqual(
+      body.map((row) => row.brand),
+      ["Generic", "Kroger", "Great Value", "Fairlife"]
+    );
+    assert.equal(body.some((row) => row.id.startsWith("demo-") || row.id.startsWith("upc:")), false);
+    assert.equal(body.some((row) => /Friendly Farms|Good & Gather|Our Family|Publix/i.test(row.brand)), false);
   });
 
   it("returns demo catalog matches when FatSecret fails without crashing the server", async () => {

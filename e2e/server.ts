@@ -3,8 +3,10 @@
  * Invite codes are on, retailer APIs are off, and receipt lines are priced
  * from deterministic catalog rows in the in-memory database.
  */
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 
 process.env.BETA_INVITE_CODES = process.env.BETA_INVITE_CODES || "Brandon-50y4";
 process.env.GG_ADMIN_TOKEN = process.env.GG_ADMIN_TOKEN || "e2e-feedback-admin";
@@ -37,6 +39,12 @@ if (features) {
 }
 
 async function main(): Promise<void> {
+const bundled = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/build-frontend.mjs", import.meta.url))], {
+  stdio: "inherit",
+});
+if (bundled.status !== 0) {
+  throw new Error("Frontend bundle failed");
+}
 if (features) {
   const webpush = await import("web-push");
   const api = webpush.default ?? webpush;

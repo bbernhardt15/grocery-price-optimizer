@@ -1164,7 +1164,7 @@ dialog.shopping-mode .ready-check input { width: 1.7rem; height: 1.7rem; }
 }
 .toast {
   position: fixed; z-index: 200; left: 50%; bottom: calc(var(--bar-h) + 8px); transform: translateX(-50%) translateY(12px);
-  background: #1c1917; color: #fffdfb; padding: 10px 12px 10px 16px; border-radius: 999px;
+  background: var(--ink); color: var(--surface); padding: 10px 12px 10px 16px; border-radius: 999px;
   opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
   display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;
   max-width: min(28rem, calc(100% - 24px));
@@ -1210,12 +1210,12 @@ body[data-toast-clear="1"] #gitter-guide {
   min-width: 0;
 }
 .toast button, #toast-action {
-  background: #fffdfb; color: #1c1917; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--ink); border: 0; border-radius: 999px;
   min-height: 36px; padding: 0 14px; font-weight: 750;
 }
-:root[data-resolved="dark"] .toast { background: #f3efe6; color: #1c1917; }
+:root[data-resolved="dark"] .toast { background: var(--ink); color: var(--bg); }
 :root[data-resolved="dark"] .toast button,
-:root[data-resolved="dark"] #toast-action { background: #1c1917; color: #fffdfb; }
+:root[data-resolved="dark"] #toast-action { background: var(--bg); color: var(--ink); }
 
 .settings-group h3 { margin: 8px 0 0; font-family: var(--display); font-size: 1.05rem; }
 .delete-box { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; }

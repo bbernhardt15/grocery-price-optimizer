@@ -135,7 +135,7 @@ test("committed native config does not pin the website to Railway", () => {
   assert.match(html, /rel="manifest"/);
   assert.match(html, /native-config\.js/);
   assert.match(html, /native-shell\.js/);
-  const shellBeforeApp = html.indexOf("native-shell.js") < html.indexOf("app.js");
+  const shellBeforeApp = html.indexOf("native-shell.js") < html.indexOf("bundles/app.");
   const configBeforeShell = html.indexOf("native-config.js") < html.indexOf("native-shell.js");
   assert.equal(configBeforeShell && shellBeforeApp, true);
 });
