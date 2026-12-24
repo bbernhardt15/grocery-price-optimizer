@@ -98,8 +98,8 @@ for (const size of [
     await expect(detail).toBeHidden();
     await page.locator("button.card-open").first().click();
     await expect(detail).toBeVisible();
-    await page.locator("#menu-open").click();
-    await page.locator("#menu-home").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
+    await page.locator('#step-bar [data-tab="shop"]').click();
     await expect(detail).toBeHidden();
   });
 
@@ -119,7 +119,7 @@ for (const size of [
       const items = await readTripItems(page);
       return items.some((row) => /milk/i.test(String(row.name || "")) && Number(row.quantity) === 2);
     }).toBe(true);
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await page.locator("#menu-new-trip").click();
     await expect(page.locator("#clear-trip")).toBeVisible();
     await page.locator("#clear-trip-yes").click();
@@ -276,7 +276,7 @@ for (const size of [
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await expect(page.locator("#usuals-count")).toHaveText("1");
     await expect(page.locator("#app-version")).toContainText("v110");
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toBeVisible();
   });
 
@@ -616,7 +616,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toHaveText(/^v110 · [0-9a-f]{7}$/i);
   });
 

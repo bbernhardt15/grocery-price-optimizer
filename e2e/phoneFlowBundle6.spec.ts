@@ -86,7 +86,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("[data-order-min-warn='Kroger']")).toContainText("before tax");
     await expect(page.locator("[data-store='Kroger'] .review-store-meta strong")).toHaveText("$5.19");
 
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toContainText("v110");
     await expect(page.locator("#app-version")).toHaveText(/v110 · [0-9a-f]{7}/i);
   });

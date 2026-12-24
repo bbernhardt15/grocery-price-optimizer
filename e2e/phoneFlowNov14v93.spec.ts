@@ -30,7 +30,7 @@ test("v93 favorites, refine, voice button, menu, and alerts at 390x844", async (
   await unlock(page);
   await expect(page.locator("#app-version")).toContainText("v110");
 
-  await page.locator("#menu-open").tap();
+  await page.locator('#step-bar [data-tab="account"]').tap();
   await expect(page.locator("#app-drawer")).toHaveClass(/is-open/);
   await page.locator("#menu-favorites").tap();
   await expect(page.getByRole("heading", { name: "Your favorites" })).toBeVisible();
@@ -64,7 +64,7 @@ test("v93 favorites, refine, voice button, menu, and alerts at 390x844", async (
   await expect(find).toBeEnabled();
   await page.locator("#import-close").tap();
 
-  await page.locator("#menu-open").tap();
+  await page.locator('#step-bar [data-tab="account"]').tap();
   await page.locator("#alerts-toggle").tap();
   const dialog = page.locator("#alerts-dialog");
   await expect(dialog).toBeVisible();
@@ -170,7 +170,7 @@ test("v93 paste import shows Vanilla Coke and Review Edit opens stores at 390x84
   await page.locator("#review-edit-stores").tap();
   await expect(page.locator("#store-picker")).toBeVisible();
   await expect(page.getByText("Stores to shop")).toBeVisible();
-  await page.locator("#drawer-close").tap();
+  await page.locator('#step-bar [data-tab="shop"]').tap();
 
   await page.locator("#step-bar [data-flow='add']").tap();
   await page.locator("#browse-toggle").tap();

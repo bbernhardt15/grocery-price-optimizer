@@ -73,16 +73,19 @@ body:not([data-step="shop"]) .shop-bar {
   display: none !important;
 }
 
-#menu-open.tab-account {
-  width: auto;
-  height: auto;
+#menu-open {
+  display: none;
+}
+
+.site-footer {
+  display: none;
 }
 
 .app-drawer.account-view,
 body[data-tab="account"] #app-drawer,
 body[data-tab="account"] #app-drawer.is-open {
   position: fixed;
-  top: calc(64px + var(--safe-top));
+  top: var(--safe-top);
   right: 0;
   bottom: var(--bar-h);
   left: 0;
@@ -99,13 +102,15 @@ body[data-tab="account"] #app-drawer.is-open {
   overflow-x: hidden;
   overflow-y: auto;
   box-shadow: none;
-  padding: 12px 16px 24px;
+  padding: 16px 16px calc(24px + var(--safe-bottom));
+  scroll-padding-top: 12px;
 }
 
+body[data-tab="account"] .topbar,
 body[data-tab="account"] .body,
-body[data-tab="account"] .topbar .top-actions,
-body[data-tab="account"] #brand-title {
-  visibility: hidden;
+body[data-tab="account"] .drawer-logo,
+body[data-tab="account"] #drawer-close {
+  display: none;
 }
 
 body[data-tab="account"] #drawer-scrim { display: none !important; }
@@ -132,10 +137,43 @@ body[data-tab="account"] #step-bar [data-tab="shop"] {
 dialog.profile-onboard[data-step="place"] #profile-stage {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-title,
+dialog.profile-onboard[data-step="place"] #profile-hint,
+dialog.profile-onboard[data-step="place"] label,
+dialog.profile-onboard[data-step="place"] #profile-use-location {
+  color: var(--ink);
+  opacity: 1;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-hint,
+dialog.profile-onboard[data-step="place"] #profile-store-note {
+  color: var(--muted);
+  opacity: 1;
+}
+
+dialog.profile-onboard #profile-title,
+dialog.profile-onboard #profile-stage,
+dialog.profile-onboard #profile-get-started {
+  opacity: 1;
 }
 
 dialog.profile-onboard[data-step="place"] #profile-get-started {
+  position: sticky;
+  bottom: 0;
+  position: sticky;
+  bottom: 0;
   margin-top: auto;
+  background: var(--brand);
+  color: #fff;
+  opacity: 1;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-zip::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 html:has(#profile-onboard[open]),
@@ -266,4 +304,18 @@ dialog.match-sheet .sheet-body,
 body[data-step="plan"] .compare-instore,
 body[data-step="shop"] .compare-instore { display: block; }
 
-.menu-open { opacity: 0.92; }
+.prices-age {
+  margin: 14px 0 8px;
+}
+
+body[data-step="plan"] .savings-card {
+  margin-bottom: 14px;
+}
+
+.toast {
+  bottom: calc(var(--bar-h) + 12px);
+}
+
+body[data-step="plan"] #trip {
+  padding-bottom: calc(var(--bar-h) + 72px);
+}

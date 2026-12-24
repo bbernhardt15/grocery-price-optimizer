@@ -252,10 +252,10 @@ export function mountProfileOnboarding(deps = {}) {
         <div id="profile-zip-choices" class="zip-choices" hidden></div>
         <p id="profile-zip-error" class="status" role="alert" hidden></p>
         <button type="button" class="ghost" id="profile-use-location">Use my location</button>
-        <button type="button" class="primary" id="profile-get-started">Get started</button>
         <p id="profile-store-note" class="muted">Nearby stores show up here.</p>
         <div id="profile-store-list" class="store-choices"></div>
-        <p class="muted">Compare Kroger and Walmart prices in seconds.</p>`;
+        <p class="muted">Compare Kroger and Walmart prices in seconds.</p>
+        <button type="button" class="primary" id="profile-get-started">Get started</button>`;
     }
     if (step.kind === "connect") {
       return `<div id="store-connect"></div>`;
@@ -396,7 +396,7 @@ export function mountProfileOnboarding(deps = {}) {
     const welcome = step.id === "welcome" && !dietMode;
     if (dialog) {
       const nextStep = learned ? "learned" : reading ? "reading" : tripChoice ? "trip" : step.id;
-      if (dialog.dataset.step !== nextStep) dialog.dataset.dir = motion;
+      if (dialog.dataset.step && dialog.dataset.step !== nextStep) dialog.dataset.dir = motion;
       else delete dialog.dataset.dir;
       dialog.dataset.step = nextStep;
     }

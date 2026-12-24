@@ -111,7 +111,8 @@ test("Where do you shop is one heading", async ({ page }) => {
 test("the learns line stays when smart parsing is off", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#ask-hint")).toContainText("learns what you buy over time");
-  await expect(page.locator("#ask-hint")).toContainText("basic matching used");
+  await expect(page.locator("#ask-hint")).not.toContainText("Smart parsing is off");
+  await expect(page.locator("#ask-hint")).not.toContainText("basic matching used");
 });
 
 test("In-store opens after the price check finishes", async ({ page }) => {

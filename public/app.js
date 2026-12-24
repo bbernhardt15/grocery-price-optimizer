@@ -5383,7 +5383,12 @@ function paintTrip() {
       return `<p class="coverage-note"><span>${escapeHtml(sentence)}</span></p>`;
     })
     .join("");
-  const savingsLine = !checksOpen && plans?.baseline ? `<p class="plan-savings-line">${escapeHtml(savingsVersusBaseline(plans))}</p>` : "";
+  const baselineLine = plans?.baseline ? savingsVersusBaseline(plans) : "";
+  const savedAmount = Number(plans?.saved) || 0;
+  const savingsLine =
+    !checksOpen && baselineLine && savedAmount > 0.009 && card.saved !== baselineLine
+      ? `<p class="plan-savings-line">${escapeHtml(baselineLine)}</p>`
+      : "";
   const missingNames = unmatchedItemNames(lastOptimize);
   const missing = unfoundSectionHtml(missingNames, escapeHtml) || missingAccordionHtml(missingNames);
   const progress = "";
@@ -11143,7 +11148,7 @@ async function bootApp() {
     const baked = String(document.querySelector('meta[name="gg-build"]')?.getAttribute("content") || "").trim();
     const bakedSha = /^[0-9a-f]{7,}$/i.test(baked) ? baked.slice(0, 7) : "";
     version.textContent = bakedSha ? `${SHELL_CACHE} · ${bakedSha}` : SHELL_CACHE;
-    void fetch(apiUrl("/api/version"))
+    void fetch(apiUrl("/api/version"), { cache: "no-store" })
       .then((response) => response.json())
       .then((body) => {
         const sha = String(body?.sha || "").trim();
@@ -11780,8 +11785,10 @@ importer = mountImport({
   onStatus(importStatus) {
     const hint = $("ask-hint");
     if (hint && importStatus && importStatus.ai === false) {
-      hint.textContent = "Smart parsing is off; basic matching used. Grocery Gitter learns what you buy over time.";
+      hint.textContent = "A product like milk, or a list like bread, milk, eggs. Grocery Gitter learns what you buy over time.";
     }
+    const diagnostics = $("account-diagnostics");
+    if (diagnostics) diagnostics.hidden = !(importStatus && importStatus.ai === false);
   },
   offerDiets: () => Boolean(profileUi?.shouldAskDiets?.()),
   onAddDiets: () => profileUi?.openDietPrompt?.(),

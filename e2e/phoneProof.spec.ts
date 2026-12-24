@@ -82,7 +82,7 @@ test("feedback stores a screenshot and a tapped rating for the reviewer", async 
     localStorage.setItem("gg-zip", "45103");
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#help-title").click();
   await page.locator("#help-feedback").click();
   await page.locator(".beta-rating", { hasText: "5" }).click();
@@ -135,7 +135,7 @@ test("skip rest leaves the product wizard and does not ask for another receipt",
     );
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#menu-brands").click();
   await expect(page.locator("#profile-onboard")).toBeVisible();
   await page.locator("#profile-next").click();

@@ -165,7 +165,7 @@ for (const size of sizes) {
       localStorage.setItem("gg-profile", JSON.stringify({ onboarding: { status: "done", step: "summary", updatedAt: 1 } }));
     });
     await unlock(page);
-    await page.locator("#menu-open").tap();
+    await page.locator('#step-bar [data-tab="account"]').tap();
     await expect(page.locator("#app-version")).toHaveText(/v110 · [0-9a-f]{7}/i);
     await page.evaluate(() => {
       const row = document.createElement("div");

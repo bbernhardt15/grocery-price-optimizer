@@ -1201,7 +1201,7 @@ dialog.shopping-mode .ready-check input { width: 1.7rem; height: 1.7rem; }
   pointer-events: auto;
 }
 .toast {
-  position: fixed; z-index: 200; left: 50%; bottom: calc(var(--bar-h) + 8px); transform: translateX(-50%) translateY(12px);
+  position: fixed; z-index: 200; left: 50%; bottom: calc(var(--bar-h) + 12px); transform: translateX(-50%) translateY(12px);
   background: var(--ink); color: var(--surface); padding: 10px 12px 10px 16px; border-radius: 999px;
   opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
   display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;

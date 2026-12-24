@@ -193,7 +193,7 @@ test("onboarding, prices, review, in-store, share, and import", async ({ page })
   await expect(page.locator("#import-status")).toContainText(/Found|item/i);
   await page.locator("#import-close").click();
 
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#settings-open").click();
   const theme = page.locator("#settings-theme");
   const themeBefore = await theme.innerText();

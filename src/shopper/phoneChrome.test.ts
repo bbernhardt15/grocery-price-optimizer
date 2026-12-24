@@ -153,7 +153,7 @@ describe("one bottom bar per step", { timeout: 60_000 }, () => {
       assert.equal(add.steps, true);
       assert.equal(add.summary, false);
       assert.equal(add.shop, false);
-      assert.equal(add.menu, true);
+      assert.equal(add.menu, false);
       assert.ok(add.shopRight <= add.inner, "Compare stays inside the screen");
       assert.ok(add.scroll <= add.inner + 1);
       assert.deepEqual(
@@ -192,7 +192,7 @@ describe("one bottom bar per step", { timeout: 60_000 }, () => {
       assert.equal(shop.shop, true);
       assert.equal(shop.title, "In the store");
 
-      await page.click("#menu-open");
+      await page.click('#step-bar [data-tab="account"]');
       await page.waitForSelector("#app-drawer.is-open");
       await page.waitForFunction(
         new Function(`
@@ -209,15 +209,15 @@ describe("one bottom bar per step", { timeout: 60_000 }, () => {
           zipLeft: Math.round(zip.left),
           zipHeight: Math.round(zip.height),
           scrim: scrimStyle !== "none",
-          expanded: document.getElementById("menu-open").getAttribute("aria-expanded"),
+          expanded: document.querySelector('#step-bar [data-tab="account"]')?.getAttribute("aria-current") || "",
           refreshTop: Math.round(refresh.top),
           refreshHeight: Math.round(refresh.height),
         };
       `);
       assert.ok(drawer.zipLeft >= 0);
       assert.ok(drawer.zipHeight >= 44);
-      assert.equal(drawer.scrim, true);
-      assert.equal(drawer.expanded, "true");
+      assert.equal(drawer.scrim, false);
+      assert.equal(drawer.expanded, "page");
       assert.ok(drawer.refreshHeight >= 44, "Refresh prices is a 44px target");
       assert.ok(drawer.refreshTop < 700, "Refresh prices is reachable in the drawer");
 
@@ -325,7 +325,7 @@ describe("phone taps after Kroger", { timeout: 60_000 }, () => {
         assert.equal(hits.send.covered, false, `${size.width} Send to Kroger cart is covered by ${hits.send.top}`);
         assert.ok(hits.send.height >= 44);
 
-        await page.click("#menu-open");
+        await page.click('#step-bar [data-tab="account"]');
         await page.waitForSelector("#app-drawer.is-open");
         await page.waitForFunction(
           new Function(`

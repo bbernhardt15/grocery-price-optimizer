@@ -25,7 +25,7 @@ test("menu drag does not scroll the page, and the drawer can scroll", async ({ p
     document.body.appendChild(filler);
     window.scrollTo(0, 480);
   });
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await expect(page.locator("body")).toHaveAttribute("data-drawer", "open");
   const before = await page.evaluate(() => window.scrollY);
   await page.mouse.move(80, 500);
