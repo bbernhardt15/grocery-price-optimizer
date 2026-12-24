@@ -107,6 +107,7 @@ describe("live catalog scope false positives", () => {
       "K-Cup Holder Carousel",
       "Reusable Metal K-Cup",
       "Keurig Cleaning Pods 4 Count",
+      "Keurig Rinse Pods",
       "Nespresso Cleaning Capsules",
       "Nespresso Pod Holder",
       "Gold Tone Reusable Coffee Filter",
@@ -145,4 +146,14 @@ describe("live catalog scope false positives", () => {
     assert.equal(mapToDepartment(undefined, "Private Selection Dried Cranberries").departmentId, "pantry");
     assert.equal(mapToDepartment(undefined, "Roma Tomato").departmentId, "produce");
   });
+
+  it("maps Keurig rinse pods to other and keeps a cookie carousel tin as food", () => {
+    assert.equal(mapToDepartment(undefined, "Keurig Rinse Pods").departmentId, "other");
+    assert.equal(mapToDepartment(["Food/Beverages"], "Keurig Rinse Pods").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "K-Cup Holder Carousel").departmentId, "other");
+    const tin = mapToDepartment(undefined, "Cookie Carousel Tin");
+    assert.notEqual(tin.departmentId, "other", tin.reason);
+    assert.equal(tin.departmentId, "snacks");
+  });
 });
+

@@ -49,7 +49,9 @@ describe("match sheet browse queue", () => {
     const app = readFileSync(new URL("../../public/app.js", import.meta.url), "utf8");
     const importer = readFileSync(new URL("../../public/shopper/import.js", import.meta.url), "utf8");
     assert.match(sheet, /requestMatchBrowse\(apiUrl\(priced\), deps\.fetchBrowse\)/);
-    assert.doesNotMatch(sheet, /await fetch\(/);
+    assert.match(sheet, /Wrong product/);
+    assert.match(sheet, /\/api\/catalog\/wrong-product/);
+    assert.doesNotMatch(sheet, /await fetch\(apiUrl\(priced\)/);
     const mount = app.slice(app.indexOf("matchSheet = mountMatchSheet"), app.indexOf("importer = mountImport"));
     assert.match(mount, /fetchBrowse/);
     assert.match(app, /fetchBrowse,/);
