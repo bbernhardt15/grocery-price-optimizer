@@ -307,8 +307,13 @@ const BABY_CONSUMABLE =
 const NUTRITION_DRINK_GEAR =
   /\b(?:shaker bottles?|blender bottles?|shakers?|bottle warmers?|bottle sterilizers?|sterilizers?|bottle brushes?|feeding bottles?|bottle nipples?|baby bottles?|sippy cups?)\b/i;
 
+const NUTRITION_BOTTLE_GEAR = /\b(?:water\s+bottles?|reusable\s+bottles?|flasks?|tumblers?)\b/i;
+
 function isNutritionDrinkGearName(name: string): boolean {
-  return NUTRITION_DRINK_GEAR.test(name) || BABY_EQUIPMENT.test(name);
+  if (NUTRITION_DRINK_GEAR.test(name) || BABY_EQUIPMENT.test(name)) return true;
+  return (
+    /\b(?:pediasure|enfagrow|ensure|glucerna)\b/i.test(name) && NUTRITION_BOTTLE_GEAR.test(name)
+  );
 }
 
 /** Brand merch that shares a nutrition-drink name. Bare bottles stay packaging, not this list. */
@@ -590,6 +595,24 @@ function isBabySnackNonFood(name: string): boolean {
 
 function isHoneyPineapplePersonalCare(name: string): boolean {
   return isTopicalCareName(name) || /\b(?:shampoo|conditioners?|body wash)\b/i.test(name);
+}
+
+const HOUSEHOLD_CLEANER =
+  /dish soap|dish detergent|dishwasher\s+(?:detergent|soap|pods?|pacs?|tablets?)|dishwashing|all-purpose cleaner|disinfect(?:ant|ing)|\bbleach\b|\bsponges?\b/i;
+
+const HONEY_PINEAPPLE_PRODUCE_CUE =
+  /\b(?:fresh|organic|each|lbs?|whole|sliced|chunks?|spears?|fruit)\b/i;
+
+const HONEY_PINEAPPLE_NOT_PRODUCE =
+  /\b(?:gummies|gummy|cand(?:y|ies)|chews?|soda|tea|juice|syrup|jams?|jelly|yogurt|ice cream|cakes?|cookies?|canned|dried|snack)\b/i;
+
+function isHoneyPineappleProduceName(name: string): boolean {
+  const text = name.trim();
+  if (!/\bhoney pineapple\b/i.test(text) || NON_FOOD_HOME.test(text) || HONEY_PINEAPPLE_NOT_PRODUCE.test(text)) {
+    return false;
+  }
+  if (/^honey pineapple$/i.test(text)) return true;
+  return HONEY_PINEAPPLE_PRODUCE_CUE.test(text);
 }
 
 const FOOD_GEAR =
@@ -1240,15 +1263,26 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (groceryScopeDenial(undefined, text)) {
     return { blockHealth: true };
   }
+  if (HOUSEHOLD_CLEANER.test(text)) {
+    return { mapped: departmentFromName("household", "household-cleaner", "Cleaning"), blockHealth: true };
+  }
   if (/\bhoney pineapple\b/i.test(text) && NON_FOOD_HOME.test(text) && !isHoneyPineapplePersonalCare(text)) {
     return { mapped: departmentFromName("other", "honey-pineapple-nonfood"), blockHealth: true };
   }
-  if (
-    /\bhoney pineapple\b/i.test(text) &&
-    !NON_FOOD_HOME.test(text) &&
-    !/\b(?:juice|soda|canned|chunks?|tidbits?|rings?|crushed|dried|candy|syrup|nectars?)\b/i.test(text)
-  ) {
+  if (isHoneyPineappleProduceName(text)) {
     return { mapped: departmentFromName("produce", "honey-pineapple", "Fruit"), blockHealth: true };
+  }
+  if (/\bhoney pineapple\b/i.test(text) && /\b(?:gummies|gummy|chews?)\b/i.test(text)) {
+    return { mapped: departmentFromName("other", "honey-pineapple-confection"), blockHealth: true };
+  }
+  if (/\bhoney pineapple\b/i.test(text) && HONEY_PINEAPPLE_NOT_PRODUCE.test(text) && !isHoneyPineapplePersonalCare(text)) {
+    const fromName = matchRules(text);
+    if (fromName && fromName.departmentId !== "produce" && fromName.departmentId !== "other") {
+      return {
+        mapped: departmentFromName(fromName.departmentId, "honey-pineapple-food", fromName.subcategory),
+        blockHealth: true,
+      };
+    }
   }
   if (/\bgrape[\s-]*seed oils?\b/i.test(text) && !NON_FOOD_HOME.test(text)) {
     return { mapped: departmentFromName("pantry", "grapeseed-oil", "Condiments"), blockHealth: true };

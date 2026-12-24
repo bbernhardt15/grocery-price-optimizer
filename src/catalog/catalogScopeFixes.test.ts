@@ -1006,4 +1006,75 @@ describe("final 10 nutritional drink, baby snack, and produce false positives", 
     assert.equal(mapToDepartment(["Seasonal"], "Honey Pineapple").departmentId, "produce");
     assert.equal(mapToDepartment(["Produce"], "Honey Pineapple").departmentId, "produce");
   });
+
+  it("keeps PediaSure water bottles, Honey Pineapple gummies, and dish soap on the main-branch aisles", () => {
+    for (const categories of [undefined, ["Baby"], ["Beverages"]] as Array<string[] | undefined>) {
+      const mapped = mapToDepartment(categories, "PediaSure water bottle");
+      assert.equal(
+        mapped.departmentId,
+        "other",
+        `${categories?.join("/") ?? ""} PediaSure water bottle → ${mapped.departmentId} ${mapped.reason}`
+      );
+    }
+    for (const name of ["PediaSure reusable bottle", "PediaSure flask", "PediaSure tumbler"]) {
+      assert.equal(mapToDepartment(undefined, name).departmentId, "other", name);
+      assert.equal(mapToDepartment(["Baby"], name).departmentId, "other", name);
+    }
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "PediaSure Grow & Gain with Immune Support, 7g Protein, Vanilla, 8-fl-oz Bottle, Pack of 6"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)"
+      ).departmentId,
+      "beverages"
+    );
+
+    for (const categories of [undefined, ["Seasonal"], ["Produce"]] as Array<string[] | undefined>) {
+      const gummies = mapToDepartment(categories, "Honey Pineapple gummies");
+      assert.equal(
+        gummies.departmentId,
+        "other",
+        `${categories?.join("/") ?? ""} Honey Pineapple gummies → ${gummies.departmentId} ${gummies.reason}`
+      );
+      assert.notEqual(gummies.departmentId, "produce");
+    }
+    for (const name of [
+      "Honey Pineapple candy",
+      "Honey Pineapple chews",
+      "Honey Pineapple soda",
+      "Honey Pineapple tea",
+      "Honey Pineapple juice",
+      "Honey Pineapple syrup",
+      "Honey Pineapple jam",
+      "Honey Pineapple yogurt",
+      "Honey Pineapple ice cream",
+      "Honey Pineapple cake",
+      "Honey Pineapple cookie",
+    ]) {
+      assert.notEqual(mapToDepartment(undefined, name).departmentId, "produce", name);
+      assert.notEqual(mapToDepartment(["Seasonal"], name).departmentId, "produce", name);
+    }
+    assert.equal(mapToDepartment(undefined, "Honey Pineapple chews").departmentId, "other");
+    assert.equal(mapToDepartment(["Produce"], "Honey Pineapple chews").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Fresh Honey Pineapple").departmentId, "produce");
+    assert.equal(mapToDepartment(["Seasonal"], "Organic Honey Pineapple").departmentId, "produce");
+    assert.equal(mapToDepartment(["Produce"], "Honey Pineapple chunks").departmentId, "produce");
+
+    for (const categories of [undefined, ["Seasonal"], ["Produce"], ["Baby"]] as Array<string[] | undefined>) {
+      const soap = mapToDepartment(categories, "Honey Pineapple dish soap");
+      assert.equal(
+        soap.departmentId,
+        "household",
+        `${categories?.join("/") ?? ""} Honey Pineapple dish soap → ${soap.departmentId} ${soap.reason}`
+      );
+    }
+    assert.equal(mapToDepartment(undefined, "Dawn Dish Soap").departmentId, "household");
+    assert.equal(mapToDepartment(["Seasonal"], "Honey Pineapple Cleaner").departmentId, "other");
+  });
 });
