@@ -731,3 +731,196 @@ describe("final live food and beverage false positives", () => {
     assert.equal(mapToDepartment(["Seasonal"], "Shahia Premium Fruit Nectar Cocktail, 33.8 Fl Oz").departmentId, "beverages");
   });
 });
+
+describe("final 10 nutritional drink, baby snack, and produce false positives", () => {
+  const KEEP: Array<{ name: string; categories?: string[]; departmentId: string }> = [
+    {
+      name: "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)",
+      categories: ["Beverages"],
+      departmentId: "beverages",
+    },
+    {
+      name: "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)",
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure SideKicks Kids Nutritional Shake, Protein & Fiber Vanilla, 8 oz Bottle, 4 Count",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure SideKicks Kids Nutritional Shake, Protein & Fiber Vanilla, 8 oz Bottle, 4 Count",
+      categories: ["Beverages"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Grow & Gain with Immune Support, 7g Protein, Strawberry, 8-fl-oz Bottle, Pack of 6",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Grow & Gain with Immune Support, 7g Protein, Vanilla, 8-fl-oz Bottle, Pack of 6",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Grow & Gain with Immune Support, 7g Protein, Banana, 8-fl-oz Bottle, Pack of 6",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Grow & Gain with Immune Support, 7g Protein, Strawberry, 8-fl-oz Bottle, Pack of 6",
+      categories: ["Food/Beverages"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Peptide 1.5 Cal, Peptide-Based Formula, Vanilla, 8-fl-oz Bottle, Pack of 24",
+      categories: ["Baby"],
+      departmentId: "beverages",
+    },
+    {
+      name: "PediaSure Peptide 1.5 Cal, Peptide-Based Formula, Vanilla, 8-fl-oz Bottle, Pack of 24",
+      departmentId: "beverages",
+    },
+    {
+      name: "(20 pack) (4 Pack) Plum Organics Teensy Fruits Peach, 1.75oz",
+      categories: ["Baby"],
+      departmentId: "baby",
+    },
+    {
+      name: "(20 pack) (4 Pack) Plum Organics Teensy Fruits Peach, 1.75oz",
+      categories: ["Produce"],
+      departmentId: "baby",
+    },
+    {
+      name: "(20 pack) (4 Pack) Plum Organics Teensy Fruits Peach, 1.75oz",
+      departmentId: "baby",
+    },
+    {
+      name: "(20 pack) (4 Pack) Plum Organics Teensy Fruits Berry, 1.75oz",
+      categories: ["Baby"],
+      departmentId: "baby",
+    },
+    {
+      name: "(20 pack) (4 Pack) Plum Organics Teensy Fruits Berry, 1.75oz",
+      categories: ["Food/Produce"],
+      departmentId: "baby",
+    },
+    { name: "Honey Pineapple", categories: ["Seasonal"], departmentId: "produce" },
+    { name: "Honey Pineapple", categories: ["Food/Seasonal"], departmentId: "produce" },
+    { name: "Honey Pineapple", departmentId: "produce" },
+  ];
+
+  it("rescues the 10 live nutritional drinks, baby snacks, and Honey Pineapple from Other", () => {
+    for (const row of KEEP) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(
+        outside,
+        false,
+        `${row.categories?.join("/") ?? ""} ${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+      assert.equal(
+        mapped.departmentId,
+        row.departmentId,
+        `${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+    }
+    assert.equal(
+      groceryScopeDenial(
+        ["Baby"],
+        "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)"
+      ),
+      null
+    );
+    assert.equal(mapToDepartment(undefined, "Parent's Choice: Pineapple-Pear Little Fruits, 1 oz").departmentId, "baby");
+    assert.equal(
+      mapToDepartment(undefined, "Once Upon a Farm™ Organic Smart Wheels Pineapple & Greens Bars").departmentId,
+      "baby"
+    );
+  });
+
+  it("keeps feeding bottles, standalone gift cards, Teensy Fruits gear, and Honey Pineapple non-food out of grocery aisles", () => {
+    const feedingGear = [
+      "Dr. Brown's Baby Bottle 8 oz",
+      "PediaSure Shaker Bottle",
+      "Enfagrow Baby Bottle Warmer",
+      "Baby Bottle Sterilizer",
+      "Baby Bottle Brush",
+      "Sippy Cup 8 oz Bottle",
+      "Feeding Bottle Nipples",
+    ];
+    for (const name of feedingGear) {
+      const mapped = mapToDepartment(undefined, name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, true, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapToDepartment(["Baby"], name).departmentId, "other", name);
+      assert.equal(mapToDepartment(["Beverages"], name).departmentId, "other", name);
+    }
+
+    for (const name of ["$25 Walmart eGift Card", "FREE $5 eGift Card"]) {
+      const mapped = mapToDepartment(undefined, name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, true, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapToDepartment(["Beverages"], name).departmentId, "other", name);
+      assert.equal(groceryScopeDenial(undefined, name), "gift-card", name);
+    }
+
+    const teensyNonFood = [
+      "Plum Organics Teensy Fruits Pacifier",
+      "Teensy Fruits Silicone Bib",
+      "Teensy Fruits Teether",
+      "Teensy Fruits Plush",
+      "Plum Organics Baby Lotion",
+      "Plum Organics Baby Wash",
+    ];
+    for (const name of teensyNonFood) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(
+        mapped.departmentId === "other" || mapped.departmentId === "personal-care",
+        true,
+        `${name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+      assert.notEqual(mapped.departmentId, "baby", name);
+      assert.equal(mapToDepartment(["Baby"], name).departmentId === "other" || mapToDepartment(["Baby"], name).departmentId === "personal-care", true, name);
+    }
+    assert.equal(mapToDepartment(undefined, "Plum Organics Baby Lotion").departmentId, "personal-care");
+    assert.equal(mapToDepartment(["Baby"], "Teensy Fruits Plush").departmentId, "other");
+    assert.equal(mapToDepartment(["Produce"], "Plum Organics Teensy Fruits Pacifier").departmentId, "other");
+
+    const pineappleOther = [
+      "Honey Pineapple Scented Candle",
+      "Honey Pineapple Wax Melt",
+      "Honey Pineapple Diffuser",
+      "Honey Pineapple Soap",
+      "Faux Honey Pineapple Decor",
+    ];
+    for (const name of pineappleOther) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapToDepartment(["Seasonal"], name).departmentId, "other", name);
+      assert.notEqual(mapped.departmentId, "produce", name);
+    }
+    assert.equal(groceryScopeDenial(undefined, "Faux Honey Pineapple Decor"), "faux-fruit");
+    assert.equal(groceryScopeDenial(["Seasonal"], "Faux Honey Pineapple Decor"), "faux-fruit");
+    assert.equal(mapToDepartment(undefined, "Faux Honey Pineapple").departmentId, "other");
+    assert.equal(groceryScopeDenial(undefined, "Faux Honey Pineapple"), "faux-fruit");
+
+    for (const name of [
+      "Honey Pineapple Lip Balm",
+      "Honey Pineapple Body Wash",
+      "Honey Pineapple Lotion",
+      "Honey Pineapple Shampoo",
+    ]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "personal-care", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.notEqual(mapped.departmentId, "produce", name);
+      assert.equal(mapToDepartment(["Seasonal"], name).departmentId, "personal-care", name);
+    }
+  });
+});

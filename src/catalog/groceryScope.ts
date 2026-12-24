@@ -155,7 +155,11 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   },
   { id: "electronics", test: /\b(?:televisions?|laptops?|headphones?|iphones?|ipads?|applecare\+?|apple\s*watch(?:es)?|macbooks?|airpods|smartphones?)\b|\b\d{2,3}\s*(?:inch|in)\s+tvs?\b/i },
   { id: "live-plant", test: /\b(?:live plants?|potted plants?|nursery)\b/i },
-  { id: "faux-fruit", test: /\bfaux\b[^.]{0,24}\bfruits?\b|\bartificial\s+fruits?\b/i },
+  {
+    id: "faux-fruit",
+    test: /\bfaux\b[^.]{0,24}\b(?:fruits?|pineapples?)\b|\bartificial\s+(?:fruits?|pineapples?)\b/i,
+  },
+  { id: "gift-card", test: /\b(?:e-?gift\s*cards?|gift\s*cards?)\b/i },
   {
     id: "milk-replacer",
     test: /\bmilk\s+replacers?\b|\b(?:puppy|kitten|calf|foal|lamb|kid|animal|pet)\s+milk\b/i,
@@ -197,6 +201,14 @@ function keepDespiteGearName(title: string, ruleId: string): boolean {
   if (ruleId === "appliances") {
     return isMicrowaveFoodName(title) || isSodaMakerConsumableName(title);
   }
+  if (ruleId === "gift-card") {
+    return (
+      /\bwith purchase of\b/i.test(title) &&
+      /\b(?:pediasure|enfagrow|nutritional drinks?|nutritional shakes?|infant formula|baby formula|peptide-based formula)\b/i.test(
+        title
+      )
+    );
+  }
   return false;
 }
 
@@ -231,7 +243,8 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
         rule.id === "toys" ||
         rule.id === "drinkware" ||
         rule.id === "bedding" ||
-        rule.id === "furniture"
+        rule.id === "furniture" ||
+        rule.id === "gift-card"
       ) {
         if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
       }

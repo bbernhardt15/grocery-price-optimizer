@@ -303,6 +303,26 @@ const BABY_EQUIPMENT =
 const BABY_CONSUMABLE =
   /\b(?:diapers?(?!\s+pins?\b)|diapering|training pants|pull-?ups|youth pants|bedwetting|baby wipes?|infant formula|baby formula|baby foods?(?!\s*makers?\b)|food pouches?|fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?|toddler bars?)\b/i;
 
+/** Empty bottles, warmers, brushes, and shakers. RTD nutrition drinks that mention "Bottle" are packaging, not this gear. */
+const NUTRITION_DRINK_GEAR =
+  /\b(?:shaker bottles?|blender bottles?|shakers?|bottle warmers?|bottle sterilizers?|sterilizers?|bottle brushes?|feeding bottles?|bottle nipples?|baby bottles?|sippy cups?)\b/i;
+
+function isNutritionDrinkGearName(name: string): boolean {
+  return NUTRITION_DRINK_GEAR.test(name) || BABY_EQUIPMENT.test(name);
+}
+
+/** Ready-to-drink shakes, toddler nutritional drinks, and peptide formulas sold in bottles. */
+function isReadyToDrinkNutritionName(name: string): boolean {
+  const text = name.trim();
+  if (!text || isNutritionDrinkGearName(text)) return false;
+  return (
+    /\b(?:pediasure|enfagrow)\b/i.test(text) ||
+    /\bready-to-use\b[\s\S]{0,48}\bnutritional drinks?\b/i.test(text) ||
+    /\bpeptide-based formula\b/i.test(text) ||
+    /\bnutritional shakes?\b/i.test(text)
+  );
+}
+
 const NOT_GROCERY =
   /\b(?:video games?|xbox|playstation|nintendo)\b|\b(?:cabinets?|bookcases?|dressers?|nightstands?|bathroom storage)\b/i;
 
@@ -327,7 +347,11 @@ function isBabyConsumable(categories: string[], name: string): boolean {
   if (/\bparasite\b|\bformula\s*409\b/i.test(text)) {
     return false;
   }
-  if (/\bbottles?\b/i.test(focus) && !/\b(?:infant|baby)\s+formula\b/i.test(focus)) {
+  if (
+    /\bbottles?\b/i.test(focus) &&
+    !/\b(?:infant|baby)\s+formula\b/i.test(focus) &&
+    !isReadyToDrinkNutritionName(name)
+  ) {
     return false;
   }
   if (BABY_CONSUMABLE.test(text) || BABY_CONSUMABLE.test(name)) {
@@ -359,7 +383,12 @@ function babyGearLabel(categories: string[], name: string): string | null {
   if (inBabyDepartment(categories) && /\bswings?\b/i.test(focus)) {
     return "swing";
   }
-  if (inBabyDepartment(categories) && /\bbottles?\b/i.test(focus) && !/\b(?:infant|baby)\s+formula\b/i.test(focus)) {
+  if (
+    inBabyDepartment(categories) &&
+    /\bbottles?\b/i.test(focus) &&
+    !/\b(?:infant|baby)\s+formula\b/i.test(focus) &&
+    !isReadyToDrinkNutritionName(name)
+  ) {
     return "bottles";
   }
   if (!inBabyDepartment(categories)) {
@@ -1090,7 +1119,9 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     denial === "toys" ||
     denial === "drinkware" ||
     denial === "bedding" ||
-    denial === "furniture"
+    denial === "furniture" ||
+    denial === "gift-card" ||
+    denial === "faux-fruit"
   ) {
     return { mapped: departmentFromName("other", denial), blockHealth: true };
   }
@@ -1153,6 +1184,13 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
   }
   if (
+    /\bteensy fruits?\b/i.test(text) &&
+    /\b(?:peach|pineapple|pear|apple|banana|berr(?:y|ies)|oz|snacks?|pouches?|purees?|foods?)\b/i.test(text) &&
+    !BABY_NON_FOOD.test(text)
+  ) {
+    return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
+  }
+  if (
     /\bonce upon a farm\b/i.test(text) &&
     /\b(?:wash(?:es)?|soaps?|bath|cleansers?|shampoo|conditioners?|lotions?|creams?|balms?|salves?|ointments?|powders?|oils?)\b/i.test(
       text
@@ -1176,6 +1214,13 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (groceryScopeDenial(undefined, text)) {
     return { blockHealth: true };
+  }
+  if (
+    /\bhoney pineapple\b/i.test(text) &&
+    !NON_FOOD_HOME.test(text) &&
+    !/\b(?:juice|soda|canned|chunks?|tidbits?|rings?|crushed|dried|candy|syrup|nectars?)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("produce", "honey-pineapple", "Fruit"), blockHealth: true };
   }
   if (/\bgrape[\s-]*seed oils?\b/i.test(text) && !NON_FOOD_HOME.test(text)) {
     return { mapped: departmentFromName("pantry", "grapeseed-oil", "Condiments"), blockHealth: true };
@@ -1222,6 +1267,19 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (isTopicalCareName(text)) {
     const bucket = /\b(?:homeopath\w*|arnica\w*|\bpain\b|medicin\w*|analgesic)\b/i.test(text) ? "Health" : "Body";
     return { mapped: personalCareFromName(bucket, "topical"), blockHealth: false };
+  }
+  if (
+    (isNutritionDrinkGearName(text) ||
+      /\b(?:feeding bottles?|bottle nipples?|bottle warmers?|bottle sterilizers?)\b/i.test(text)) &&
+    !isReadyToDrinkNutritionName(text)
+  ) {
+    return { mapped: departmentFromName("other", "feeding-gear"), blockHealth: true };
+  }
+  if (isReadyToDrinkNutritionName(text)) {
+    if (/\b(?:infant|baby)\s+formula\b/i.test(text)) {
+      return { mapped: departmentFromName("baby", "infant-formula", "Baby Food"), blockHealth: true };
+    }
+    return { mapped: departmentFromName("beverages", "nutrition-drink"), blockHealth: true };
   }
   if (NUTRITION_DRINK.test(text) && !SHAKE_NON_RTD.test(text)) {
     return { mapped: departmentFromName("beverages", "nutrition-drink"), blockHealth: true };
