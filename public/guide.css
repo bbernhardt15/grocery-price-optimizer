@@ -60,15 +60,15 @@ body:has(#gitter-guide:not([hidden]))::before {
   left: max(12px, var(--safe-left));
   right: max(12px, var(--safe-right));
   bottom: calc(var(--bar-h) + var(--keyboard, 0px) + 16px);
-  max-height: calc(100svh - var(--bar-h) - var(--keyboard, 0px) - 16px - 68px - var(--safe-top));
+  max-height: min(280px, calc(100svh - var(--bar-h) - var(--keyboard, 0px) - 16px - 68px - var(--safe-top)));
   width: auto;
   max-width: 440px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 16px 14px 14px;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 16px 16px 14px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--surface);
@@ -83,9 +83,9 @@ body:has(#gitter-guide:not([hidden]))::before {
 
 @media (max-height: 740px) {
   .gitter-guide {
-    max-height: calc(100svh - var(--bar-h) - var(--keyboard, 0px) - 16px - var(--safe-top));
+    max-height: min(260px, calc(100svh - var(--bar-h) - var(--keyboard, 0px) - 24px - var(--safe-top)));
     bottom: calc(var(--bar-h) + 8px);
-    overflow: visible;
+    overflow: auto;
   }
 }
 @media (max-height: 520px) {
@@ -156,9 +156,10 @@ body:has(#gitter-guide:not([hidden])) .body {
 }
 
 .gitter-guide-avatar {
-  width: 52px;
-  height: auto;
-  margin-top: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
   border-radius: 0;
   display: block;
   align-self: start;
@@ -291,9 +292,10 @@ body:has(#gitter-guide:not([hidden])) .body {
     gap: 10px;
   }
   .gitter-guide-avatar {
-    width: 48px;
-    height: auto;
-    margin-top: 20px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    margin: 0;
   }
   .gitter-guide-chip {
     flex: 1 1 calc(50% - 8px);

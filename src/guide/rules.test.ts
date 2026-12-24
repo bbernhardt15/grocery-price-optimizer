@@ -518,7 +518,7 @@ describe("Gitter guide rules", () => {
     assert.match(css, /position:\s*fixed/);
     assert.match(css, /z-index:\s*7/);
     assert.match(css, /bottom:\s*calc\(var\(--bar-h\)/);
-    assert.match(css, /max-height:\s*calc\(100svh - var\(--bar-h\)/);
+    assert.match(css, /max-height:\s*min\(280px/);
     assert.match(css, /var\(--safe-top\)/);
     assert.match(css, /var\(--surface\)/);
     assert.match(css, /var\(--ink\)/);

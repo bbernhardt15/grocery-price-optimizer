@@ -121,7 +121,7 @@ test("a saved out-of-area ZIP shows the same message instead of a plan", async (
   expect(plans).toEqual([]);
   await shot(page, "out-of-area-plan-390");
 
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await expect(page.locator("#zip")).toHaveValue("05401");
   await expect(page.locator("#zip-status")).toHaveText(OUT_OF_AREA_MESSAGE);
   await page.locator("#zip").fill("45202");

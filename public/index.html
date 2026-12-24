@@ -68,7 +68,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Grocery Gitter</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/gitter-favicon.ico?v=v109" sizes="any" />
+    <link rel="icon" href="/gitter-favicon.ico?v=v110" sizes="any" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/gitter-icon-16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/gitter-icon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/gitter-icon-48.png" />
@@ -83,6 +83,8 @@
     <link rel="stylesheet" href="/shopper/phoneRetest12.css?v=retest-12" />
     <link rel="stylesheet" href="/guide.css?v=guide-1" />
     <link rel="stylesheet" href="/shopper/launchPolish.css?v=launch-100f" />
+    <link rel="stylesheet" href="/shopper/shell.css?v=phase1" />
+    <link rel="stylesheet" href="/shopper/tokens.css?v=phase1" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>
@@ -113,7 +115,7 @@
           <div class="drawer-head">
             <img class="drawer-logo" src="/brand/gitter-logo.svg" alt="Grocery Gitter" width="200" height="149" />
             <div class="drawer-title-row">
-              <h2 id="drawer-title" tabindex="-1">Menu</h2>
+              <h2 id="drawer-title" tabindex="-1">Account</h2>
               <button type="button" id="drawer-close" class="text-btn">Close</button>
             </div>
           </div>
@@ -126,7 +128,7 @@
               <input id="zip" inputmode="numeric" maxlength="10" autocomplete="postal-code" placeholder="5-digit ZIP" aria-describedby="zip-hint" />
             </label>
             <p id="zip-hint" class="sr-only">Saved on this phone. Location is used only when you ask to find nearby stores.</p>
-            <button id="find-stores" type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">ZIP</span><span>Find nearby stores</span></button>
+            <button id="find-stores" type="button" class="menu-row"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span><span>Find nearby stores</span></button>
             <p id="zip-status" class="status" role="status" hidden></p>
           <fieldset id="store-picker" class="store-picker" tabindex="-1">
             <legend>Stores to shop</legend>
@@ -141,34 +143,35 @@
           </section>
           <section class="menu-group">
             <p class="menu-kicker">This trip</p>
-            <button id="refresh-prices" type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">↻</span><span>Refresh prices</span></button>
-            <button type="button" class="menu-row" id="menu-home"><span class="menu-icon" aria-hidden="true">Home</span><span>Home</span></button>
-            <button type="button" class="menu-row" id="menu-past"><span class="menu-icon" aria-hidden="true">Past</span><span>Past trips</span></button>
-            <button type="button" class="menu-row" id="menu-new-trip"><span class="menu-icon" aria-hidden="true">New</span><span>Start a new trip</span></button>
+            <button id="refresh-prices" type="button" class="menu-row"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 5v5h-5"/></svg></span><span>Refresh prices</span></button>
+            <button type="button" class="menu-row" id="menu-home" hidden><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button>
+            <button type="button" class="menu-row" id="menu-past"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><span>Past trips</span></button>
+            <button type="button" class="menu-row" id="menu-new-trip"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Start a new trip</span></button>
           </section>
           <section class="menu-group">
             <p class="menu-kicker">Preferences</p>
-            <button type="button" class="menu-row" id="menu-brands"><span class="menu-icon" aria-hidden="true">Aa</span><span>Brands for each category</span></button>
-            <button type="button" class="menu-row" id="aisle-setup"><span class="menu-icon" aria-hidden="true">Aisle</span><span>Set brands by aisle</span></button>
-            <button type="button" class="menu-row" id="menu-favorites"><span class="menu-icon" aria-hidden="true">★</span><span>Your favorites</span></button>
-            <button type="button" class="menu-row" id="drawer-profile"><span class="menu-icon" aria-hidden="true">Diet</span><span>Stores, allergies, and diets</span></button>
-            <button type="button" class="menu-row" id="drawer-products" aria-haspopup="dialog" aria-controls="products-dialog"><span class="menu-icon" aria-hidden="true">Lock</span><span>Locked products</span></button>
-            <button type="button" class="menu-row" id="alerts-toggle" aria-haspopup="dialog" aria-controls="alerts-dialog" aria-expanded="false" aria-label="Price alerts"><span class="menu-icon" aria-hidden="true">$</span><span>Alerts</span><span id="alerts-badge" class="count-pill" hidden>0</span></button>
-            <button type="button" class="menu-row" id="theme-btn" aria-label="Toggle color theme"><span class="menu-icon" aria-hidden="true" id="theme-glyph">◐</span><span id="theme-label">Match device</span></button>
-            <button type="button" class="menu-row" id="settings-open" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false"><span class="menu-icon" aria-hidden="true">Set</span><span>Settings</span></button>
-            <button type="button" class="menu-row" id="menu-zip" hidden><span class="menu-icon" aria-hidden="true">ZIP</span><span>Edit ZIP and stores</span></button>
-            <button type="button" class="menu-row" id="menu-settings" hidden><span class="menu-icon" aria-hidden="true">Set</span><span>Settings</span></button>
-            <button type="button" class="menu-row" id="menu-redo"><span class="menu-icon" aria-hidden="true">Redo</span><span>Redo setup</span></button>
+            <button type="button" class="menu-row" id="menu-brands"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 6h2l5 12"/><path d="M6.2 14h7.6"/><path d="M16 18V10h2.2a2.4 2.4 0 0 1 0 4.8H16"/></svg></span><span>Brands for each category</span></button>
+            <button type="button" class="menu-row" id="aisle-setup"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span>Set brands by aisle</span></button>
+            <button type="button" class="menu-row" id="menu-favorites"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.8 7.2 18.5l.9-5.4L4.2 9.3l5.4-.8z"/></svg></span><span>Your favorites</span></button>
+            <button type="button" class="menu-row" id="drawer-profile"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4-3.2 7-6.4 7-10.2A4.8 4.8 0 0 0 12 7a4.8 4.8 0 0 0-7 3.8C5 14.6 8 17.8 12 21z"/></svg></span><span>Stores, allergies, and diets</span></button>
+            <button type="button" class="menu-row" id="drawer-products" aria-haspopup="dialog" aria-controls="products-dialog"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Locked products</span></button>
+            <button type="button" class="menu-row" id="alerts-toggle" aria-haspopup="dialog" aria-controls="alerts-dialog" aria-expanded="false" aria-label="Price alerts"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 3 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3"/></svg></span><span>Alerts</span><span id="alerts-badge" class="count-pill" hidden>0</span></button>
+            <button type="button" class="menu-row" id="theme-btn" aria-label="Toggle color theme"><span class="menu-icon" aria-hidden="true" id="theme-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg></span><span id="theme-label">Appearance: Match device</span></button>
+            <button type="button" class="menu-row" id="settings-open" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1"/></svg></span><span>Settings</span></button>
+            <button type="button" class="menu-row" id="menu-zip" hidden><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span><span>Edit ZIP and stores</span></button>
+            <button type="button" class="menu-row" id="menu-settings" hidden><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1"/></svg></span><span>Settings</span></button>
+            <button type="button" class="menu-row" id="menu-redo"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 5v5h5"/></svg></span><span>Redo setup</span></button>
           </section>
           <section class="menu-group" id="menu-help">
             <p class="menu-kicker" id="help-title">Help</p>
             <p class="muted">Add items, then review the trip. Grocery Gitter picks the stores.</p>
-            <button type="button" class="menu-row" id="menu-feedback" hidden><span class="menu-icon" aria-hidden="true">Note</span><span>Send feedback</span></button>
-            <button type="button" class="menu-row" id="help-feedback"><span class="menu-icon" aria-hidden="true">Note</span><span>Send feedback</span></button>
-            <a class="menu-row" id="help-privacy" href="/privacy"><span class="menu-icon" aria-hidden="true">Priv</span><span>Privacy</span></a>
-            <a class="menu-row" id="help-terms" href="/terms"><span class="menu-icon" aria-hidden="true">Terms</span><span>Terms</span></a>
+            <button type="button" class="menu-row" id="menu-feedback" hidden><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H8l-3 3z"/></svg></span><span>Send feedback</span></button>
+            <button type="button" class="menu-row" id="help-feedback"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H8l-3 3z"/></svg></span><span>Send feedback</span></button>
+            <a class="menu-row" id="help-privacy" href="/privacy"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.8 7.2 7 8.5 4.2-1.3 7-4.3 7-8.5V6z"/></svg></span><span>Privacy</span></a>
+            <a class="menu-row" id="help-terms" href="/terms"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h8l4 4v12H7z"/><path d="M15 4v4h4M9 12h6M9 16h6"/></svg></span><span>Terms</span></a>
+            <p id="account-diagnostics" class="muted" hidden>Basic matching is on. Smart parsing is off for this session.</p>
           </section>
-          <p id="app-version" class="muted app-version">v109</p>
+          <p id="app-version" class="muted app-version">v110</p>
           </div>
         </aside>
       </div>
@@ -316,6 +319,7 @@
             </div>
           </section>
           <section id="trip" class="trip" hidden aria-label="Trip plan"></section>
+          <p class="compare-instore"><button type="button" class="ghost" data-flow="shop" aria-label="In-store">Shop in store</button></p>
           <section id="shop" class="shop" hidden aria-label="In the store"></section>
           <footer class="site-footer">
             <nav aria-label="Legal">
@@ -348,6 +352,7 @@
             <button type="button" class="primary" data-empty-action="browse">Browse the aisle</button>
           </div>
           <ul id="list-items" class="list-items"></ul>
+          <button type="button" class="ghost" id="list-summary-open">This trip</button>
           <section id="share-box" class="share-box" aria-label="Share this list">
             <label>Your name on this list
               <input id="display-name" maxlength="40" placeholder="Optional" autocomplete="nickname" />
@@ -397,10 +402,11 @@
       </div>
 
       <footer id="bottom-dock" class="bottom-dock">
-        <nav id="step-bar" class="step-bar" aria-label="Shopping steps">
-          <button type="button" data-flow="add" aria-current="step" aria-label="Build"><svg class="tab-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 6h11v2H4V6zm0 5h11v2H4v-2zm0 5h7v2H4v-2zM17 14h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg><span>Build</span></button>
-          <button type="button" data-flow="plan" aria-label="Review"><svg class="tab-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 4h6v7H5V4zm8 0h6v4h-6V4zM5 13h6v7H5v-7zm8-3h6v10h-6V10z"/></svg><span>Review</span></button>
-          <button type="button" data-flow="shop" aria-label="In-store"><svg class="tab-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 9l1.2-4h13.6L20 9H4zm0 2h16v8a1 1 0 0 1-1 1h-5v-5H10v5H5a1 1 0 0 1-1-1v-8z"/></svg><span>In-store</span></button>
+        <nav id="step-bar" class="step-bar tab-bar" aria-label="Main">
+          <button type="button" data-flow="add" data-tab="shop" aria-current="step" aria-label="Shop"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>Shop</span></button>
+          <button type="button" data-tab="list" aria-label="List"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12"/><circle cx="4.5" cy="7" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="17" r="1.2"/></svg><span>List</span><span id="tab-list-badge" class="tab-badge" hidden></span></button>
+          <button type="button" data-flow="plan" data-tab="compare" aria-label="Compare"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3m3 3-3 3M17 17H6l3 3m-3-3 3-3"/></svg><span>Compare</span></button>
+          <button type="button" data-tab="account" class="tab-account" aria-label="Account"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 19.2c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg><span>Account</span></button>
         </nav>
         <div class="list-bar" id="list-bar">
           <button type="button" id="list-bar-btn" class="list-bar-btn">
@@ -445,7 +451,7 @@
         </div>
       </div>
     </dialog>
-    <dialog id="onboarding" class="sheet onboard" aria-labelledby="onboard-title">
+    <dialog id="onboarding" class="sheet onboard" hidden aria-labelledby="onboard-title">
       <form id="onboard-form" class="sheet-body">
         <p id="onboard-progress" class="onboard-progress">1 of 2</p>
         <div id="onboard-dots" class="onboard-dots" aria-hidden="true"></div>
@@ -701,7 +707,7 @@
     <script src="/native-config.js?v=store-2"></script>
     <script src="/native-shell.js?v=store-2"></script>
     <script src="/sentry-loader.js?v=sentry-1"></script>
-    <script type="module" src="/bundles/beta.v109.js"></script>
-    <script type="module" src="/bundles/app.v109.js"></script>
+    <script type="module" src="/bundles/beta.v110.js"></script>
+    <script type="module" src="/bundles/app.v110.js"></script>
   </body>
 </html>

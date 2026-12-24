@@ -151,8 +151,8 @@ describe("Gitter guide moments on the real flows", () => {
   it("keeps the card readable at phone widths without covering the tab bar", () => {
     assert.match(css, /position:\s*fixed/);
     assert.match(css, /bottom:\s*calc\(var\(--bar-h\)/);
-    assert.match(css, /max-height:\s*calc\(100svh - var\(--bar-h\)/);
-    assert.match(css, /padding:\s*16px 14px 14px/);
+    assert.match(css, /max-height:\s*min\(280px/);
+    assert.match(css, /padding:\s*16px 16px 14px/);
     assert.match(css, /flex-wrap:\s*wrap/);
     assert.match(css, /@media \(max-width:\s*390px\)/);
     assert.match(css, /@media \(max-width:\s*375px\)/);

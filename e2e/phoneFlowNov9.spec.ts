@@ -64,7 +64,7 @@ for (const size of [
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(priced) });
     });
     await ready(page);
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#refresh-prices")).toHaveCount(1);
     await expect(page.locator("#app-drawer details, #app-drawer summary")).toHaveCount(0);
     await expect(page.locator(".menu-row").first()).toBeVisible();

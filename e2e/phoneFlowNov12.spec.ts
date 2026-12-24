@@ -39,7 +39,7 @@ for (const size of sizes) {
   test(`Nov 12 receipt, brands, and a background price check at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await unlock(page);
-    await expect.poll(async () => page.locator("#app-version").textContent()).toContain("v109");
+    await expect.poll(async () => page.locator("#app-version").textContent()).toContain("v110");
     await openReceipt(page);
     await page.route("**/api/import/receipt", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -152,7 +152,7 @@ for (const size of sizes) {
     });
     await page.locator("#store-return-no").tap();
     await expect(page.locator("#store-return")).toBeHidden();
-    await page.locator('#bottom-dock [data-flow="shop"]').tap();
+    await page.locator('[data-flow="shop"]').tap();
     await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
     await page.locator('#bottom-dock [data-flow="add"]').tap();
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");

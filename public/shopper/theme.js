@@ -39,9 +39,9 @@ export function themeGlyph(choice) {
 /** Short row label in the menu. The aria-label stays more specific. */
 export function themeShortLabel(choice) {
   const parsed = parseThemeChoice(choice);
-  if (parsed === "dark") return "Dark mode";
-  if (parsed === "light") return "Light mode";
-  return "Match device";
+  if (parsed === "dark") return "Appearance: Dark";
+  if (parsed === "light") return "Appearance: Light";
+  return "Appearance: Match device";
 }
 
 export function themeButtonLabel(choice, systemDark) {

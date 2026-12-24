@@ -10,6 +10,9 @@
 import { upcForStorage, upcKey } from "../catalog/normalize";
 import { classifyProduct, familyFromQuery, familyLabel } from "../catalog/stapleFamilies";
 import { parseModelJson, validateAiItems } from "./aiSchema";
+import { isGiftCardLine } from "./giftCardFilter";
+
+export { isGiftCardLine };
 
 export type ReceiptLine = {
   name: string;
@@ -270,6 +273,7 @@ function categoryFor(name: string, brand: string): { id: string; label: string }
 function isJunkLine(line: string): boolean {
   const value = clean(line).replace(/[.:,]+$/g, "");
   if (!value || value.length > 240) return true;
+  if (isGiftCardLine(value)) return true;
   if (JUNK.test(value)) return true;
   if (PII.some((pattern) => pattern.test(value))) return true;
   if (/^(?:kroger|walmart|target|instacart|amazon|whole foods|aldi)(?:\s*#?\s*\d+)?$/i.test(value)) return true;
@@ -661,7 +665,7 @@ function asLine(value: unknown, index: number): ReceiptLine | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Partial<ReceiptLine>;
   const name = clean(String(row.name || "")).slice(0, 160);
-  if (!name || isJunkLine(name)) return null;
+  if (!name || isJunkLine(name) || isGiftCardLine(name) || isGiftCardLine(String(row.raw || ""))) return null;
   const brand = clean(String(row.brand || "")).slice(0, 80);
   const sized = pullSize(name);
   const split = brand ? { brand, product: sized.name, store: isReceiptStoreBrand(brand) } : splitBrand(sized.name);

@@ -98,8 +98,8 @@ for (const size of [
     await expect(detail).toBeHidden();
     await page.locator("button.card-open").first().click();
     await expect(detail).toBeVisible();
-    await page.locator("#menu-open").click();
-    await page.locator("#menu-home").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
+    await page.locator('#step-bar [data-tab="shop"]').click();
     await expect(detail).toBeHidden();
   });
 
@@ -119,7 +119,7 @@ for (const size of [
       const items = await readTripItems(page);
       return items.some((row) => /milk/i.test(String(row.name || "")) && Number(row.quantity) === 2);
     }).toBe(true);
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await page.locator("#menu-new-trip").click();
     await expect(page.locator("#clear-trip")).toBeVisible();
     await page.locator("#clear-trip-yes").click();
@@ -275,8 +275,8 @@ for (const size of [
     await unlock(page);
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await expect(page.locator("#usuals-count")).toHaveText("1");
-    await expect(page.locator("#app-version")).toContainText("v109");
-    await page.locator("#menu-open").click();
+    await expect(page.locator("#app-version")).toContainText("v110");
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toBeVisible();
   });
 
@@ -505,12 +505,8 @@ for (const size of [
     await expect(page.locator("#profile-store-list input, #profile-store-list button").first()).toBeVisible();
     await page.locator("#profile-zip-done").click();
     await page.locator("#profile-next").click();
-    await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
-    await page.locator("#store-connect-now").evaluate((node) => (node as HTMLButtonElement).click());
-    await page.waitForURL(/kroger=connected/);
+    await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
     await expect(page.locator("body")).not.toHaveAttribute("data-step", "plan");
-    await page.goBack();
-    await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
   });
 
   test(`No thanks dismisses the suggestion at ${size.width}x${size.height}`, async ({ page }) => {
@@ -620,8 +616,8 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toHaveText(/^v109 · [0-9a-f]{7}$/i);
+    await page.locator('#step-bar [data-tab="account"]').click();
+    await expect(page.locator("#app-version")).toHaveText(/^v110 · [0-9a-f]{7}$/i);
   });
 
   test(`the receipt cart moves as reading progresses at ${size.width}x${size.height}`, async ({ page }) => {

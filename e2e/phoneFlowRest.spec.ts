@@ -84,7 +84,7 @@ test("priced completion saves an estimate, not a $0 savings claim, and reuse res
   await page.locator("#gitter-guide [data-guide-off]").click();
   await expect(page.locator("#import-dialog")).toBeHidden();
   await expect(page.getByText("Hey. What are we picking up this week?")).toHaveCount(0);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#menu-past").click();
   await expect(page.locator("[data-trip-total]")).toHaveText("$8.20");
   await expect(page.locator(".receipt-saved")).toHaveCount(0);
@@ -153,12 +153,8 @@ test("store connect can be skipped without leaving the ZIP", async ({ page }) =>
   await unlock(page);
   await reachStores(page);
   await page.locator("#profile-next").click();
-  await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await expect(page.locator("#store-connect input[type=password]")).toHaveCount(0);
-  await expect(page.locator("#profile-store-list")).toHaveCount(0);
-  await page.locator("#store-connect-later").click();
   await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
+  await expect(page.locator("#store-connect-now")).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
 });
 
@@ -187,15 +183,10 @@ test("a cancelled Kroger sign-in returns to onboarding", async ({ page }) => {
   await unlock(page);
   await reachStores(page);
   await page.locator("#profile-next").click();
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await page.locator("#store-connect-now").click();
-  await page.waitForURL(/kroger=error/);
-  await expect(page.locator("#profile-onboard")).toBeVisible();
-  await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
+  await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
   await expect(page.locator("#handoff-return")).toBeHidden();
   await expect(page.locator("#cart-ready")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toHaveCount(0);
   await expect(page.locator("#profile-onboard input[type=password]")).toHaveCount(0);
 });
 
@@ -226,10 +217,6 @@ test("a connected Kroger return opens receipts and keeps the ZIP", async ({ page
   await reachStores(page);
   await status;
   await page.locator("#profile-next").click();
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await page.locator("#store-connect-now").click();
-  await expect(page.getByRole("heading", { name: "Kroger connected" })).toBeVisible();
-  await page.locator("#store-connect-later").click();
   await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("gg-profile") || "{}").onboarding?.step)).toBe("receipts");
@@ -393,7 +380,7 @@ test("a long aisle and in-store list keep a scroll target while work is in fligh
 
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("#trip")).toContainText("Produce kale p0");
-  await page.locator("#step-bar [data-flow='shop']").click();
+  await page.locator("[data-flow='shop']").click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
   await expect(page.getByRole("heading", { name: "Kroger" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Walmart" })).toBeVisible();
@@ -509,7 +496,7 @@ test("favorites is its own screen and a flavor survives reload", async ({ page }
     localStorage.setItem("gg-zip", "45103");
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#aisle-setup").click();
   await expect(page.locator("#favorites-screen")).toBeVisible();
   await expect(page.locator("#grid")).toBeHidden();
@@ -523,7 +510,7 @@ test("favorites is its own screen and a flavor survives reload", async ({ page }
   await field.blur();
   await page.screenshot({ path: "/opt/cursor/artifacts/favorites-flavor.png", fullPage: false });
   await page.reload();
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#aisle-setup").click();
   for (let step = 0; step < 40; step += 1) {
     if ((await page.locator("#favorites-prefs h3").innerText()) === "Mac and cheese") break;
@@ -568,7 +555,7 @@ test("past trips can be selected and added without opening Review", async ({ pag
     );
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#menu-past").click();
   await page.locator("[data-trip-select]").nth(0).check();
   await page.locator("[data-trip-select]").nth(1).check();
@@ -598,7 +585,7 @@ test("store editor saves and stays with an 85 item trip", async ({ page }) => {
   });
   await unlock(page);
   await expect(page.locator("#bar-count")).toContainText("85");
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#drawer-profile").click();
   const stores = page.locator("#profile-onboard section", { hasText: "Stores" });
   await expect(stores).toContainText(/Kroger|All nearby stores/);
@@ -616,7 +603,7 @@ test("store editor saves and stays with an 85 item trip", async ({ page }) => {
   await expect(page.locator("#profile-onboard")).toBeHidden();
   await page.reload();
   await expect(page.locator("#bar-count")).toContainText("85");
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#drawer-profile").click();
   await expect(page.locator("#profile-onboard section", { hasText: "Stores" })).toContainText(/Kroger/);
 });
@@ -750,7 +737,7 @@ test("a saved soda flavor replaces the themed default and an empty shelf", async
     });
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#aisle-setup").click();
   await expect(page.locator("#favorites-screen")).toContainText("Aisle 1 of");
   await page.screenshot({ path: "/opt/cursor/artifacts/favorites-wizard.png", fullPage: false });
@@ -941,7 +928,7 @@ test("saving with no store selected explains the choice", async ({ page }) => {
     );
   });
   await unlock(page);
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#drawer-profile").click();
   await page.locator("#profile-onboard section", { hasText: "Stores" }).getByRole("button", { name: "Edit" }).click();
   await expect(page.locator("#profile-store-list input").first()).toBeVisible();
@@ -982,7 +969,7 @@ test("soda flavor chips persist and apply to search and the tailgate list", asyn
   if (await page.locator("#gitter-guide [data-guide-off]").isVisible().catch(() => false)) {
     await page.locator("#gitter-guide [data-guide-off]").evaluate((button) => (button as HTMLButtonElement).click());
   }
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#aisle-setup").evaluate((button) => (button as HTMLButtonElement).click());
   for (let step = 0; step < 45; step += 1) {
     if ((await page.locator("#favorites-prefs h3").innerText()) === "Soda") break;
@@ -999,7 +986,7 @@ test("soda flavor chips persist and apply to search and the tailgate list", asyn
   await page.locator("#favorites-prefs input").blur();
   await expect(page.locator("#favorites-prefs input")).toHaveValue("Cherry Coke");
   await page.reload();
-  await page.locator("#menu-open").click();
+  await page.locator('#step-bar [data-tab="account"]').click();
   await page.locator("#aisle-setup").evaluate((button) => (button as HTMLButtonElement).click());
   for (let step = 0; step < 45; step += 1) {
     if ((await page.locator("#favorites-prefs h3").innerText()) === "Soda") break;

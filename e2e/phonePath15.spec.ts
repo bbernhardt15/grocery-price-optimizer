@@ -147,7 +147,7 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
   await expect(kroger).toContainText("2 lines");
   await expect(kroger).toContainText("$5.70");
   await expect(page.locator("#trip")).toContainText("You save");
-  await expect(page.getByText("Shop in store")).toBeVisible();
+  await expect(page.locator("#trip .missing-kicker", { hasText: "Shop in store" })).toBeVisible();
   const retry = page.getByRole("button", { name: "Retry" });
   await expect(retry).toBeVisible();
   const before = calls.length;
@@ -155,6 +155,8 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
   await expect.poll(() => calls.length).toBeGreaterThan(before);
   await expect(page.locator("[data-flow='plan']")).not.toHaveAttribute("aria-busy", "true");
 
+  const guideLater = page.locator("#gitter-guide").getByRole("button", { name: "No thanks" });
+  if (await guideLater.isVisible().catch(() => false)) await guideLater.click();
   await page.getByRole("button", { name: "In-store" }).click();
   await expect(page.locator(".shop-name").first()).toBeVisible();
   await expect(page.locator("[data-not-here]")).toHaveCount(0);

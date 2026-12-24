@@ -152,7 +152,7 @@ for (const size of sizes) {
       localStorage.clear();
     });
     await unlock(page);
-    await expect(page.getByRole("heading", { name: /usually buy/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Where do you shop?" })).toBeVisible();
     await expect(page.locator("#profile-onboard")).toHaveAttribute("open", "");
     await expect(page.locator(".missing-depts")).toHaveCount(0);
   });
@@ -165,8 +165,8 @@ for (const size of sizes) {
       localStorage.setItem("gg-profile", JSON.stringify({ onboarding: { status: "done", step: "summary", updatedAt: 1 } }));
     });
     await unlock(page);
-    await page.locator("#menu-open").tap();
-    await expect(page.locator("#app-version")).toHaveText(/v109 · [0-9a-f]{7}/i);
+    await page.locator('#step-bar [data-tab="account"]').tap();
+    await expect(page.locator("#app-version")).toHaveText(/v110 · [0-9a-f]{7}/i);
     await page.evaluate(() => {
       const row = document.createElement("div");
       row.className = "choice-row";

@@ -213,6 +213,7 @@ export function mountImport(deps) {
   let recording = null;
   let stopTimer = 0;
   let clockTimer = 0;
+  let lastPicker = "photo";
 
   const dialog = document.createElement("dialog");
   dialog.id = "import-dialog";
@@ -255,8 +256,8 @@ export function mountImport(deps) {
           <textarea id="import-goal" class="import-goal" maxlength="400" placeholder="Taco night for 6"></textarea>
           <button type="button" class="ghost" id="import-ask-go">Suggest a list</button>
         </details>
-        <input id="import-photo-input" type="file" accept="image/*" multiple hidden />
-        <input id="import-file-input" type="file" accept="image/*,audio/*,.pdf,application/pdf,.txt,.csv,text/plain,text/csv" hidden />
+        <input id="import-photo-input" class="import-file-input" type="file" accept="image/*,.pdf,application/pdf" multiple />
+        <input id="import-file-input" class="import-file-input" type="file" accept="image/*,audio/*,.pdf,application/pdf,.txt,.csv,text/plain,text/csv" />
       </div>
       <div id="import-listen" hidden>
         <div class="import-listening" data-state="recording">
@@ -282,6 +283,18 @@ export function mountImport(deps) {
   document.body.appendChild(dialog);
   const sheetHistory = armSheetHistory(dialog);
   dialog.addEventListener("close", () => {
+    if (pickingFile || dialog.dataset.picking === "1") {
+      queueMicrotask(() => {
+        if (!dialog.open) {
+          try {
+            dialog.showModal();
+          } catch {
+            /* ignore */
+          }
+        }
+      });
+      return;
+    }
     releaseAfterLastSheet(document);
   });
   dialog.addEventListener("focusin", (event) => {
@@ -335,6 +348,24 @@ export function mountImport(deps) {
         dialog.scrollTop = 0;
         dialog.querySelector(".sheet-body")?.scrollTo?.(0, 0);
       }
+    }
+    let retry = $("import-retry");
+    if (kind === "error") {
+      if (!retry) {
+        retry = document.createElement("button");
+        retry.type = "button";
+        retry.id = "import-retry";
+        retry.className = "ghost import-retry";
+        retry.textContent = "Try again";
+        statusEl.after(retry);
+        retry.addEventListener("click", () => {
+          setStatus("");
+          $(lastPicker === "file" ? "import-file" : "import-photo")?.click();
+        });
+      }
+      retry.hidden = false;
+    } else if (retry) {
+      retry.hidden = true;
     }
   }
 
@@ -873,6 +904,13 @@ export function mountImport(deps) {
     setStatus("Reading the photo…", "busy");
     setImportBusy(true);
     show("home");
+    if (!dialog.open) {
+      try {
+        dialog.showModal();
+      } catch {
+        /* keep going even if the sheet was dismissed by the picker */
+      }
+    }
     try {
       await loadStatus();
       const { imageBlobs } = await import("./receiptImages.js");
@@ -1274,19 +1312,69 @@ export function mountImport(deps) {
     const text = String($("import-live")?.textContent || $("import-heard")?.value || "").trim();
     if (text) void runText(text);
   });
-  $("import-photo")?.addEventListener("click", () => $("import-photo-input").click());
-  $("import-file")?.addEventListener("click", () => $("import-file-input").click());
+  let pickingFile = false;
+  function openPicker(input) {
+    if (!(input instanceof HTMLInputElement)) return;
+    pickingFile = true;
+    dialog.dataset.picking = "1";
+    try {
+      input.click();
+    } catch {
+      pickingFile = false;
+      delete dialog.dataset.picking;
+      setStatus("Couldn't open the file picker. Try again, or paste the list.", "error");
+    }
+  }
+  function finishPick() {
+    pickingFile = false;
+    delete dialog.dataset.picking;
+    if (!dialog.open) {
+      try {
+        dialog.showModal();
+      } catch {
+        /* the sheet may already be open */
+      }
+    }
+  }
+  $("import-photo")?.addEventListener("click", () => {
+    lastPicker = "photo";
+    openPicker($("import-photo-input"));
+  });
+  $("import-file")?.addEventListener("click", () => {
+    lastPicker = "file";
+    openPicker($("import-file-input"));
+  });
+  $("import-photo-input")?.addEventListener("cancel", () => {
+    finishPick();
+    setStatus("No photo was selected.", "error");
+  });
+  $("import-file-input")?.addEventListener("cancel", () => {
+    finishPick();
+    setStatus("No file was selected.", "error");
+  });
   $("import-photo-input")?.addEventListener("change", () => {
     const files = [...($("import-photo-input").files || [])].slice(0, 4);
     const extra = ($("import-photo-input").files?.length || 0) - files.length;
     $("import-photo-input").value = "";
+    finishPick();
+    if (!files.length) {
+      setStatus("No photo was selected. Try again, or paste the order text.", "error");
+      return;
+    }
     setPhotoCap(extra > 0 ? `Using the first 4 photos. ${extra} more were left out.` : "");
+    setStatus(files.length === 1 ? "Reading the photo…" : `Reading ${files.length} photos…`, "busy");
     for (const file of files) void runPhoto(file);
   });
   $("import-file-input")?.addEventListener("change", () => {
     const file = $("import-file-input").files?.[0];
     $("import-file-input").value = "";
-    if (file) void runFile(file);
+    finishPick();
+    if (!file) {
+      setStatus("No file was selected. Try a PDF, a screenshot, or paste the list.", "error");
+      return;
+    }
+    setStatus("Reading that file…", "busy");
+    void runFile(file);
   });
   $("import-link-toggle")?.addEventListener("click", () => {
     $("import-link-row").hidden = !$("import-link-row").hidden;

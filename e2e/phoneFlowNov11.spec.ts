@@ -35,9 +35,9 @@ for (const size of sizes) {
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toContainText("v109");
-    await page.locator("#drawer-close").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
+    await expect(page.locator("#app-version")).toContainText("v110");
+    await page.locator('#step-bar [data-tab="shop"]').click();
 
     const tiles = page.locator("#usuals-toggle, [data-lists-open], #past-trips-open, #browse-toggle");
     await expect(tiles).toHaveCount(4);
@@ -88,14 +88,14 @@ for (const size of sizes) {
     const scrolled = await page.evaluate(() => window.scrollY);
     expect(scrolled).toBeLessThan(8);
 
-    await page.locator("#menu-open").click();
+    await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-drawer")).toBeVisible();
     const menuAbove = await page.evaluate(() => {
       const drawer = document.querySelector("#app-drawer") as HTMLElement;
       return (Number(getComputedStyle(drawer).zIndex) || 0) >= 80;
     });
     expect(menuAbove).toBe(true);
-    await page.locator("#drawer-close").click();
+    await page.locator('#step-bar [data-tab="shop"]').click();
     await page.locator("#brand-home").click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");
   });
@@ -256,7 +256,7 @@ for (const size of sizes) {
     const applied = page.getByText(/Your coupon/);
     await applied.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await expect(applied).toBeVisible();
-    await page.locator('#step-bar [data-flow="shop"]').click();
+    await page.locator('[data-flow="shop"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
     await expect(page.locator("#gitter-guide")).toBeHidden();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -269,8 +269,8 @@ for (const size of sizes) {
     await expect(page.locator(".filters.open, dialog[open]")).toHaveCount(0);
     await page.locator("#brand-home").click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");
-    await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toHaveText(/v109 · [0-9a-f]{7}/i);
+    await page.locator('#step-bar [data-tab="account"]').click();
+    await expect(page.locator("#app-version")).toHaveText(/v110 · [0-9a-f]{7}/i);
     const versionSeen = await page.evaluate(() => {
       const drawer = document.querySelector("#app-drawer");
       const node = document.querySelector("#app-version");

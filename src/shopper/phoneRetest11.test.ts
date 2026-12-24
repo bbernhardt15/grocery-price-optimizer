@@ -29,7 +29,7 @@ const importer = readFileSync(new URL("../../public/shopper/import.js", import.m
 
 describe("eleventh phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v109/);
+    assert.match(sw, /grocery-gitter-shell-v110/);
   });
 
   it("keeps the Grocery Gitter wordmark in the header flow", () => {
@@ -56,15 +56,17 @@ describe("eleventh phone test", () => {
     assert.match(css, /safe-top/);
   });
 
-  it("labels the bottom tabs Build, Review, and In-store", () => {
+  it("labels the bottom tabs Shop, List, Compare, and Account", () => {
     assert.deepEqual(
       FLOW_STEPS.map((step) => step.label),
       ["Build", "Review", "In-store"]
     );
-    assert.match(html, /aria-label="Build"/);
-    assert.match(html, /<span>Build<\/span>/);
-    assert.match(html, /<span>Review<\/span>/);
-    assert.match(html, /<span>In-store<\/span>/);
+    assert.match(html, /aria-label="Shop"/);
+    assert.match(html, /<span>Shop<\/span>/);
+    assert.match(html, /<span>Compare<\/span>/);
+    assert.match(html, /<span>Account<\/span>/);
+    assert.match(html, /aria-label="In-store"/);
+    assert.match(html, /Shop in store/);
     assert.match(html, /class="tab-icon"/);
     assert.match(css, /\.bottom-dock \{[\s\S]*box-shadow/);
     assert.match(css, /\.step-bar button\[aria-current="step"\]/);
@@ -399,7 +401,7 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
       assert.equal(light.word, "Grocery Gitter");
       assert.equal(light.fixed, false);
       assert.equal(light.proxy, false);
-      assert.deepEqual(light.tabs, ["Build", "Review", "In-store"]);
+      assert.deepEqual(light.tabs, ["Shop", "List", "Compare", "Account"]);
       assert.ok(light.activeIncludesPill, "active tab is a pill");
       assert.ok(light.headerInside, "header stays inside the phone");
       assert.ok(light.wordInside, "wordmark stays inside the header");
@@ -446,18 +448,12 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
         pad.style.height = "2000px";
         document.body.append(pad);
       });
-      await page.$eval("footer.site-footer .settings-open", (button) => {
+      await page.click('#step-bar [data-tab="account"]');
+      await page.$eval("#settings-open", (button) => {
         button.scrollIntoView({ block: "center" });
       });
-      await page.click("footer.site-footer .settings-open");
-      try {
-        await page.waitForSelector("#settings-dialog[open] .sheet-brand", { timeout: 5_000 });
-      } catch {
-        await page.$eval("footer.site-footer .settings-open", (button) => {
-          if (button instanceof HTMLButtonElement) button.click();
-        });
-        await page.waitForSelector("#settings-dialog[open] .sheet-brand", { timeout: 10_000 });
-      }
+      await page.click("#settings-open");
+      await page.waitForSelector("#settings-dialog[open] .sheet-brand", { timeout: 10_000 });
       const sheet = await page.evaluate(() => {
         const brand = document.querySelector("#settings-dialog .sheet-brand");
         const title = document.getElementById("settings-title");
@@ -504,7 +500,7 @@ function measureChrome(page: Page) {
       word: word?.textContent || "",
       fixed: word ? getComputedStyle(word).position === "fixed" : true,
       proxy: Boolean(document.getElementById("brand-home-proxy")),
-      tabs: Array.from(document.querySelectorAll(".step-bar button")).map((button) => (button.textContent || "").trim()),
+      tabs: Array.from(document.querySelectorAll(".step-bar button")).filter((button) => !button.hidden).map((button) => (button.textContent || "").trim()),
       activeIncludesPill: Boolean(activeStyle && activeStyle.borderRadius !== "0px" && activeStyle.backgroundColor !== "rgba(0, 0, 0, 0)"),
       activeBg: activeStyle?.backgroundColor || "",
       headerInside: Boolean(headerBox && headerBox.right <= window.innerWidth + 1 && headerBox.left >= -1),

@@ -26,7 +26,7 @@ async function unlock(page: Page) {
   }, listSeed());
   await page.goto("/");
   await expect(page.locator("#beta-gate")).toBeHidden();
-  await expect(page.locator("#bar-count")).toContainText("54");
+  await expect(page.locator("#tab-list-badge")).toHaveText("54");
 }
 
 test("fourteenth walkthrough keeps Review, In-store, chat, photo, and Build spacing alive", async ({ page }) => {
@@ -97,7 +97,7 @@ test("fourteenth walkthrough keeps Review, In-store, chat, photo, and Build spac
   await expect(page.locator("#trip")).toContainText("BBQ sauce");
   await expect(page.locator("#trip")).toContainText("$18.50");
   await expect(page.locator("[data-review-stable='loading']")).toHaveCount(0);
-  await page.locator("#step-bar [data-flow='shop']").click();
+  await page.locator("[data-flow='shop']").click();
   await expect(page.locator(".shop-name").first()).toBeVisible();
   await expect(page.locator(".shop-name").first()).not.toHaveText("");
   await expect(page.getByText("No trip yet")).toHaveCount(0);

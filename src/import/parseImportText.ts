@@ -5,6 +5,7 @@
 
 import { familyFromQuery } from "../catalog/stapleFamilies";
 import { spokenTranscriptAliases } from "../productSearchQuery";
+import { isGiftCardLine } from "./giftCardFilter";
 
 export type ParsedImportItem = {
   raw: string;
@@ -102,6 +103,7 @@ function stripBullet(line: string): string {
 function isJunk(line: string): boolean {
   const value = clean(line).replace(/[.:,]+$/g, "");
   if (!value || value.length > 300) return true;
+  if (isGiftCardLine(value)) return true;
   if (JUNK.test(value) || STORE.test(value) || SECTION.test(value)) return true;
   if (/^(?:your\s+cart|my\s+cart|shopping\s+list|shopping\s+cart|items\s+in\s+(?:your\s+)?cart)\b/i.test(value)) return true;
   if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(value)) return true;

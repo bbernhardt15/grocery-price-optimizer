@@ -1,17 +1,19 @@
 :root {
   color-scheme: light;
-  --bg: #f7f8fa;
+  --bg: #f6f7f9;
   --bg-accent: #eef1f5;
   --surface: #ffffff;
   --ink: #14181f;
   --muted: #525b68;
   --line: #dde2ea;
-  --accent: #181c24;
+  --accent: #1d4ed8;
   --accent-ink: #ffffff;
   --accent-soft: #eff6ff;
   --brand: #1d4ed8;
-  --success: #1d4ed8;
-  --success-soft: #eff6ff;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --savings: #047857;
+  --savings-soft: #ecfdf5;
   --sale: #b45309;
   --sale-ink: #ffffff;
   --sale-soft: #fef3c7;
@@ -20,37 +22,39 @@
   --backdrop: rgba(15, 17, 21, 0.45);
   --shadow: 0 1px 2px rgba(15, 17, 21, 0.05), 0 12px 28px rgba(15, 17, 21, 0.08);
   --radius: 18px;
-  --font: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --display: "Nunito", "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --display: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
-  --step-h: 48px;
-  --plan-h: 52px;
-  --bar-h: calc(var(--step-h) + var(--plan-h) + 20px + var(--safe-bottom));
+  --step-h: 56px;
+  --plan-h: 0px;
+  --bar-h: calc(var(--step-h) + 16px + var(--safe-bottom));
   --row-gap: 10px;
 }
 
 body[data-step="shop"] {
-  --bar-h: calc(var(--step-h) + var(--plan-h) + 20px + var(--safe-bottom));
+  --bar-h: calc(var(--step-h) + 16px + var(--safe-bottom));
 }
 
 :root[data-resolved="dark"] {
   color-scheme: dark;
   --bg: #0f1115;
-  --bg-accent: #181c23;
-  --surface: #181c23;
-  --surface-2: #20252f;
+  --bg-accent: #1e2430;
+  --surface: #161a22;
+  --surface-2: #1e2430;
   --ink: #f3f4f6;
-  --muted: #a1a9b8;
-  --line: #2a303b;
-  --accent: #f3f4f6;
-  --accent-ink: #111318;
-  --accent-soft: #17253d;
-  --brand: #60a5fa;
-  --success: #60a5fa;
-  --success-soft: #17253d;
+  --muted: #9ca3af;
+  --line: #262d3a;
+  --accent: #3b82f6;
+  --accent-ink: #ffffff;
+  --accent-soft: #172554;
+  --brand: #3b82f6;
+  --success: #34d399;
+  --success-soft: #064e3b;
+  --savings: #34d399;
+  --savings-soft: #064e3b;
   --sale: #fbbf24;
   --sale-ink: #1a1204;
   --sale-soft: #312511;
@@ -68,9 +72,7 @@ body { overflow-x: clip; overscroll-behavior-y: none; overflow-anchor: none; }
 body {
   font-family: var(--font);
   color: var(--ink);
-  background:
-    radial-gradient(1200px 400px at 10% -10%, var(--glow), transparent 50%),
-    var(--bg);
+  background: var(--bg);
 }
 button, input, select { font: inherit; color: inherit; }
 ::placeholder { color: var(--muted); opacity: 1; }
@@ -1199,7 +1201,7 @@ dialog.shopping-mode .ready-check input { width: 1.7rem; height: 1.7rem; }
   pointer-events: auto;
 }
 .toast {
-  position: fixed; z-index: 200; left: 50%; bottom: calc(var(--bar-h) + 8px); transform: translateX(-50%) translateY(12px);
+  position: fixed; z-index: 200; left: 50%; bottom: calc(var(--bar-h) + 12px); transform: translateX(-50%) translateY(12px);
   background: var(--ink); color: var(--surface); padding: 10px 12px 10px 16px; border-radius: 999px;
   opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
   display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; justify-content: space-between;
@@ -1662,7 +1664,9 @@ dialog.profile-onboard .profile-actions {
 #profile-title { margin: 4px 0 0; font-family: var(--display); font-size: 1.8rem; line-height: 1.15; }
 #profile-title:focus { outline: none; }
 #profile-hint { margin: 0; color: var(--muted); }
-#profile-stage { display: flex; flex-direction: column; gap: 12px; padding-bottom: 88px; }
+#profile-stage { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+dialog.profile-onboard[data-step="place"] #profile-stage,
+dialog.profile-onboard[data-step="receipts"] #profile-stage { padding-bottom: 12px; }
 dialog.profile-onboard[data-step="receipts"] #profile-stage,
 dialog.profile-onboard[data-step="learned"] #profile-stage { padding-bottom: 8px; }
 dialog.profile-onboard[data-step="receipts"] .profile-actions,

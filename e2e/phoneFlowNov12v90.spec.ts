@@ -120,7 +120,7 @@ for (const size of sizes) {
     expect(names.filter((name) => ["Milk", "Eggs", "Bread", "Bananas", "Cheddar", "Yogurt", "Butter"].includes(name))).toHaveLength(7);
     expect(names).not.toContain("Paper Towels");
     expect(names).not.toContain("U by Kotex Tampons");
-    await page.locator("#menu-open").tap();
+    await page.locator('#step-bar [data-tab="account"]').tap();
     await expect(page.locator("#settings-open")).toBeVisible();
     await page.locator("#settings-open").tap();
     await expect(page.locator("#settings-dialog")).toHaveAttribute("open", "");
@@ -237,7 +237,7 @@ for (const size of sizes) {
     await expect(page.locator("#grid .card").nth(1).locator(".product-placeholder")).toBeVisible();
     await expect(page.locator("#grid .card").first().locator(".product-placeholder")).toBeVisible();
 
-    await page.locator("#menu-open").tap();
+    await page.locator('#step-bar [data-tab="account"]').tap();
     const version = page.locator("#app-version");
     const help = page.locator("#help-terms");
     const order = await page.evaluate(() => {
@@ -247,7 +247,7 @@ for (const size of sizes) {
       return Boolean(help.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(order).toBe(true);
-    await expect(version).toHaveText(/v109 · [0-9a-f]{7}/i);
+    await expect(version).toHaveText(/v110 · [0-9a-f]{7}/i);
   });
 
   test(`v90 change search stays on Kroger and Walmart at ${size.width}x${size.height}`, async ({ page }) => {

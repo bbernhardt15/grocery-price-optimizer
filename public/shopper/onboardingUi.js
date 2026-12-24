@@ -175,6 +175,8 @@ export function mountWelcome(deps) {
   }
 
   function maybeAutoOpen() {
+    // Profile onboarding is the one first-run flow. Keep this helper for Settings.
+    if (document.getElementById("profile-onboard")) return;
     if (shouldShowOnboarding(readFlag())) openWelcome();
   }
 
@@ -356,7 +358,14 @@ export function mountWelcome(deps) {
     deps.focusZip();
   });
   $("settings-kroger-connect")?.addEventListener("click", () => void connectKroger());
-  $("settings-welcome")?.addEventListener("click", openWelcome);
+  $("settings-welcome")?.addEventListener("click", () => {
+    if (document.getElementById("profile-onboard")) {
+      settings.close();
+      document.dispatchEvent(new CustomEvent("gg-redo-setup"));
+      return;
+    }
+    openWelcome();
+  });
 
   return { openWelcome, maybeAutoOpen, openSettings, syncSettings };
 }

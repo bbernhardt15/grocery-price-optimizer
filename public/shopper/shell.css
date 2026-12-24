@@ -1,0 +1,321 @@
+/* Phase 1 shell: 4-tab dock, Account view, onboarding fit, receipt lines. */
+
+#bottom-dock,
+.bottom-dock {
+  z-index: 90;
+}
+
+#step-bar.tab-bar,
+#step-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px calc(6px + var(--safe-bottom));
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line);
+}
+
+#step-bar button {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 600 11px/1.2 var(--font);
+  white-space: nowrap;
+}
+
+#step-bar button[aria-current="step"],
+#step-bar button[aria-current="page"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 12px;
+}
+
+#step-bar .tab-icon {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#step-bar .tab-badge {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+#step-bar button { position: relative; }
+
+#list-bar,
+.list-bar {
+  display: none !important;
+}
+
+body:not([data-step="shop"]) #shop-bar,
+body:not([data-step="shop"]) .shop-bar {
+  display: none !important;
+}
+
+#menu-open {
+  display: none;
+}
+
+.site-footer {
+  display: none;
+}
+
+.app-drawer.account-view,
+body[data-tab="account"] #app-drawer,
+body[data-tab="account"] #app-drawer.is-open {
+  position: fixed;
+  top: var(--safe-top);
+  right: 0;
+  bottom: var(--bar-h);
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  transform: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto;
+  z-index: 85;
+  background: var(--bg);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-shadow: none;
+  padding: 16px 16px calc(24px + var(--safe-bottom));
+  scroll-padding-top: 12px;
+}
+
+body[data-tab="account"] .topbar,
+body[data-tab="account"] .body,
+body[data-tab="account"] .drawer-logo,
+body[data-tab="account"] #drawer-close {
+  display: none;
+}
+
+body[data-tab="account"] #drawer-scrim { display: none !important; }
+
+body[data-tab="account"] #step-bar [data-tab="account"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 12px;
+}
+
+body[data-tab="account"] #step-bar [data-tab="shop"] {
+  color: var(--muted);
+  background: transparent;
+}
+
+.menu-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-title,
+dialog.profile-onboard[data-step="place"] #profile-hint,
+dialog.profile-onboard[data-step="place"] label,
+dialog.profile-onboard[data-step="place"] #profile-use-location {
+  color: var(--ink);
+  opacity: 1;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-hint,
+dialog.profile-onboard[data-step="place"] #profile-store-note {
+  color: var(--muted);
+  opacity: 1;
+}
+
+dialog.profile-onboard #profile-title,
+dialog.profile-onboard #profile-stage,
+dialog.profile-onboard #profile-get-started {
+  opacity: 1;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-get-started {
+  position: sticky;
+  bottom: 0;
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+
+dialog.profile-onboard[data-step="place"] #profile-zip::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+html:has(#profile-onboard[open]),
+body:has(#profile-onboard[open]) {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+dialog.profile-onboard,
+dialog.profile-onboard[open] {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+dialog.profile-onboard[data-fit="1"] #profile-stage {
+  overflow: hidden;
+}
+
+.learned-line-list { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 16px; }
+.learned-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.learned-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.learned-line-price { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+dialog.profile-onboard[data-step="trip"] .profile-top,
+dialog.profile-onboard[data-step="trip"] #profile-title,
+dialog.profile-onboard[data-step="learned"] .profile-top,
+dialog.profile-onboard[data-step="learned"] #profile-title {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+}
+
+dialog.profile-onboard[data-step="trip"] #profile-stage {
+  padding-top: 4px;
+}
+
+.plan-choice-single,
+.plan-choice {
+  padding: 16px;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+
+.plan-choice-single p + p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.savings-card {
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+dialog.match-sheet .sheet-body,
+#match-sheet .sheet-body {
+  padding: 20px 16px calc(16px + var(--safe-bottom));
+}
+
+#match-sheet .list-head {
+  gap: 12px;
+  align-items: start;
+}
+
+#match-sheet #match-lead,
+#match-sheet .match-status {
+  margin: 8px 0 12px;
+}
+
+#onboarding[hidden] { display: none !important; }
+
+.menu-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand);
+}
+
+.match-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border: 2px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 999px;
+  animation: match-spin 0.7s linear infinite;
+  vertical-align: -3px;
+}
+
+@keyframes match-spin {
+  to { transform: rotate(360deg); }
+}
+
+.gitter-guide {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 16px 16px 14px;
+  align-items: start;
+}
+
+.gitter-guide-avatar {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  object-fit: contain;
+  margin: 0;
+}
+
+.import-retry {
+  margin-top: 8px;
+}
+
+.compare-instore { display: none; margin: 0 0 12px; }
+body[data-step="plan"] .compare-instore,
+body[data-step="shop"] .compare-instore { display: block; }
+
+.prices-age {
+  margin: 14px 0 8px;
+}
+
+body[data-step="plan"] .savings-card {
+  margin-bottom: 14px;
+}
+
+.toast {
+  bottom: calc(var(--bar-h) + 12px);
+}
+
+body[data-step="plan"] #trip {
+  padding-bottom: calc(var(--bar-h) + 72px);
+}
