@@ -226,7 +226,7 @@ for (const size of sizes) {
     await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("gg-usuals") || "[]") as Array<{ starred?: boolean }>).some((row) => row.starred))).toBe(true);
 
     await page.locator('[data-flow="add"]').tap();
-    await page.locator("#browse-toggle").tap();
+    await page.locator("#search").waitFor();
     const cardStar = page.locator(".card .fav-star").first();
     await expect(cardStar).toBeVisible();
     const starBox = await cardStar.boundingBox();

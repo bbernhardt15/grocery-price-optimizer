@@ -17,15 +17,13 @@ describe("phone audit leftovers", () => {
   it("keeps quantity and Add above the flavor and size choices", () => {
     const card = slice(app, "function cardHtml", "function skeletons");
     const template = card.slice(card.indexOf("return `"));
-    const actions = template.indexOf("card-actions");
     const price = template.indexOf("data-price");
-    const flavor = template.indexOf("${flavorRow}");
-    const size = template.indexOf("${sizeRow}");
-    assert.ok(price > 0 && actions > price, "price and Add sit in the lead");
-    assert.ok(flavor > actions && size > flavor, "flavor and size follow Add");
-    assert.ok(card.indexOf("data-size-row") > 0);
+    const add = template.indexOf("shopQtyHtml");
+    assert.ok(price > 0 && add > 0, "price and Add sit in the lead");
     assert.match(card, /class="card-lead"/);
-    assert.match(card, /class="check card-add"/);
+    assert.match(card, /shop-tile/);
+    assert.doesNotMatch(template, /flavorRow/);
+    assert.doesNotMatch(template, /sizeRow/);
     assert.match(css, /\.choice-row\s*\{[^}]*flex-wrap:\s*wrap/s);
     assert.doesNotMatch(css, /\.choice-row\s*\{[^}]*flex-wrap:\s*nowrap/s);
     assert.doesNotMatch(css, /\.size-list\s*\{[^}]*max-height:\s*148px/s);

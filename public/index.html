@@ -85,6 +85,7 @@
     <link rel="stylesheet" href="/shopper/launchPolish.css?v=launch-100f" />
     <link rel="stylesheet" href="/shopper/shell.css?v=phase1" />
     <link rel="stylesheet" href="/shopper/tokens.css?v=phase1" />
+    <link rel="stylesheet" href="/shopper/shopPhase2.css?v=phase2" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>
@@ -103,6 +104,7 @@
           </span>
         </button>
         <div class="top-actions">
+          <button type="button" id="shop-zip-pill" aria-label="Change ZIP and stores">ZIP ▾</button>
           <button id="list-toggle" type="button" class="list-toggle" aria-controls="list-panel" aria-expanded="false">
             Shopping list
             <span id="list-count" class="count-pill">0</span>
@@ -184,7 +186,7 @@
 
         <main id="catalog" class="catalog" tabindex="-1">
           <p id="pull-status" class="pull-status" hidden>Pull to refresh</p>
-          <p id="ask-hint" class="ask-hint">A product like milk, or a list like bread, milk, eggs. Grocery Gitter learns what you buy over time.</p>
+          <p id="ask-hint" class="ask-hint" hidden>A product like milk, or a list like bread, milk, eggs. Grocery Gitter learns what you buy over time.</p>
           <div id="shelf-entry" class="feature-cards">
             <button type="button" id="shelf-scan" class="feature-card" hidden>
               <span class="feature-icon feature-icon-word" aria-hidden="true">Scan</span>
@@ -207,6 +209,10 @@
               </button>
             </div>
             <ul id="usuals-list" hidden></ul>
+            <section id="buy-again" hidden>
+              <h2>Buy It Again</h2>
+              <div id="buy-again-rail" class="buy-again-rail"></div>
+            </section>
             <h2 class="sr-only">Starter lists</h2>
             <div id="restock-home" class="restock-home-host" hidden></div>
             <div id="starter-lists" class="list-home"></div>
@@ -222,45 +228,48 @@
             <button type="button" class="primary favorites-back" id="favorites-close">Back to Build</button>
           </section>
           <section id="browse" class="browse">
-            <button type="button" id="browse-toggle" class="feature-card browse-toggle" aria-expanded="false" aria-controls="browse-panel">
+            <form id="search-form" class="search browse-search shop-search-wrap" role="search" autocomplete="off">
+              <label class="sr-only" for="search">Search the catalog</label>
+              <div class="ask-field">
+                <input
+                  id="search"
+                  type="search"
+                  name="q"
+                  placeholder="Search the catalog"
+                  maxlength="400"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="suggest-panel"
+                  aria-haspopup="listbox"
+                  enterkeyhint="search"
+                />
+                <div class="ask-actions">
+                  <button type="button" class="ask-mic" id="ask-mic" aria-label="Speak your list">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+                  </button>
+                  <button type="button" class="ask-import" id="ask-import" aria-label="Paste a list">
+                    <span class="ask-import-label">Import</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7h11v13H8z"/><path d="M5 4h11v3"/></svg>
+                  </button>
+                  <button type="button" id="shop-scan" aria-label="Scan a barcode">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h3M17 5h3v2M20 17v2h-3M7 19H4v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="suggest-panel" class="suggestions" hidden>
+                <p id="suggest-status" class="suggest-status" role="status" hidden></p>
+                <ul id="suggestions" role="listbox" hidden></ul>
+              </div>
+            </form>
+            <button type="button" id="browse-toggle" class="feature-card browse-toggle" hidden aria-expanded="true" aria-controls="browse-panel">
               <span class="feature-icon feature-icon-word" aria-hidden="true">Aisles</span>
               <span class="feature-copy">
                 <strong id="browse-label">Browse the catalog by aisle</strong>
                 <span class="muted">Every department, from produce to frozen.</span>
               </span>
             </button>
-            <div id="browse-panel" hidden>
-              <form id="search-form" class="search browse-search" role="search" autocomplete="off">
-                <label class="sr-only" for="search">Search the catalog</label>
-                <div class="ask-field">
-                  <input
-                    id="search"
-                    type="search"
-                    name="q"
-                    placeholder="Search the catalog"
-                    maxlength="400"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded="false"
-                    aria-controls="suggest-panel"
-                    aria-haspopup="listbox"
-                    aria-describedby="ask-hint"
-                    enterkeyhint="search"
-                  />
-                  <div class="ask-actions">
-                    <button type="button" class="ask-mic" id="ask-mic" aria-label="Speak your list">
-                      <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
-                    </button>
-                    <button type="button" class="ask-import" id="ask-import" aria-label="Paste, photo, or file">
-                      <span class="ask-import-label">Import</span>
-                    </button>
-                  </div>
-                </div>
-                <div id="suggest-panel" class="suggestions" hidden>
-                  <p id="suggest-status" class="suggest-status" role="status" hidden></p>
-                  <ul id="suggestions" role="listbox" hidden></ul>
-                </div>
-              </form>
+            <div id="browse-panel">
               <div class="dept-scroller">
                 <div id="dept-chips" class="dept-chips" role="tablist" aria-label="Departments"></div>
                 <button type="button" id="chip-hint" class="chip-hint" hidden aria-hidden="true"></button>

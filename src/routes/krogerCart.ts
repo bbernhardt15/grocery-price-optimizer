@@ -28,6 +28,9 @@ import {
 import { krogerSearchUrl } from "../storeHandoff";
 import { blockUnlessFeature } from "../billing/middleware";
 import { cartReadyPageBody, KROGER_BLUE } from "../krogerCartReady";
+import { krogerService } from "../krogerService";
+import { bannerForZip, bannerFromChain } from "../kroger/banners";
+import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
 const PRODUCT_NAME = "Grocery Gitter";
@@ -130,6 +133,8 @@ function parseStartBody(body: unknown): {
   items: StartItem[];
   locationId?: string;
   modality: string;
+  zip?: string;
+  banner?: string;
 } | null {
   if (body === null || typeof body !== "object") {
     return null;
@@ -147,7 +152,9 @@ function parseStartBody(body: unknown): {
     typeof record.locationId === "string" && record.locationId.trim()
       ? record.locationId.trim()
       : undefined;
-  return { items, locationId, modality };
+  const zip = typeof record.zip === "string" && record.zip.trim() ? record.zip.trim() : undefined;
+  const banner = typeof record.banner === "string" && record.banner.trim() ? record.banner.trim() : undefined;
+  return { items, locationId, modality, zip, banner };
 }
 
 const RETURN_MESSAGE_MAX = 240;
@@ -283,11 +290,18 @@ function cartSummaryFor(
 
 function savePendingCart(
   config: KrogerOAuthConfig,
-  cart: { items: KrogerCartLine[]; locationId?: string; purpose?: "cart" | "connect"; skipped?: string[]; requested?: number }
+  cart: {
+    items: KrogerCartLine[];
+    locationId?: string;
+    purpose?: "cart" | "connect";
+    skipped?: string[];
+    requested?: number;
+    banner?: string;
+  }
 ): { state: string; authorizeUrl: string } | null {
   const state = issueShortCartState(config);
   krogerCartSessions.savePending(state, cart);
-  const authorizeUrl = buildKrogerAuthorizeUrl(config, state);
+  const authorizeUrl = buildKrogerAuthorizeUrl(config, state, cart.banner);
   if (!authorizeLocationIsSafe(authorizeUrl)) {
     krogerCartSessions.takePending(state);
     return null;
@@ -295,9 +309,67 @@ function savePendingCart(
   return { state, authorizeUrl };
 }
 
+async function bannerForRequest(zip: unknown, fallbackBanner?: unknown): Promise<{ banner: string; cartUrl: string; name: string }> {
+  const hinted = String(fallbackBanner || "").trim();
+  if (hinted) {
+    const mapped = bannerFromChain(hinted);
+    return { banner: mapped.oauth, cartUrl: mapped.cartUrl, name: mapped.name };
+  }
+  const decision = requirePlanZip(zip);
+  if (!decision.ok) {
+    const mapped = bannerForZip("");
+    return { banner: mapped.oauth, cartUrl: mapped.cartUrl, name: mapped.name };
+  }
+  try {
+    const resolved = await krogerService.resolveBannerForZip(decision.zip);
+    return { banner: resolved.banner.oauth, cartUrl: resolved.banner.cartUrl, name: resolved.banner.name };
+  } catch {
+    const mapped = bannerForZip(decision.zip);
+    return { banner: mapped.oauth, cartUrl: mapped.cartUrl, name: mapped.name };
+  }
+}
+
 function navigatePath(state: string): string {
   return `/api/kroger/oauth/authorize?state=${encodeURIComponent(state)}`;
 }
+
+router.get("/kroger/banner", async (req, res) => {
+  const zipCode = typeof req.query.zip === "string" ? req.query.zip : typeof req.query.zipCode === "string" ? req.query.zipCode : "";
+  const decision = requirePlanZip(zipCode);
+  if (!decision.ok) {
+    res.status(decision.status).json({
+      error: decision.error,
+      ...(decision.status === 422 ? { code: decision.code } : {}),
+    });
+    return;
+  }
+  try {
+    const resolved = await krogerService.resolveBannerForZip(decision.zip);
+    res.set("Cache-Control", "no-store");
+    res.json({
+      zip: resolved.zip,
+      locationId: resolved.locationId,
+      chain: resolved.chain,
+      banner: resolved.banner.id,
+      name: resolved.banner.name,
+      oauth: resolved.banner.oauth,
+      cartUrl: resolved.banner.cartUrl,
+      source: resolved.source,
+    });
+  } catch (error) {
+    const mapped = bannerForZip(decision.zip);
+    res.json({
+      zip: decision.zip,
+      locationId: null,
+      chain: mapped.name,
+      banner: mapped.id,
+      name: mapped.name,
+      oauth: mapped.oauth,
+      cartUrl: mapped.cartUrl,
+      source: "zip",
+    });
+  }
+});
 
 router.get("/kroger/logout", async (req, res) => {
   const sealed = cookieValue(req, KROGER_SHOPPER_COOKIE);
@@ -355,7 +427,8 @@ router.post("/kroger/connect", async (req, res) => {
     return;
   }
 
-  const issued = savePendingCart(config, { items: [], purpose: "connect" });
+  const resolved = await bannerForRequest(req.body?.zip ?? req.query?.zip, req.body?.banner);
+  const issued = savePendingCart(config, { items: [], purpose: "connect", banner: resolved.banner });
   if (!issued) {
     res.status(502).json({
       error: "Kroger couldn't open. Nothing was added to your cart. Try again.",
@@ -387,11 +460,12 @@ router.get("/kroger/oauth/authorize", (req, res) => {
     return;
   }
   const known = verifyShortCartState(config, state) || Boolean(verifyCartState(config, state));
-  if (!state || !known || !krogerCartSessions.peekPending(state)) {
+  const pending = state ? krogerCartSessions.peekPending(state) : undefined;
+  if (!state || !known || !pending) {
     fail("That Kroger cart session expired. Start again from Send to Kroger cart.");
     return;
   }
-  const authorizeUrl = buildKrogerAuthorizeUrl(config, state);
+  const authorizeUrl = buildKrogerAuthorizeUrl(config, state, pending.banner);
   if (!authorizeLocationIsSafe(authorizeUrl)) {
     fail("Kroger couldn't open. Nothing was added to your cart. Try again.");
     return;
@@ -458,7 +532,7 @@ router.post("/kroger/cart/start", async (req: Request, res: Response) => {
         summary,
         addedItems: lines.map((item) => item.name || item.upc),
         skippedItems: skipped,
-        krogerCartUrl: KROGER_CART_PAGE,
+        krogerCartUrl: (await bannerForRequest(parsed.zip, parsed.banner)).cartUrl,
         detail:
           "Kroger accepted the cart write. Finish pickup/delivery on kroger.com while logged into the same shopper account.",
       });
@@ -477,11 +551,13 @@ router.post("/kroger/cart/start", async (req: Request, res: Response) => {
     // 401/403: shopper token missing cart scopes or expired — fall through to login.
   }
 
+  const resolvedBanner = await bannerForRequest(parsed.zip, parsed.banner);
   const issued = savePendingCart(config, {
     items: lines,
     locationId: parsed.locationId,
     skipped,
     requested,
+    banner: resolvedBanner.banner,
   });
   if (!issued) {
     const message = "Kroger couldn't open. Nothing was added to your cart. Try again.";

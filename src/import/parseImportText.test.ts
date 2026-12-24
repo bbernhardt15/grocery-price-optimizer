@@ -251,4 +251,10 @@ describe("parseImportText real lists", () => {
     assert.equal(tampons?.quantity, 6);
     assert.ok(items.some((item) => /cereal/i.test(item.name)));
   });
+
+  it("keeps variable-weight ranges intact", () => {
+    const items = parseImportText("variable weight 1-2 lb");
+    assert.equal(items[0]?.name.toLowerCase(), "variable weight 1-2 lb");
+    assert.equal(items[0]?.size, undefined);
+  });
 });

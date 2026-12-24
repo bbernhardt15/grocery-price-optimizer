@@ -52,6 +52,7 @@ import { PROFILE_CONNECT_KEY, storeConnectCopy } from "./storeConnect.js";
 import { suggestZipChoices } from "./zipSuggest.js";
 import { fieldZip, ZIP_PLACEHOLDER } from "./zipField.js";
 import { installChainColors } from "./chainColors.js";
+import { bannerForZip, displayKrogerBannerName, readSavedBanner } from "./krogerBanners.js";
 import { jumpHidden, tripAddStatus, tripSelectFromScroll } from "./tripAdd.js";
 
 function escapeText(value) {
@@ -605,7 +606,13 @@ export function mountProfileOnboarding(deps = {}) {
     placeStoresState = names.length ? "ready" : "empty";
     const selected = new Set(draft.shopStores || []);
     const open = !draft.shopStores?.length;
-    host.innerHTML = storeChoiceHtml(names, { selected, open });
+    const savedBanner = readSavedBanner(typeof localStorage !== "undefined" ? localStorage : null);
+    const banner = savedBanner?.name ? savedBanner : bannerForZip(zip);
+    host.innerHTML = storeChoiceHtml(names, {
+      selected,
+      open,
+      displayName: (name) => displayKrogerBannerName(name, banner.name),
+    });
     if (note) note.textContent = nearby.note || "Stores within about 25 miles. Uncheck one to leave it out.";
     paintStoreConnect(names);
     lockOnboardingScroll();
@@ -666,7 +673,12 @@ export function mountProfileOnboarding(deps = {}) {
       /* private browsing */
     }
     try {
-      const response = await fetch("/api/kroger/connect", { method: "POST", headers: { Accept: "application/json" } });
+      const zip = normalizeZipInput(currentZipRaw());
+      const response = await fetch("/api/kroger/connect", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ zip }),
+      });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.authorizeUrl) {
         try {
@@ -704,6 +716,8 @@ export function mountProfileOnboarding(deps = {}) {
     const blocked = Boolean(five && outOfAreaMessage(five));
     const ready = Boolean(five) && !blocked && document.activeElement !== field;
     next.hidden = !ready;
+    const start = $("profile-get-started");
+    if (start) start.hidden = Boolean(five) && !blocked;
     const chip = $("profile-zip-done");
     if (chip) chip.classList.toggle("is-set", Boolean(five) && !blocked);
   }

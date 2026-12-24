@@ -95,7 +95,7 @@ test("retest keeps the latest aisle, a scrollable Refine sheet, and department g
     await expect(page.locator("#search")).toBeFocused();
   }
 
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   const chips = page.locator("#dept-chips button");
   await expect(chips.nth(2)).toBeVisible();
   await chips.nth(1).click();

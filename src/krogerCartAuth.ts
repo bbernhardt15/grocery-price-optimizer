@@ -47,6 +47,8 @@ export type PendingKrogerCart = {
   skipped?: string[];
   /** Items the shopper asked to send, including ones without a UPC. */
   requested?: number;
+  /** Kroger OAuth banner query, such as ralphs or harristeeter. */
+  banner?: string;
   createdAtMs: number;
 };
 
@@ -59,6 +61,7 @@ export type SignedCartState = {
   purpose?: "cart" | "connect";
   skipped?: string[];
   requested?: number;
+  banner?: string;
 };
 
 /** "9 of 11 items sent, 2 couldn't be matched" */
@@ -142,7 +145,8 @@ export const MAX_AUTHORIZE_URL_CHARS = 1800;
 
 export function buildKrogerAuthorizeUrl(
   config: KrogerOAuthConfig,
-  state: string
+  state: string,
+  banner?: string
 ): string {
   const params = new URLSearchParams({
     scope: config.scope,
@@ -151,6 +155,11 @@ export function buildKrogerAuthorizeUrl(
     redirect_uri: config.redirectUri,
     state,
   });
+  const bannerId = String(banner || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  if (bannerId) params.set("banner", bannerId);
   return `${AUTHORIZE_ENDPOINT}?${params.toString()}`;
 }
 

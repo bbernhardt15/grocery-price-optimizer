@@ -114,7 +114,7 @@ test("a hung aisle shows a retry instead of staying on Loading this aisle", asyn
     localStorage.setItem("gg-zip", "45103");
   });
   await unlock(page);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await expect(page.getByRole("heading", { name: "This aisle is taking a while" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Try this aisle again" })).toBeVisible();
 });
@@ -436,7 +436,7 @@ test("a second guide does not replace the one already on screen", async ({ page 
   await expect(line).toBeVisible();
   const first = (await line.innerText()).trim();
   expect(first.length).toBeGreaterThan(0);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#search").fill("milk");
   await page.locator("#search").blur();
   await page.waitForTimeout(1500);

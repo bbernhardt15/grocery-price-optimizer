@@ -438,7 +438,7 @@ test("a late aisle response cannot change the next page cursor", async ({ page }
     }
   });
   await unlock(page);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator(".chip[data-dept='produce']").click();
   await page.locator(".chip[data-dept='dairy']").click();
   await expect(page.locator("#grid")).toContainText("DAIRY ONLY");
@@ -458,7 +458,7 @@ test("Refine opens without focusing the sort menu", async ({ page }) => {
     localStorage.setItem("gg-zip", "45103");
   });
   await unlock(page);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#filters-open").click();
   await expect(page.locator("#filters")).toHaveClass(/open/);
   await expect(page.locator("#sort")).not.toBeFocused();

@@ -64,7 +64,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await expect(page.locator("button.card-open").first()).toBeVisible();
     await page.locator("button.card-open").first().evaluate((node) => (node as HTMLButtonElement).click());
     const detail = page.locator("#product-dialog");
@@ -88,7 +88,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await page.locator("button.card-open").first().click();
     const detail = page.locator("#product-dialog");
     await expect(detail).toBeVisible();
@@ -341,7 +341,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await expect(page.locator("#grid .card").first()).toBeVisible();
     const afterOpen = browses;
     await page.locator("#filters-open").evaluate((node) => (node as HTMLButtonElement).click());
@@ -555,7 +555,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await page.locator("#ask-import").click();
     await page.locator("#import-paste").fill("Whole Milk");
     await page.locator("#import-find").click();
@@ -569,7 +569,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await page.locator("#search").fill("Kroger® Parmesan");
     await page.locator("#search").press("Enter");
     await expect(page.locator("#grid").getByText(/Parmesan/i).first()).toBeVisible();
@@ -583,7 +583,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     const started = Date.now();
     await page.locator("[data-dept='dairy-eggs']").first().evaluate((node) => (node as HTMLButtonElement).click());
     await expect(page.locator("#grid .card").nth(7)).toBeVisible();
@@ -597,7 +597,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await page.locator("#search").fill("coke 12");
     await page.locator("#search").press("Enter");
     const card = page.locator("#grid .card").filter({ has: page.locator("[data-flavor='diet']") }).first();

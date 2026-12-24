@@ -198,7 +198,7 @@ describe("v94 walkthrough", () => {
     assert.match(app, /flowStep === \"shop\"/);
     assert.match(css, /\.match-star \{ position: static/);
     assert.match(app, /shop-checking-banner/);
-    assert.match(app, /function goHome\(\) \{[\s\S]*if \(typed\) \{\s*query = "";\s*browseOpen = false/);
+    assert.match(app, /function goHome\(\) \{[\s\S]*if \(typed\) \{\s*query = "";\s*browseOpen = true/);
     assert.match(app, /searchTiles:[\s\S]*rankFoodMatches/);
   });
 });

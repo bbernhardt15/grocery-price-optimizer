@@ -11,7 +11,7 @@ async function unlock(page: Page) {
     localStorage.setItem("gg-zip", "45103");
   });
   await page.goto("/");
-  await expect(page.locator("#browse-toggle")).toBeVisible();
+  await expect(page.locator("#search")).toBeVisible();
   await expect(page.locator("#beta-gate")).toBeHidden();
 }
 
@@ -21,7 +21,7 @@ test("photo import reads an order, flags a paper receipt, and explains a failure
   await unlock(page);
   const dismiss = page.getByRole("button", { name: "Dismiss guide" });
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#ask-import").click();
   await expect(page.locator("#import-photo")).toBeVisible();
   await expect(page.locator("#import-photo-note")).toBeHidden();

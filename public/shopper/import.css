@@ -238,7 +238,6 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    background: var(--bg);
   }
   dialog.import-sheet[open] #import-review {
     display: flex;

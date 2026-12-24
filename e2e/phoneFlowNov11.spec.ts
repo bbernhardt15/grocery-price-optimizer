@@ -39,10 +39,12 @@ for (const size of sizes) {
     await expect(page.locator("#app-version")).toContainText("v110");
     await page.locator('#step-bar [data-tab="shop"]').click();
 
-    const tiles = page.locator("#usuals-toggle, [data-lists-open], #past-trips-open, #browse-toggle");
-    await expect(tiles).toHaveCount(4);
+    const tiles = page.locator("#usuals-toggle, [data-lists-open], #past-trips-open");
+    await expect(page.locator("#search")).toBeVisible();
     const sizes = await tiles.evaluateAll((nodes) =>
-      nodes.map((node) => {
+      nodes
+        .filter((node) => node.getBoundingClientRect().height > 8)
+        .map((node) => {
         const icon = node.querySelector(".feature-icon");
         const box = node.getBoundingClientRect();
         const iconBox = icon?.getBoundingClientRect();
@@ -57,7 +59,7 @@ for (const size of sizes) {
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
     expect(Math.max(...icons) - Math.min(...icons)).toBeLessThanOrEqual(1);
 
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await expect(page.locator("#chip-hint")).toBeHidden();
     await expect(page.locator(".dept-chips")).toBeVisible();
     await page.locator("#filters-open").click();
@@ -72,7 +74,7 @@ for (const size of sizes) {
     });
     expect(layered).toBe(true);
     await page.locator("#filters-close").click();
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await page.locator("#usuals-toggle").click();
     await expect(page.locator("#favorites-screen")).toBeVisible();
@@ -182,7 +184,7 @@ for (const size of sizes) {
     });
     expect(toastClear).toBe(true);
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");
-    const tileMeasure = await page.locator("#usuals-toggle, [data-lists-open], #past-trips-open, #browse-toggle").evaluateAll((nodes) =>
+    const tileMeasure = await page.locator("#usuals-toggle, [data-lists-open], #past-trips-open").evaluateAll((nodes) =>
       nodes
         .filter((node) => node.getBoundingClientRect().height > 8)
         .map((node) => {

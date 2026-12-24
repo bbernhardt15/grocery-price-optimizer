@@ -116,7 +116,7 @@ test("fourteenth walkthrough keeps Review, In-store, chat, photo, and Build spac
     });
   });
   await page.locator('[data-flow="add"]').click();
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#ask-import").click();
   await expect(page.locator("#import-photo")).toBeVisible();
   await page.locator("#import-photo-input").setInputFiles({

@@ -145,6 +145,16 @@ import { selectBestValue, unitSortLabel, valueRow } from "./shopper/bestValue.js
 import { bottomChrome, planBarCopy, pricesAreIn, readFlowStep, shouldAskToSignIn, stepTitle, totalPhrase } from "./shopper/flow.js";
 import { nextTrapTarget, swipeClosesDrawer } from "./shopper/drawer.js";
 import { zipPlaceLabel } from "./shopper/zipPlace.js";
+import {
+  bannerForZip,
+  displayKrogerBannerName,
+  locationBanner,
+  openBannerCartLabel,
+  readSavedBanner,
+  saveBanner,
+  sendToBannerCartLabel,
+} from "./shopper/krogerBanners.js";
+import { locationPillLabel, savingsBadgeHtml, shopQtyHtml, unitPriceLabel } from "./shopper/shopPhase2.js";
 import { storesForZip } from "./shopper/nearbyStores.js";
 import {
   KROGER_CART_URL,
@@ -534,7 +544,7 @@ function goHome() {
   const typed = String(searchEl?.value || query || "").trim();
   if (typed) {
     query = "";
-    browseOpen = false;
+    browseOpen = true;
     activeDepartment = "all";
     if (searchEl) searchEl.value = "";
     closeSuggestions();
@@ -618,7 +628,8 @@ const familiesByKey = new Map();
 let departments = [];
 let activeDepartment = "all";
 let query = "";
-let browseOpen = false;
+let browseOpen = true;
+let localBanner = bannerForZip("");
 let importer = null;
 let guide = null;
 let matchSheet = null;
@@ -755,32 +766,103 @@ function paintRefine() {
 }
 
 function shelfRequested() {
-  return browseOpen || Boolean(String(query || "").trim());
+  return true;
+}
+
+function krogerBannerName() {
+  return localBanner?.name || "Kroger";
+}
+
+function displayStoreName(name) {
+  return displayKrogerBannerName(name, krogerBannerName());
+}
+
+function paintBannerChrome() {
+  const name = krogerBannerName();
+  const cartUrl = localBanner?.cartUrl || "https://www.kroger.com/cart";
+  for (const id of ["kroger-cart-link", "settings-kroger-cart", "cart-ready-open"]) {
+    const link = $(id);
+    if (!link) continue;
+    link.href = cartUrl;
+    if (link.id === "kroger-send" || link.id === "settings-kroger-send") continue;
+    link.textContent = openBannerCartLabel(name);
+  }
+  for (const id of ["kroger-send", "settings-kroger-send"]) {
+    const button = $(id);
+    if (button && /Send to .+ cart/.test(button.textContent || "")) button.textContent = sendToBannerCartLabel(name);
+  }
+  const title = $("kroger-card-title");
+  if (title && /connected/i.test(title.textContent || "")) title.textContent = `${name} connected`;
+  paintZipPill();
+  paintBannerNames();
+}
+
+function paintBannerNames() {
+  const name = krogerBannerName();
+  if (!name || name === "Kroger") return;
+  const nodes = document.querySelectorAll(".store-fold-name, .review-store h3, .store-choice-name, [data-kroger], .handoff-btn");
+  for (const node of nodes) {
+    if (!(node instanceof HTMLElement)) continue;
+    if (node.matches("[data-kroger], .handoff-btn") && /Kroger/.test(node.textContent || "")) {
+      node.textContent = (node.textContent || "").replace(/Kroger/g, name);
+    } else if ((node.textContent || "").trim() === "Kroger") {
+      node.textContent = name;
+    }
+  }
+}
+
+function paintZipPill() {
+  const pill = $("shop-zip-pill");
+  if (!pill) return;
+  const zip = normalizeZip(zipEl?.value || localStorage.getItem(ZIP_KEY) || "");
+  const nearby = /^\d{5}$/.test(zip) ? storesForZip(zip) : { stores: [] };
+  pill.textContent = locationPillLabel(zip, nearby.stores?.length || 0);
+}
+
+async function loadLocalBanner() {
+  const zip = normalizeZip(zipEl?.value || localStorage.getItem(ZIP_KEY) || "");
+  const saved = readSavedBanner(localStorage);
+  localBanner = saved?.name && saved.zip === zip ? saved : bannerForZip(zip);
+  paintBannerChrome();
+  if (!/^\d{5}$/.test(zip)) return;
+  try {
+    const response = await fetch(apiUrl(`/api/kroger/banner?zip=${encodeURIComponent(zip)}`), { cache: "no-store" });
+    if (!response.ok) return;
+    const body = await response.json();
+    localBanner = {
+      id: body.banner,
+      name: body.name || "Kroger",
+      oauth: body.oauth,
+      cartUrl: body.cartUrl,
+      zip,
+    };
+    saveBanner(localStorage, localBanner);
+    paintBannerChrome();
+  } catch {
+    /* ZIP fallback already painted */
+  }
 }
 
 function syncBrowse() {
   const add = flowStep === "add";
-  const showShelf = add && shelfRequested();
+  const showShelf = add;
   const panel = $("browse-panel");
   const toggle = $("browse-toggle");
-  const label = $("browse-label");
   const hint = $("ask-hint");
   const browse = $("browse");
   if (panel) panel.hidden = !showShelf;
   if (browse) browse.hidden = !add;
-  if (hint) hint.hidden = !add || Boolean(query);
+  if (hint) hint.hidden = true;
   const start = $("start-here");
   if (start) start.hidden = !add || Boolean(query);
-  if (label) label.textContent = browseOpen ? "Hide the aisle" : "Browse the catalog by aisle";
-  const aisleHint = toggle?.querySelector(".muted");
-  if (aisleHint) aisleHint.textContent = browseOpen ? "Closes this shelf. Your list stays put." : "Every department, from produce to frozen.";
   if (toggle) {
-    toggle.hidden = !add || Boolean(query);
-    toggle.setAttribute("aria-expanded", browseOpen ? "true" : "false");
+    toggle.hidden = true;
+    toggle.setAttribute("aria-expanded", "true");
   }
-  document.body.dataset.browse = browseOpen ? "open" : "closed";
+  document.body.dataset.browse = "open";
   document.body.dataset.results = query ? "search" : "";
   paintRefine();
+  paintZipPill();
   if (showShelf) requestAnimationFrame(syncChipHint);
 }
 
@@ -898,6 +980,7 @@ function applyZip(zip, { reload = true } = {}) {
     return { ok: false, reason: "invalid" };
   }
   localStorage.setItem(ZIP_KEY, normalized);
+  void loadLocalBanner();
   const blocked = outOfAreaMessage(normalized);
   if (blocked) {
     showZipStatus(blocked, "error");
@@ -2963,6 +3046,15 @@ function syncCards() {
     const output = card.querySelector("output");
     if (box) box.checked = Boolean(entry);
     if (output) output.textContent = String(entry?.quantity ?? card.dataset.qty ?? 1);
+    const host = card.querySelector(".card-open");
+    const title = card.querySelector("h3")?.textContent || "item";
+    if (host) {
+      host.querySelector(".shop-plus, .shop-stepper")?.remove();
+      host.insertAdjacentHTML(
+        "beforeend",
+        shopQtyHtml({ id, title, quantity: entry?.quantity ?? card.dataset.qty ?? 1, added: Boolean(entry) })
+      );
+    }
   }
 }
 
@@ -3215,62 +3307,29 @@ function cardHtml(tile) {
   const qty = entry?.quantity ?? 1;
   const title = productDisplayName(tile, selected);
   const brand = brandLine(tile, title);
-  const flavors = Array.isArray(tile.flavors) ? tile.flavors : [];
   const flavorKey = selected.flavorKey || "";
-  const sizes = flavorVariants(tile, flavorKey);
-  const flavorRow =
-    flavors.length > 1
-      ? `<p class="choice-label">Flavor</p><div class="choice-row" role="radiogroup" aria-label="Flavor for ${escapeHtml(title)}">${choiceChips(
-          title,
-          "flavor",
-          flavors.map((flavor) => ({ value: flavor.key, label: flavor.label })),
-          flavorKey
-        )}</div>`
-      : "";
-  const sizeRow = `<p class="choice-label">Size</p><div data-size-row>${sizePanel(title, sizes, selected.id, "unit")}</div>`;
-  const variantNote = selected.variantLabel || selected.label || tile.variantLabel || "";
+  const variantNote = selected.variantLabel || selected.label || tile.variantLabel || selected.sizeLabel || "";
   const image = selected.imageUrls?.[0] || tile.imageUrls?.[0] || "";
   const photo = productPhotoHtml(image, {
     resolve: mediaUrl,
     rest: (selected.imageUrls || tile.imageUrls || []).slice(1),
   });
-  const starred = readStarredUsuals(localStorage).some(
-    (row) =>
-      usualKey(row) ===
-      usualKey({
-        catalogId: selected.id,
-        name: title,
-        flavor: selected.flavorLabel || "",
-        size: selected.sizeLabel || selected.label || "",
-      })
-  );
-  return `<article class="card" data-family-key="${escapeHtml(tile.familyKey || "")}" data-product-id="${escapeHtml(selected.id)}" data-selected-flavor="${escapeHtml(flavorKey)}" data-size-sort="unit" data-qty="1">
+  const unit = unitPriceLabel(selected);
+  const meta = [brand, variantNote].filter(Boolean).join(" · ");
+  return `<article class="card shop-tile" data-family-key="${escapeHtml(tile.familyKey || "")}" data-product-id="${escapeHtml(selected.id)}" data-selected-flavor="${escapeHtml(flavorKey)}" data-size-sort="unit" data-qty="${qty}">
     <div class="card-lead">
       <button class="card-open" type="button" data-open="${escapeHtml(selected.id)}" aria-label="Details for ${escapeHtml(title)}">
         ${photo}
+        ${shopQtyHtml({ id: escapeHtml(selected.id), title: escapeHtml(title), quantity: qty, added: Boolean(entry) })}
       </button>
       <div class="card-summary">
-        ${brand ? `<p class="brand">${escapeHtml(brand)}</p>` : ""}
-        <h3>${escapeHtml(title)}</h3>
         <p class="price" data-price>${escapeHtml(priceText(selected))}</p>
-        ${entry ? `<p class="on-list" role="status">On your list.</p>` : ""}
-        <div class="card-actions">
-          <label class="check card-add">
-            <input type="checkbox" data-check="${escapeHtml(selected.id)}" ${checked} aria-label="Add ${escapeHtml(title)}${variantNote ? `, ${escapeHtml(variantNote)},` : ""} to my list" />
-            Add
-          </label>
-          <button type="button" class="fav-star" data-fav-star="1" data-fav-name="${escapeHtml(title)}" data-fav-brand="${escapeHtml(brand || "")}" data-fav-id="${escapeHtml(selected.id)}" data-fav-flavor="${escapeHtml(selected.flavorLabel || "")}" data-fav-size="${escapeHtml(selected.sizeLabel || selected.label || "")}" aria-pressed="${starred ? "true" : "false"}" aria-label="${starred ? "Unfavorite" : "Favorite"} ${escapeHtml(title)}">★</button>
-          <div class="stepper">
-            <button type="button" data-dec="${escapeHtml(selected.id)}" aria-label="Decrease quantity of ${escapeHtml(title)}">−</button>
-            <output>${qty}</output>
-            <button type="button" data-inc="${escapeHtml(selected.id)}" aria-label="Increase quantity of ${escapeHtml(title)}">+</button>
-          </div>
-        </div>
+        ${unit ? `<p class="unit-price">${escapeHtml(unit)}</p>` : ""}
+        ${savingsBadgeHtml(selected)}
+        <h3>${escapeHtml(title)}</h3>
+        ${meta ? `<p class="shop-meta">${escapeHtml(meta)}</p>` : ""}
+        <input class="shop-check" type="checkbox" data-check="${escapeHtml(selected.id)}" ${checked} aria-label="Add ${escapeHtml(title)}${variantNote ? `, ${escapeHtml(variantNote)},` : ""} to my list" />
       </div>
-    </div>
-    <div class="card-body">
-      ${flavorRow}
-      ${sizeRow}
     </div>
   </article>`;
 }
@@ -3767,13 +3826,14 @@ function renderSuggestionRows(q) {
       const price = suggestionPriceLabel(item.bestPrice, "", (value) => money(value));
       const meta = [...facts, price ? escapeHtml(price) : ""].filter(Boolean).join(" · ");
       const thumb = productPhotoHtml(item.imageUrl, { resolve: mediaUrl });
-      return `<li role="presentation"><button type="button" class="suggest-option" role="option" data-suggest="${index}" id="suggest-${index}" aria-selected="${index === activeSuggest}">
+      return `<li role="presentation"><div class="suggest-option" role="option" data-suggest="${index}" id="suggest-${index}" aria-selected="${index === activeSuggest}">
         ${thumb}
-        <span>
+        <button type="button" class="suggest-pick" data-suggest="${index}">
           <span class="suggest-name">${highlightHtml(productDisplayName(item, item) || item.name || "", q)}</span>
           ${meta ? `<span class="suggest-meta">${meta}</span>` : ""}
-        </span>
-      </button></li>`;
+        </button>
+        <button type="button" class="suggest-add" data-suggest-add="${index}" aria-label="Add ${escapeHtml(productDisplayName(item, item) || item.name || "item")}">+</button>
+      </div></li>`;
     })
     .join("");
   suggestStatus.hidden = true;
@@ -3933,22 +3993,40 @@ function closeProductDetail(fromHistory = false) {
 }
 
 function openProduct(product, choices = []) {
-  const title = productDisplayName(product, product);
+  const family = familiesByKey.get(product.familyKey || "") || product;
+  const title = productDisplayName(family, product);
   const note = product.variantLabel || product.sizeLabel || "";
-  const sizes = (choices.length ? choices : Array.isArray(product.variants) ? product.variants : [])
+  const flavors = Array.isArray(family.flavors) ? family.flavors : [];
+  const flavorKey = product.flavorKey || "";
+  const sizes = (choices.length ? choices : flavorVariants(family, flavorKey).length ? flavorVariants(family, flavorKey) : Array.isArray(product.variants) ? product.variants : [])
     .map((item) => ({
       id: item.id || item.variantId || "",
       label: item.label || item.variantLabel || item.sizeLabel || item.name || "",
     }))
     .filter((item) => item.id && item.label);
+  const flavorHtml =
+    flavors.length > 1
+      ? `<p class="choice-label">Flavor</p><div class="choice-row" role="radiogroup" aria-label="Flavor for ${escapeHtml(title)}">${choiceChips(
+          title,
+          "detail-flavor",
+          flavors.map((flavor) => ({ value: flavor.key, label: flavor.label })),
+          flavorKey
+        )}</div>`
+      : "";
   const sizeHtml = sizes.length <= 1
     ? `<p class="size-current">Current selection <span>${escapeHtml(sizes[0]?.label || note || "This size")}</span></p>`
-    : `<div class="choice-row" role="group" aria-label="Size">${sizes
-        .map((item, index) => {
-          const on = index === 0;
-          return `<button type="button" class="chip" data-detail-size="${escapeHtml(item.id)}" aria-pressed="${on ? "true" : "false"}">${on ? "Current selection " : ""}${escapeHtml(item.label)}</button>`;
-        })
-        .join("")}</div>`;
+    : sizePanel(title, flavorVariants(family, flavorKey).length ? flavorVariants(family, flavorKey) : product.variants || [], product.id, "unit");
+  const spread = savingsSpreadSafe(product);
+  const banner = krogerBannerName();
+  const priceSplit = spread
+    ? `<div class="detail-price-split">
+        <p><span>${escapeHtml(banner)}</span><strong>${escapeHtml(money(spread.kroger))}</strong></p>
+        <p><span>Walmart</span><strong>${escapeHtml(money(spread.walmart))}</strong></p>
+      </div>`
+    : "";
+  const starred = readStarredUsuals(localStorage).some(
+    (row) => usualKey(row) === usualKey({ catalogId: product.id, name: title, flavor: product.flavorLabel || "", size: product.sizeLabel || product.label || "" })
+  );
   productDialog.innerHTML = `<div class="sheet-body detail-sheet">
     <div class="detail-bar">
       <button type="button" class="text-btn" id="dialog-back">Back</button>
@@ -3958,8 +4036,14 @@ function openProduct(product, choices = []) {
     <h2 id="dialog-title">${escapeHtml(title)}</h2>
     ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}
     <p class="price">${escapeHtml(priceText(product))}</p>
+    ${priceSplit}
     <p class="muted estimate-note">${escapeHtml(ESTIMATE_NOTE)}</p>
+    ${flavorHtml}
     ${sizeHtml}
+    <div class="detail-toggles">
+      <button type="button" class="ghost" id="dialog-fav" aria-pressed="${starred ? "true" : "false"}">${starred ? "★ Favorited" : "★ Favorite"}</button>
+      <button type="button" class="ghost" id="dialog-always" aria-pressed="false">Always prefer this brand</button>
+    </div>
     <label class="detail-qty">Quantity
       <input id="dialog-qty" inputmode="numeric" value="1" aria-label="Quantity" />
     </label>
@@ -3970,23 +4054,85 @@ function openProduct(product, choices = []) {
     history.pushState({ ggDetail: 1 }, "");
     detailHistory = true;
   }
-  const picked = () => productDialog.querySelector("[data-detail-size][aria-pressed='true']")?.getAttribute("data-detail-size") || product.id;
-  productDialog.querySelectorAll("[data-detail-size]").forEach((button) => {
+  const picked = () =>
+    productDialog.querySelector("[data-size-id][aria-checked='true']")?.getAttribute("data-size-id") ||
+    productDialog.querySelector("[data-detail-size][aria-pressed='true']")?.getAttribute("data-detail-size") ||
+    product.id;
+  productDialog.querySelectorAll("[data-detail-size], [data-size-id]").forEach((button) => {
     button.addEventListener("click", () => {
-      productDialog.querySelectorAll("[data-detail-size]").forEach((node) => node.setAttribute("aria-pressed", "false"));
+      productDialog.querySelectorAll("[data-detail-size], [data-size-id]").forEach((node) => {
+        node.setAttribute("aria-pressed", "false");
+        node.setAttribute("aria-checked", "false");
+      });
       button.setAttribute("aria-pressed", "true");
+      button.setAttribute("aria-checked", "true");
+    });
+  });
+  productDialog.querySelectorAll("[data-detail-flavor]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextFlavor = button.getAttribute("data-detail-flavor") || "";
+      const next = flavorVariants(family, nextFlavor)[0] || product;
+      openProduct({ ...next, familyKey: family.familyKey, flavors: family.flavors, variants: family.variants }, []);
     });
   });
   const dismiss = () => closeProductDetail(false);
   productDialog.querySelector("#dialog-add").onclick = () => {
     const qty = Math.max(1, Math.min(99, Math.floor(Number(productDialog.querySelector("#dialog-qty")?.value) || 1)));
     const id = picked();
-    const chosen = productsById.get(id) || (Array.isArray(product.variants) ? product.variants.find((item) => item.id === id) : null) || product;
+    const chosen = productsById.get(id) || (Array.isArray(family.variants) ? family.variants.find((item) => item.id === id) : null) || product;
     addProduct(chosen, qty);
     closeProductDetail(false);
   };
+  productDialog.querySelector("#dialog-fav").onclick = () => {
+    const button = productDialog.querySelector("#dialog-fav");
+    const on = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+    button.textContent = on ? "★ Favorited" : "★ Favorite";
+    toggleFavoriteProduct(product, title, on);
+  };
+  productDialog.querySelector("#dialog-always").onclick = () => {
+    const button = productDialog.querySelector("#dialog-always");
+    button.setAttribute("aria-pressed", "true");
+    preferBrandAlways(product);
+  };
   productDialog.querySelector("#dialog-close").onclick = dismiss;
   productDialog.querySelector("#dialog-back").onclick = dismiss;
+}
+
+function savingsSpreadSafe(product) {
+  const offers = Array.isArray(product?.offers) ? product.offers : [];
+  const kroger = offers.find((offer) => !/walmart/i.test(offer.storeName || ""));
+  const walmart = offers.find((offer) => /walmart/i.test(offer.storeName || ""));
+  if (!kroger || !walmart) return null;
+  return { kroger: Number(kroger.price), walmart: Number(walmart.price) };
+}
+
+function toggleFavoriteProduct(product, title, on) {
+  const starred = readStarredUsuals(localStorage).some(
+    (row) => usualKey(row) === usualKey({ catalogId: product.id, name: title, flavor: product.flavorLabel || "", size: product.sizeLabel || product.label || "" })
+  );
+  if (starred !== on) {
+    toggleStarredUsual(localStorage, {
+      name: title,
+      brand: product.brand || "",
+      catalogId: product.id,
+      flavor: product.flavorLabel || "",
+      size: product.sizeLabel || product.label || "",
+    });
+  }
+  paintUsuals();
+}
+
+function preferBrandAlways(product) {
+  try {
+    const profile = getUserProfile(localStorage);
+    const family = product.familyKey || familyFromQuery(`${product.familyName || ""} ${product.name || ""}`);
+    const next = learnPreference(profile, product, { family, locked: true, source: "always", replace: true });
+    saveUserProfile(localStorage, next);
+    toast("We'll prefer this brand next time.");
+  } catch {
+    toast("Saved this brand preference.");
+  }
 }
 
 function openCoverage() {
@@ -6451,7 +6597,12 @@ async function startKroger(storeName, button) {
     const response = await apiFetch("/api/kroger/cart/start", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ items: store.handoff?.items ?? store.items, locationId: store.items?.[0]?.locationId }),
+      body: JSON.stringify({
+        items: store.handoff?.items ?? store.items,
+        locationId: store.items?.[0]?.locationId,
+        zip: currentCatalogZip(),
+        banner: localBanner?.oauth || localBanner?.id,
+      }),
     });
     const raw = await response.text();
     let body = {};
@@ -7389,16 +7540,15 @@ document.addEventListener("click", (event) => {
     }
     return;
   }
-  const inc = target.closest("[data-inc]");
+  const inc = target.closest("[data-inc], [data-quick-add]");
   if (inc) {
-    const id = inc.getAttribute("data-inc");
+    const id = inc.getAttribute("data-inc") || inc.getAttribute("data-quick-add");
     const card = inc.closest(".card");
     const entry = findListEntry(id);
     if (entry) setQuantity(entry.itemId || id, entry.quantity + 1);
-    else if (card) {
-      card.dataset.qty = String(stagedQuantity(card.dataset.qty, 1));
-      const output = card.querySelector("output");
-      if (output) output.textContent = card.dataset.qty;
+    else {
+      const product = productsById.get(id);
+      if (product) addProduct(product, stagedQuantity(card?.dataset.qty || 1, 0));
     }
     return;
   }
@@ -7455,6 +7605,12 @@ document.addEventListener("click", (event) => {
   if (mealIdea) {
     event.preventDefault();
     $("search-form")?.requestSubmit();
+    return;
+  }
+  const suggestAdd = target.closest("[data-suggest-add]");
+  if (suggestAdd) {
+    const item = suggestions[Number(suggestAdd.getAttribute("data-suggest-add"))];
+    if (item) addProduct(item, 1);
     return;
   }
   const suggest = target.closest("[data-suggest]");
@@ -8035,6 +8191,23 @@ $("tab-favorites")?.addEventListener("click", () => {
 });
 $("usuals-toggle")?.addEventListener("click", () => {
   openFavorites();
+});
+$("shop-zip-pill")?.addEventListener("click", () => {
+  document.body.dataset.tab = "account";
+  document.querySelector('#step-bar [data-tab="account"]')?.click();
+});
+$("shop-scan")?.addEventListener("click", () => {
+  importer?.open?.("home");
+  document.getElementById("import-barcode-upc")?.focus();
+});
+$("buy-again-rail")?.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-usual-key]") : null;
+  if (!button) return;
+  const key = button.getAttribute("data-usual-key");
+  const row = readUsuals(localStorage).find((item) => usualKey(item) === key);
+  if (!row) return;
+  setBusy(button, true);
+  void addOneUsual(row).finally(() => setBusy(button, false));
 });
 $("usuals-list")?.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("[data-usual-key]") : null;
@@ -10204,6 +10377,21 @@ function paintStarterLists() {
 
 let usualsOpen = false;
 
+function paintBuyAgain(rows) {
+  const host = $("buy-again");
+  const rail = $("buy-again-rail");
+  if (!host || !rail) return;
+  const items = Array.isArray(rows) ? rows : [];
+  host.hidden = items.length === 0;
+  rail.innerHTML = items
+    .slice(0, 12)
+    .map((row) => {
+      const label = displayProductName(row.name, row.brand) || row.name;
+      return `<button type="button" data-usual-key="${escapeHtml(usualKey(row))}">${escapeHtml(label)}</button>`;
+    })
+    .join("");
+}
+
 function paintUsuals() {
   const block = $("usuals-block");
   const listEl = $("usuals-list");
@@ -10211,7 +10399,8 @@ function paintUsuals() {
   const profile = getUserProfile(localStorage);
   const rows = readStarredUsuals(localStorage).filter((row) => !slotIsExcluded(profile, { label: row.name, search: row.name }));
   const summary = usualsSummary(rows.length);
-  block.hidden = false;
+  block.hidden = rows.length === 0;
+  paintBuyAgain(rows);
   block.dataset.open = "false";
   const toggle = $("usuals-toggle");
   if (toggle) toggle.setAttribute("aria-label", `Your favorites, ${summary.label}`);
@@ -11075,6 +11264,10 @@ async function bootApp() {
   zipEl.value = localStorage.getItem(ZIP_KEY) || "";
   paintZipPlace();
   paintStorePicker();
+  void loadLocalBanner();
+  browseOpen = true;
+  syncBrowse();
+  if (flowStep === "add") void loadPage(true);
   const savedArea = outOfAreaMessage(normalizeZip(zipEl.value));
   if (savedArea) showZipStatus(savedArea, "error");
   syncDrawerMode();

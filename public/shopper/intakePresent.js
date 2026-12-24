@@ -146,14 +146,16 @@ export function basketTeaserHtml(lines, options = {}) {
 export function storeChoiceHtml(names, options = {}) {
   const selected = options.selected instanceof Set ? options.selected : new Set();
   const open = Boolean(options.open);
+  const displayName = typeof options.displayName === "function" ? options.displayName : (name) => name;
   return (names || [])
     .map((name) => {
       const on = open || selected.has(name);
+      const shown = displayName(name) || name;
       const badge = CART_READY.has(name) ? `<span class="cart-ready">Cart ready</span>` : "";
       return `<label class="store-choice">
         <input type="checkbox" data-place-store="${escapeText(name)}" ${on ? "checked" : ""} />
-        <span class="store-mark" data-chain="${escapeText(chainSlug(name))}" aria-hidden="true">${escapeText(storeMonogram(name))}</span>
-        <span class="store-choice-copy"><span class="store-choice-name">${escapeText(name)}</span>${badge}</span>
+        <span class="store-mark" data-chain="${escapeText(chainSlug(name))}" aria-hidden="true">${escapeText(storeMonogram(shown))}</span>
+        <span class="store-choice-copy"><span class="store-choice-name">${escapeText(shown)}</span>${badge}</span>
       </label>`;
     })
     .join("");

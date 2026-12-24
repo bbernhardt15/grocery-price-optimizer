@@ -61,14 +61,14 @@ test("v94 search stays visible, the logo clears it, and the price note is inline
   await expect(page.locator("#app-version")).toContainText("v110");
   await page.locator('#step-bar [data-tab="shop"]').tap();
 
-  await page.locator("#browse-toggle").tap();
+  await page.locator("#search").waitFor();
   const search = page.locator("#search");
   await search.tap();
   await search.fill("Cherry coke");
   const boxes = await page.evaluate(() => {
     const field = document.getElementById("search")?.getBoundingClientRect();
     const bar = document.querySelector(".topbar")?.getBoundingClientRect();
-    const toggle = document.getElementById("browse-toggle")?.getBoundingClientRect();
+    const toggle = document.getElementById("search")?.getBoundingClientRect();
     const note = document.createElement("p");
     note.className = "shop-checking-banner";
     document.body.appendChild(note);
@@ -95,11 +95,11 @@ test("v94 search stays visible, the logo clears it, and the price note is inline
   expect(boxes.fieldTop + boxes.fieldHeight).toBeLessThanOrEqual(844);
   expect(boxes.position).toBe("static");
   expect(boxes.starPosition).toBe("static");
-  expect(boxes.fieldTop).toBeGreaterThanOrEqual(boxes.toggleBottom - 1);
+  expect(boxes.fieldTop).toBeGreaterThanOrEqual(boxes.barBottom - 1);
 
   await page.locator("#brand-home").tap();
   await expect(search).toHaveValue("");
-  await expect(page.locator("#browse-label")).toHaveText("Browse the catalog by aisle");
+  await expect(page.locator("#search")).toBeVisible();
 });
 
 test("v94 review price note does not cover a list row at 390x844", async ({ page }) => {
