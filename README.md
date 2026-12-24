@@ -556,7 +556,7 @@ Use one DSN for the server and the clients. The DSN is public in the browser. Th
 
 Add the variables above to the `grocery_gitter` group. `SENTRY_DSN` is what the native shell bakes in at `cap sync`. `CM_COMMIT` is the release for that build, so the uploaded maps match the WebView bundle and the dSYMs.
 
-`codemagic.yaml` runs `npm run build` before `npm run cap:sync:ios` / `cap:sync:android`. The build uploads JavaScript source maps when the token is set and does not rebuild the bundle during sync, so the baked git sha matches those maps. After the IPA and the AAB it uploads native debug files, and skips that step with a log line when `SENTRY_AUTH_TOKEN` is unset. iOS symbols come from the xcarchive. Android minify is off, so there is often no ProGuard map. The debug-file upload still runs over the Android build outputs when the token is set.
+`codemagic.yaml` runs `npm run build` before `npm run cap:sync:ios` / `cap:sync:android`. Those sync scripts rebuild `public/sentry.js` and the shopper bundles, then bake `CAPACITOR_API_URL`, the git sha, and `SENTRY_DSN` into the native copy of `public/native-config.js`. After the IPA and the AAB it uploads native debug files, and skips that step with a log line when `SENTRY_AUTH_TOKEN` is unset. iOS symbols come from the xcarchive. Android minify is off, so there is often no ProGuard map. The debug-file upload still runs over the Android build outputs when the token is set.
 
 Leave the whole group of Sentry variables unset and both workflows behave as they did before.
 

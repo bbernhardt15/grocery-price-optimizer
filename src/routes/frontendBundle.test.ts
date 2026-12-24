@@ -72,9 +72,11 @@ describe("versioned shopper bundles", () => {
     assert.match(manifest.headers.get("cache-control") || "", /no-cache|no-store/);
 
     for (const missing of [
-      "/bundles/missing.v101.js",
+      "/bundles/missing.v104.js",
       "/bundles/app.v100.js",
-      "/bundles/app.v101.js.map",
+      "/bundles/app.v101.js",
+      "/bundles/app.v102.js",
+      "/bundles/app.v104.js.map",
       "/bundles/",
     ]) {
       const response = await fetch(`${origin}${missing}`);

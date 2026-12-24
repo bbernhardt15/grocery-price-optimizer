@@ -31,7 +31,7 @@ export function aboutMoney(amount) {
   return figure ? `about ${figure}` : "";
 }
 
-export const ESTIMATE_NOTE = "Prices are estimates. Not a receipt.";
+export const ESTIMATE_NOTE = "Prices are estimates, before tax. Not a receipt.";
 
 /**
  * Quiet swap line. Substitutions stay off the catalog tiles.
@@ -97,8 +97,8 @@ export function savingsChangeNote(before, after) {
  */
 export function shelfNote(state) {
   if (!state?.zipOk && state?.weeklyAds) return "Add a ZIP to see this week's ads.";
-  if (state?.demo) return "Sample prices. Not a receipt.";
-  if (state?.weeklyAds) return "Some prices are from this week's ad. Not a receipt.";
+  if (state?.demo) return "Sample prices, before tax. Not a receipt.";
+  if (state?.weeklyAds) return "Some prices are from this week's ad, before tax. Not a receipt.";
   return ESTIMATE_NOTE;
 }
 

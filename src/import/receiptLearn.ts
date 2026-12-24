@@ -2,6 +2,7 @@
  * Learn brand habits from a digital grocery order.
  *
  * Prices stay on the parsed line for this pass and are not a preference.
+ * After a planned trip they can be compared with the plan, line by line.
  * Addresses, loyalty numbers, and order numbers are dropped before a line
  * is kept. Raw receipt text is not stored here.
  */
@@ -460,7 +461,7 @@ export function parseReceiptText(text: string): ReceiptLine[] {
     if (isJunkLine(line)) continue;
     const inline = takeInline(line);
     if (!inline) continue;
-    if (inline.price != null && abbreviated(inline.name)) {
+    if (inline.price != null) {
       commitParts();
       flush();
       items.push({
@@ -649,6 +650,13 @@ export function analyzeReceipt(text: string): ReceiptAnalysis {
   };
 }
 
+function asPrice(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const amount = typeof value === "number" ? value : Number(String(value).replace(/[$,\s]/g, ""));
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  return Math.round(amount * 100) / 100;
+}
+
 function asLine(value: unknown, index: number): ReceiptLine | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Partial<ReceiptLine>;
@@ -665,7 +673,7 @@ function asLine(value: unknown, index: number): ReceiptLine | null {
     size: clean(String(row.size || sized.size)).slice(0, 40),
     quantity: clampQty(Number(row.quantity) || 1),
     upc: normalizeUpc(String(row.upc || "")),
-    price: null,
+    price: asPrice(row.price),
     receipt: Number.isFinite(receipt) && receipt > 0 ? Math.min(99, Math.floor(receipt)) : 1,
     raw: name,
     storeBrand: split.store || isReceiptStoreBrand(split.brand),
@@ -776,5 +784,155 @@ export function learnReceiptLines(input: unknown[]): ReceiptAnalysis {
     learned: inferReceiptPreferences(lines),
     paper,
     paperNote: paper ? PAPER_RECEIPT_NOTE : "",
+  };
+}
+
+export type PlannedTripLine = {
+  name?: string;
+  brand?: string;
+  quantity?: number;
+  upc?: string;
+  price?: number | null;
+  itemTotal?: number | null;
+  priceCents?: number | null;
+};
+
+export type PaidReceiptLine = {
+  name?: string;
+  brand?: string;
+  quantity?: number;
+  upc?: string;
+  price?: number | null;
+};
+
+export type ReceiptPlanMatch = {
+  name: string;
+  plannedQty: number;
+  paidQty: number;
+  plannedCents: number;
+  paidCents: number;
+  varianceCents: number;
+};
+
+export type ReceiptPlanProof = {
+  matchedLines: number;
+  plannedSubtotalCents: number;
+  paidSubtotalCents: number;
+  varianceCents: number;
+  unmatchedPlanned: number;
+  unmatchedPaid: number;
+  unmatchedNote: string;
+  matches: ReceiptPlanMatch[];
+};
+
+function foldMatch(value: string): string {
+  return fold(value)
+    .replace(/\b\d+(?:\.\d+)?\s*(?:fl|oz|lb|lbs|ct|pk|pack|count|ml|g)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function plannedLineCents(line: PlannedTripLine): number | null {
+  const qty = clampQty(Number(line.quantity) || 1);
+  const itemTotal = Number(line.itemTotal);
+  if (Number.isFinite(itemTotal) && itemTotal >= 0) return Math.round(itemTotal * 100);
+  const cents = Number(line.priceCents);
+  if (Number.isFinite(cents) && cents >= 0) return Math.round(cents);
+  const price = Number(line.price);
+  if (Number.isFinite(price) && price >= 0) return Math.round(price * qty * 100);
+  return null;
+}
+
+function paidLineCents(line: PaidReceiptLine): number | null {
+  if (line.price == null) return null;
+  const price = asPrice(line.price);
+  if (price == null) return null;
+  const qty = clampQty(Number(line.quantity) || 1);
+  return Math.round(price * qty * 100);
+}
+
+function plannedKey(line: PlannedTripLine): string {
+  return foldMatch(`${line.brand || ""} ${line.name || ""}`);
+}
+
+function paidKey(line: PaidReceiptLine): string {
+  return foldMatch(`${line.brand || ""} ${line.name || ""}`);
+}
+
+function namesClose(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (left.length < 4 || right.length < 4) return false;
+  return left.includes(right) || right.includes(left);
+}
+
+function unmatchedProofNote(unmatchedPlanned: number, unmatchedPaid: number, missingPaidPrice: number): string {
+  const parts: string[] = [];
+  if (unmatchedPlanned === 1) parts.push("1 planned item was not on the order history");
+  else if (unmatchedPlanned > 1) parts.push(`${unmatchedPlanned} planned items were not on the order history`);
+  if (unmatchedPaid === 1) parts.push("1 order-history item was not on the plan");
+  else if (unmatchedPaid > 1) parts.push(`${unmatchedPaid} order-history items were not on the plan`);
+  if (missingPaidPrice === 1) parts.push("1 matched item had no paid price");
+  else if (missingPaidPrice > 1) parts.push(`${missingPaidPrice} matched items had no paid price`);
+  if (!parts.length) return "";
+  return `${parts.join(". ")}. Those lines are left out of the totals.`;
+}
+
+/**
+ * Compare paid digital-order lines with the planned trip, line by line.
+ * Unmatched lines stay out of the subtotals and are named in the note.
+ */
+export function reconcileReceiptToPlan(planned: PlannedTripLine[], paid: PaidReceiptLine[]): ReceiptPlanProof {
+  const planRows = (Array.isArray(planned) ? planned : []).filter((line) => clean(String(line?.name || "")));
+  const paidRows = (Array.isArray(paid) ? paid : []).filter((line) => clean(String(line?.name || "")));
+  const used = new Set<number>();
+  const matches: ReceiptPlanMatch[] = [];
+  let unmatchedPlanned = 0;
+  let missingPaidPrice = 0;
+
+  for (const plan of planRows) {
+    const planUpc = upcKey(String(plan.upc || ""));
+    const planName = plannedKey(plan);
+    let hit = -1;
+    if (planUpc) {
+      hit = paidRows.findIndex((row, index) => !used.has(index) && upcKey(String(row.upc || "")) === planUpc);
+    }
+    if (hit < 0) {
+      hit = paidRows.findIndex((row, index) => !used.has(index) && namesClose(planName, paidKey(row)));
+    }
+    if (hit < 0) {
+      unmatchedPlanned += 1;
+      continue;
+    }
+    used.add(hit);
+    const paidLine = paidRows[hit];
+    const plannedCents = plannedLineCents(plan);
+    const paidCents = paidLineCents(paidLine);
+    if (plannedCents == null || paidCents == null) {
+      missingPaidPrice += 1;
+      continue;
+    }
+    matches.push({
+      name: clean(String(plan.name || paidLine.name || "Item")).slice(0, 80),
+      plannedQty: clampQty(Number(plan.quantity) || 1),
+      paidQty: clampQty(Number(paidLine.quantity) || 1),
+      plannedCents,
+      paidCents,
+      varianceCents: paidCents - plannedCents,
+    });
+  }
+
+  const unmatchedPaid = paidRows.length - used.size;
+  const plannedSubtotalCents = matches.reduce((sum, row) => sum + row.plannedCents, 0);
+  const paidSubtotalCents = matches.reduce((sum, row) => sum + row.paidCents, 0);
+  return {
+    matchedLines: matches.length,
+    plannedSubtotalCents,
+    paidSubtotalCents,
+    varianceCents: paidSubtotalCents - plannedSubtotalCents,
+    unmatchedPlanned,
+    unmatchedPaid,
+    unmatchedNote: unmatchedProofNote(unmatchedPlanned, unmatchedPaid, missingPaidPrice),
+    matches,
   };
 }

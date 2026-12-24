@@ -38,9 +38,23 @@ export type SavedListWrite = {
   pastTrips?: PastTrip[];
 };
 
-export type PastTripItem = { name: string; quantity: number };
+export type PastTripItem = { name: string; quantity: number; priceCents?: number; upc?: string };
 export type PastTripStore = { storeName: string; totalCents: number; items: PastTripItem[] };
-export type PastTrip = { id: string; at: number; totalCents: number; savedCents: number; stores: PastTripStore[] };
+export type PastTripProof = {
+  matchedLines: number;
+  plannedSubtotalCents: number;
+  paidSubtotalCents: number;
+  varianceCents: number;
+  unmatchedNote: string;
+};
+export type PastTrip = {
+  id: string;
+  at: number;
+  totalCents: number;
+  savedCents: number;
+  stores: PastTripStore[];
+  proof?: PastTripProof;
+};
 
 export type PublicSavedList = {
   listId: string;
@@ -121,6 +135,21 @@ export function parseSavedCoupon(value: unknown): SavedCoupon | null {
   };
 }
 
+function parseTripProof(value: unknown): PastTripProof | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const row = value as Record<string, unknown>;
+  const matchedLines = typeof row.matchedLines === "number" && Number.isFinite(row.matchedLines) ? Math.max(0, Math.floor(row.matchedLines)) : 0;
+  const plannedSubtotalCents = typeof row.plannedSubtotalCents === "number" && Number.isFinite(row.plannedSubtotalCents) ? Math.round(row.plannedSubtotalCents) : 0;
+  const paidSubtotalCents = typeof row.paidSubtotalCents === "number" && Number.isFinite(row.paidSubtotalCents) ? Math.round(row.paidSubtotalCents) : 0;
+  const varianceCents =
+    typeof row.varianceCents === "number" && Number.isFinite(row.varianceCents)
+      ? Math.round(row.varianceCents)
+      : paidSubtotalCents - plannedSubtotalCents;
+  const unmatchedNote = cleanText(row.unmatchedNote, 240);
+  if (!(matchedLines > 0) && !unmatchedNote && !(plannedSubtotalCents > 0) && !(paidSubtotalCents > 0)) return undefined;
+  return { matchedLines, plannedSubtotalCents, paidSubtotalCents, varianceCents, unmatchedNote };
+}
+
 export function parsePastTrips(value: unknown): PastTrip[] | undefined {
   if (value == null) return undefined;
   if (!Array.isArray(value)) return [];
@@ -146,7 +175,13 @@ export function parsePastTrips(value: unknown): PastTrip[] | undefined {
             const name = cleanText(item.name, 80);
             if (!name) continue;
             const quantity = typeof item.quantity === "number" && item.quantity > 0 ? Math.min(99, Math.floor(item.quantity)) : 1;
-            items.push({ name, quantity });
+            const next: PastTripItem = { name, quantity };
+            if (typeof item.priceCents === "number" && Number.isFinite(item.priceCents) && item.priceCents >= 0) {
+              next.priceCents = Math.round(item.priceCents);
+            }
+            const upc = typeof item.upc === "string" ? item.upc.replace(/\D/g, "").slice(0, 14) : "";
+            if (upc.length >= 8) next.upc = upc;
+            items.push(next);
           }
         }
         const totalCents = typeof store.totalCents === "number" && store.totalCents > 0 ? Math.round(store.totalCents) : 0;
@@ -156,7 +191,8 @@ export function parsePastTrips(value: unknown): PastTrip[] | undefined {
     const totalCents = typeof row.totalCents === "number" && row.totalCents > 0 ? Math.round(row.totalCents) : stores.reduce((sum, store) => sum + store.totalCents, 0);
     const savedCents = typeof row.savedCents === "number" && row.savedCents > 0 ? Math.round(row.savedCents) : 0;
     if (!stores.length && !(totalCents > 0)) continue;
-    trips.push({ id, at, totalCents, savedCents, stores });
+    const proof = parseTripProof(row.proof);
+    trips.push(proof ? { id, at, totalCents, savedCents, stores, proof } : { id, at, totalCents, savedCents, stores });
   }
   return trips;
 }
