@@ -1262,6 +1262,50 @@ describe("PR 134 shaker regression", () => {
     );
   });
 
+  it("keeps filled salt and pepper shakers in pantry and empty tableware sets out of scope", () => {
+    const tableware = [
+      "Stainless Steel Salt and Pepper Shaker Set",
+      "Glass Salt & Pepper Shaker Set",
+      "Ceramic Salt and Pepper Shakers",
+      "Wooden Salt and Pepper Shaker",
+      "Salt and Pepper Shaker Set",
+      "Salt and Pepper Shaker Holder",
+    ];
+    for (const name of tableware) {
+      for (const categories of [undefined, ["Pantry"]] as Array<string[] | undefined>) {
+        const mapped = mapToDepartment(categories, name);
+        const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+        assert.equal(
+          outside,
+          true,
+          `${categories?.join("/") ?? ""} ${name} → ${mapped.departmentId} ${mapped.reason}`
+        );
+      }
+    }
+
+    for (const name of ["McCormick Salt & Pepper Shaker", "Red Pepper Flake Shaker"]) {
+      const mapped = mapToDepartment(["Pantry"], name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, false, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapped.departmentId, "pantry", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.notEqual(mapped.reason, "name:feeding-gear→other", name);
+    }
+
+    assert.equal(
+      mapToDepartment(["Pantry"], "Kroger® Pure Ground Black Pepper Shaker").departmentId,
+      "pantry"
+    );
+    assert.equal(
+      mapToDepartment(["Pantry"], "Simple Truth Organic® Ground Black Pepper Shaker").departmentId,
+      "pantry"
+    );
+    assert.equal(
+      mapToDepartment(["Meat & Seafood"], "KG Salt Free Steak Seasoning Blend Shaker, 5.8 oz , 2 Pack + Bonus")
+        .departmentId,
+      "meat-seafood"
+    );
+  });
+
   it("still rescues the PR 134 nutritional drinks, baby snacks, and Honey Pineapple", () => {
     assert.equal(
       mapToDepartment(
