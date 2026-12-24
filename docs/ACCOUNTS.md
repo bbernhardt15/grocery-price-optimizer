@@ -48,7 +48,7 @@ Do not set `AUTH_ALLOW_TEST_TOKENS`. It is only for the test suite. If it is `1`
 Apple setup:
 
 1. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), open the App ID `app.grocerygitter` and enable **Sign in with Apple**.
-2. Create a Services ID, for example `app.grocerygitter.service`. Enable Sign in with Apple. Register the return URL `https://<your-railway-domain>/api/auth/apple/callback` and the domain of that host.
+2. Create a Services ID, for example `app.grocerygitter.service`. Enable Sign in with Apple. Register the return URL `https://www.grocerygitter.org/api/auth/apple/callback` and the domain `www.grocerygitter.org`. Railway fallback: `https://grocery-price-optimizer-production.up.railway.app/api/auth/apple/callback`.
 3. Create a Sign in with Apple key, download the `.p8` once, and note the Key ID.
 4. Put `APPLE_CLIENT_ID` on Railway. Add the team id, key id, and private key if you want code exchange. The redirect flow verifies the identity token Apple posts back and works with only `APPLE_CLIENT_ID` plus `AUTH_SECRET`.
 
@@ -64,7 +64,7 @@ The website uses Apple's JS popup when `APPLE_CLIENT_ID` is set. The iOS shell u
 
 Google setup:
 
-1. In Google Cloud, create an OAuth client of type **Web**. Authorized redirect URI: `https://<your-railway-domain>/api/auth/google/callback`. Authorized JavaScript origin: that same origin.
+1. In Google Cloud, create an OAuth client of type **Web**. Authorized redirect URI: `https://www.grocerygitter.org/api/auth/google/callback`. Authorized JavaScript origin: `https://www.grocerygitter.org`. Railway fallback: `https://grocery-price-optimizer-production.up.railway.app`.
 2. Create an **iOS** client with bundle id `app.grocerygitter` and an **Android** client with package `app.grocerygitter` and your signing certificate, if the native shells request tokens themselves.
 3. On the OAuth consent screen, add the scopes `openid`, `email`, and `profile`.
 
@@ -77,8 +77,8 @@ The installed app uses `Capacitor.Plugins.GoogleAuth` when that plugin is presen
 | Variable | Purpose |
 | --- | --- |
 | `RESEND_API_KEY` | [Resend](https://resend.com) API key. The only email provider wired up today. |
-| `AUTH_EMAIL_FROM` | From address Resend has verified, for example `Grocery Gitter <sign-in@grocerygitter.app>`. |
-| `APP_PUBLIC_URL` | Optional. Origin used in the link, with no trailing slash. Defaults to the request's forwarded host. Set this on Railway so the link is the public `https` origin. |
+| `AUTH_EMAIL_FROM` | From address Resend has verified, for example `Grocery Gitter <sign-in@notify.grocerygitter.org>` after that domain is verified. |
+| `APP_PUBLIC_URL` | Optional. Origin used in the link, with no trailing slash. Set this on Railway to `https://www.grocerygitter.org`. Defaults to the request's forwarded host. |
 
 `POST /api/auth/email/start` sends one link. It works once and expires in 20 minutes. The same response is returned whether or not that address already has an account. Five emails per address per hour.
 

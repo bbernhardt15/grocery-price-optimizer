@@ -363,7 +363,16 @@ router.get("/admin/catalog/deactivate-out-of-scope", async (req: Request, res: R
     return;
   }
   try {
-    res.json(await deactivateOutOfScopeCatalog(false));
+    const reason = typeof req.query.reason === "string" ? req.query.reason : undefined;
+    const department = typeof req.query.department === "string" ? req.query.department : undefined;
+    const sampleLimit = req.query.sampleLimit;
+    res.json(
+      await deactivateOutOfScopeCatalog(false, {
+        reason,
+        department,
+        sampleLimit: sampleLimit === undefined ? undefined : Number(sampleLimit),
+      })
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: message });

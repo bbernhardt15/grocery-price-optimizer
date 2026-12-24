@@ -2831,7 +2831,7 @@ describe("catalog ingestion", () => {
       status: "running",
       checkpoint: {
         phase: "categories",
-        taxonomyVersion: 9,
+        taxonomyVersion: 10,
         categories: [{ id: "auto-clean", name: "Automotive Cleaners", path: "Auto & Tires/Automotive Cleaners", departmentId: "household" }],
         index: 0,
         nextPage: null,

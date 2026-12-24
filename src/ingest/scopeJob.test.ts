@@ -6,10 +6,24 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import app from "../app";
 import { isGroceryUpc } from "../catalog/normalize";
-import { deactivateOutOfScopeCatalog } from "./maintenance";
+import { deactivateOutOfScopeCatalog, scopeSampleLimit } from "./maintenance";
 import { finishLookups, krogerLookupBlock, matchProgress, nextKrogerLookups } from "./crossLookup";
 import { CatalogMaster, CatalogMatchDay, CatalogOffer } from "./models";
 import { readStoredRecords } from "./readStore";
+
+describe("scope sample limit", () => {
+  it("treats a non-positive sampleLimit as the default of 20", () => {
+    assert.equal(scopeSampleLimit(0), 20);
+    assert.equal(scopeSampleLimit(-4), 20);
+    assert.equal(scopeSampleLimit("0"), 20);
+    assert.equal(scopeSampleLimit(Number.NaN), 20);
+    assert.equal(scopeSampleLimit(undefined), 20);
+    assert.equal(scopeSampleLimit(1), 1);
+    assert.equal(scopeSampleLimit(5), 5);
+    assert.equal(scopeSampleLimit(100), 100);
+    assert.equal(scopeSampleLimit(250), 100);
+  });
+});
 
 describe("deactivate out-of-scope catalog", () => {
   let memory: MongoMemoryServer;
@@ -177,9 +191,30 @@ describe("deactivate out-of-scope catalog", () => {
       headers: { authorization: "Bearer secret-token" },
     });
     assert.equal(dry.status, 200);
-    const dryBody = (await dry.json()) as { dryRun: boolean; apply: boolean; byDepartment: Record<string, { inScope: number }> };
+    const dryBody = (await dry.json()) as {
+      dryRun: boolean;
+      apply: boolean;
+      sample: Array<{ departmentId: string; reason: string }>;
+      byDepartment: Record<string, { inScope: number }>;
+    };
     assert.equal(dryBody.dryRun, true);
     assert.equal(dryBody.apply, false);
+    assert.ok(dryBody.sample.length <= 20);
+    const filtered = await fetch(
+      `${origin}/api/admin/catalog/deactivate-out-of-scope?department=deli&reason=appliance-delivery&sampleLimit=5`,
+      { headers: { authorization: "Bearer secret-token" } }
+    );
+    assert.equal(filtered.status, 200);
+    const filteredBody = (await filtered.json()) as {
+      dryRun: boolean;
+      examined: number;
+      sample: Array<{ key: string; departmentId: string; reason: string }>;
+    };
+    assert.equal(filteredBody.dryRun, true);
+    assert.ok(filteredBody.sample.length <= 5);
+    assert.ok(filteredBody.sample.every((row) => row.departmentId === "deli"));
+    assert.ok(filteredBody.sample.every((row) => /appliance-delivery/.test(row.reason)));
+    assert.ok(filteredBody.sample.some((row) => row.key === "scope-delivery"));
     const before = (await CatalogMaster.findOne({ key: "scope-milk" }))?.status;
     const posted = await fetch(`${origin}/api/admin/catalog/deactivate-out-of-scope`, {
       method: "POST",

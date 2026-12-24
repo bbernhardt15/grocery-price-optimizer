@@ -2,7 +2,7 @@
 
 Grocery Gitter can take a private group of testers before a public launch. The invite gate, feedback box, and counters below are the tools for that. `/privacy` and `/terms` are filled in [PR #117](https://github.com/bbernhardt15/grocery-price-optimizer/pull/117) with operator `FIVE:25 ENTERPRISES, LLC`, mailing address `6809 Main St #1106, Cincinnati, OH 45244`, contact `support@grocerygitter.org`, and Ohio governing law. Those pages are filled in for launch. Filling them does not claim attorney review.
 
-Until `grocerygitter.org` DNS and SSL are verified, testers and store reviewers should use the live Railway origin `https://grocery-price-optimizer-production.up.railway.app` (`/privacy`, `/terms`, and the API). After verification, the public site is `https://www.grocerygitter.org`. Store listing copy and console steps are in [STORE_SUBMISSION_KIT.md](STORE_SUBMISSION_KIT.md).
+The public site is `https://www.grocerygitter.org` (`/privacy`, `/terms`). Railway fallback if the custom domain is unreachable: `https://grocery-price-optimizer-production.up.railway.app`. Native API calls and Kroger’s OAuth callback stay on that Railway origin. Store listing copy and console steps are in [STORE_SUBMISSION_KIT.md](STORE_SUBMISSION_KIT.md).
 
 ## Invite testers
 

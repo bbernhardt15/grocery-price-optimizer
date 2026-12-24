@@ -46,6 +46,18 @@ describe("v95 aisle strays", () => {
     assert.equal(browseDepartment(["Beverages"], "Coffee Machine", "beverages"), "other");
     assert.equal(isCoffeeHardwareName("Green Mountain K-Cup Pods"), false);
     assert.equal(browseDepartment(["Beverages"], "Green Mountain K-Cup Pods", "beverages"), "beverages");
+    assert.equal(
+      isCoffeeHardwareName("Starbucks Medium Roast K-Cup Coffee Pods, Colombia For Keurig Brewers, 10 Count (Pack Of 6)"),
+      false
+    );
+    assert.equal(
+      browseDepartment(
+        ["Beverages"],
+        "Starbucks Medium Roast K-Cup Coffee Pods, Colombia For Keurig Brewers, 10 Count (Pack Of 6)",
+        "beverages"
+      ),
+      "beverages"
+    );
     assert.equal(isCoffeeHardwareName("Keurig K-Cup Coffee Maker"), true);
     assert.equal(browseDepartment(["Beverages"], "Keurig K-Cup Coffee Maker", "beverages"), "other");
     assert.equal(browseDepartment(["Beverages"], "K-Cup Brewer", "beverages"), "other");

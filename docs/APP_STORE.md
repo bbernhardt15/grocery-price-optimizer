@@ -2,17 +2,17 @@
 
 Grocery Gitter’s iOS and Android shells are ready to archive. This file is the list of what is already in the repo, and what you still do on a Mac and in the store consoles. The repo does not submit either store.
 
-Public pages. `/privacy` and `/terms` are filled in [PR #117](https://github.com/bbernhardt15/grocery-price-optimizer/pull/117) with the approved operator `FIVE:25 ENTERPRISES, LLC`, mailing address `6809 Main St #1106, Cincinnati, OH 45244`, contact `support@grocerygitter.org`, and Ohio governing law. Those pages are filled in for launch. Merge PR #117 before you paste the URLs into a store listing.
+Public pages. `/privacy` and `/terms` are filled in with the approved operator `FIVE:25 ENTERPRISES, LLC`, mailing address `6809 Main St #1106, Cincinnati, OH 45244`, contact `support@grocerygitter.org`, and Ohio governing law. Those pages are live for launch.
 
-Custom domain `grocerygitter.org` / `www.grocerygitter.org` is being attached on Railway. Use the `www` URLs in the store consoles only after DNS and SSL are verified live. Until then, the Railway fallback is the live origin:
+Production custom domain: `https://www.grocerygitter.org`. Paste these URLs into App Store Connect and Play Console:
 
-| Page | Pending custom domain | Live Railway fallback |
-| --- | --- | --- |
-| Home / Support | `https://www.grocerygitter.org/` | `https://grocery-price-optimizer-production.up.railway.app/` |
-| Privacy | `https://www.grocerygitter.org/privacy` | `https://grocery-price-optimizer-production.up.railway.app/privacy` |
-| Terms | `https://www.grocerygitter.org/terms` | `https://grocery-price-optimizer-production.up.railway.app/terms` |
+| Page | Store URL |
+| --- | --- |
+| Home / Support | `https://www.grocerygitter.org/` |
+| Privacy | `https://www.grocerygitter.org/privacy` |
+| Terms | `https://www.grocerygitter.org/terms` |
 
-The native shells still default the API origin to `https://grocery-price-optimizer-production.up.railway.app` (`public/native-shell.js` and `CAPACITOR_API_URL` in `codemagic.yaml`). Do not switch that bake to the custom domain until DNS and SSL are verified. Copy-paste listing fields, privacy worksheets, and the console checklist are in [STORE_SUBMISSION_KIT.md](STORE_SUBMISSION_KIT.md).
+Railway fallback, if the custom domain is unreachable: `https://grocery-price-optimizer-production.up.railway.app/` (`/privacy`, `/terms`). The native shells still default the API origin to that Railway host (`public/native-shell.js`). Leave `CAPACITOR_API_URL` on the Railway origin until Kroger’s registered redirect URI moves, because the shopper Kroger cookie is set on that callback host. Kroger’s OAuth callback stays `https://grocery-price-optimizer-production.up.railway.app/api/kroger/oauth/callback`. Copy-paste listing fields, privacy worksheets, and the console checklist are in [STORE_SUBMISSION_KIT.md](STORE_SUBMISSION_KIT.md).
 
 ## Identifiers and versions
 
@@ -145,7 +145,7 @@ Data Not Linked to You:
 | Diagnostics → Other Diagnostic Data | Yes | Host request logs (IP, time, path), if you can read them. App Functionality. Separate from Sentry |
 | Advertising Data | No | |
 
-Privacy Policy URL: `https://www.grocerygitter.org/privacy` after DNS and SSL are verified; until then use `https://grocery-price-optimizer-production.up.railway.app/privacy`. Support URL: the same site’s home page (`https://www.grocerygitter.org/` or the Railway fallback). Marketing URL can be the same home page. Contact email: `support@grocerygitter.org`. Operator: `FIVE:25 ENTERPRISES, LLC`, `6809 Main St #1106, Cincinnati, OH 45244`.
+Privacy Policy URL: `https://www.grocerygitter.org/privacy`. Support URL: `https://www.grocerygitter.org/`. Marketing URL can be the same home page. Railway fallback if the custom domain is unreachable: `https://grocery-price-optimizer-production.up.railway.app/privacy` and the Railway home page. Contact email: `support@grocerygitter.org`. Operator: `FIVE:25 ENTERPRISES, LLC`, `6809 Main St #1106, Cincinnati, OH 45244`.
 
 Age rating: no ads, no unrestricted web view of arbitrary sites beyond the store links, no gambling. There is user-to-user sharing of a grocery list through a link the shopper sends, including an optional display name. You still click through Apple’s questionnaire. The app is a shopping tool for adults.
 
@@ -187,7 +187,7 @@ npm install
 npm run cap:sync
 ```
 
-Leave `CAPACITOR_SERVER_URL` unset so the WebView bundles `public/` and calls the HTTPS API. Confirm Kroger’s registered redirect URI is still the Railway `https://…/api/kroger/oauth/callback`, not an app URL scheme.
+Leave `CAPACITOR_SERVER_URL` unset so the WebView bundles `public/` and calls the HTTPS API. Confirm Kroger’s registered redirect URI is still `https://grocery-price-optimizer-production.up.railway.app/api/kroger/oauth/callback`, not an app URL scheme. `npm run cap:sync`, `cap:sync:ios`, and `cap:sync:android` all rebuild `public/sentry.js` and the shopper bundles before copying `public/` into the native projects.
 
 ### iOS, on a Mac
 
@@ -201,7 +201,7 @@ Leave `CAPACITOR_SERVER_URL` unset so the WebView bundles `public/` and calls th
 6. Choose Any iOS Device (arm64), then Product → Archive.
 7. In the Organizer, Distribute App → App Store Connect → Upload.
 8. In App Store Connect, attach the build, paste the privacy URL, add the screenshots above, and enter the nutrition labels from this file.
-9. Submit for review when `/privacy` and `/terms` from PR #117 are live on the URL you paste into App Store Connect. Prefer `https://www.grocerygitter.org/privacy` after DNS and SSL are verified; until then use the Railway fallback.
+9. Submit for review with `/privacy` and `/terms` live at `https://www.grocerygitter.org/privacy` and `https://www.grocerygitter.org/terms`.
 
 A paid developer account is not required to run the simulator. It is required for this upload.
 
@@ -240,3 +240,57 @@ The file to upload is `android/app/build/outputs/bundle/release/app-release.aab`
 5. In Play Console, create a release (internal testing first is the sensible first stop), upload the AAB, and finish Data safety, content rating, the privacy policy URL, the feature graphic, and the screenshots.
 
 Enroll the upload key’s certificate in Play App Signing when the console asks. You keep the upload keystore. Google keeps the key shoppers’ devices actually verify. If you lose the upload keystore, you reset it with Play Console; you do not ship a new application id.
+
+## Native launch checklist
+
+What the repo already has, and what still needs a dashboard or a secret only Brandon can paste.
+
+Already in the repo:
+
+- Optional Sign in with Apple, Google, and email magic link. All stay off until `AUTH_SECRET` and a provider are set. Guideline 4.8 is covered in the shopper UI: Settings offers Sign in with Apple whenever accounts are on.
+- Account deletion (Guideline 5.1.1(v)): Settings → **Delete my data** / **Delete my account and data**, type `DELETE`. Signed-in deletion removes the Grocery Gitter account. It does not cancel an App Store or Play subscription.
+- RevenueCat Capacitor plugin `@revenuecat/purchases-capacitor`. Billing stays fail-open (`enforced: false`) until `REVENUECAT_WEBHOOK_SECRET` is set.
+- Env-gated Universal Links / App Links files: `GET /.well-known/apple-app-site-association` and `GET /.well-known/assetlinks.json`. Both return 404 until `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` are set. When set, they publish JSON for `app.grocerygitter`.
+- iOS has no Associated Domains entitlement yet. Android has no App Links intent filter yet. Add those in Xcode / `AndroidManifest.xml` after the association files return 200. Do not invent a Team ID or SHA-256 fingerprint.
+
+Native plugins that are **not** installed (do not add them on Linux CI until a Codemagic/Xcode sync is verified green):
+
+- `@capacitor-community/apple-sign-in` — `public/app.js` uses `Capacitor.Plugins.SignInWithApple` when present, otherwise `/api/auth/apple/start`.
+- A Google Auth Capacitor plugin — same fallback to `/api/auth/google/start` or Google Identity Services.
+
+RevenueCat project already created (do not use HangAbout):
+
+| | Id |
+| --- | --- |
+| Project | `proj6629c6e9` (Grocery Gitter) |
+| iOS app | `app02311cc697` (`app.grocerygitter`) |
+| Android app | `appc33eaf6533` (`app.grocerygitter`) |
+| Entitlement | none yet. Create identifier `pro` |
+| Offering | none yet |
+
+Resend sender domain `notify.grocerygitter.org` exists and is still **pending** DNS. Support mail stays `support@grocerygitter.org`.
+
+Railway **web** service vars still unset (production currently has none of these). Leave billing `enforced` off until the webhook secret is set:
+
+| Variable | Needed for |
+| --- | --- |
+| `AUTH_SECRET` | Any sign-in |
+| `APPLE_CLIENT_ID` | Sign in with Apple |
+| `APPLE_BUNDLE_ID` | Optional. Defaults to `app.grocerygitter` |
+| `APPLE_TEAM_ID` | Apple code exchange **and** the App Site Association file |
+| `APPLE_KEY_ID` | Apple code exchange, only if the identity token is missing |
+| `APPLE_PRIVATE_KEY` | Same as `APPLE_KEY_ID` |
+| `GOOGLE_CLIENT_ID` | Google sign-in |
+| `GOOGLE_WEB_CLIENT_ID` | Optional |
+| `GOOGLE_CLIENT_SECRET` | Google redirect flow |
+| `RESEND_API_KEY` | Email magic link |
+| `AUTH_EMAIL_FROM` | Verified From, for example `Grocery Gitter <sign-in@notify.grocerygitter.org>` after the domain verifies |
+| `APP_PUBLIC_URL` | `https://www.grocerygitter.org` |
+| `REVENUECAT_IOS_API_KEY` | Public iOS SDK key (`appl_…`) |
+| `REVENUECAT_ANDROID_API_KEY` | Public Android SDK key (`goog_…`) |
+| `REVENUECAT_SECRET_API_KEY` | Optional refresh after purchase |
+| `REVENUECAT_WEBHOOK_SECRET` | Billing switch. Leave unset until products and the webhook are live |
+| `REVENUECAT_ENTITLEMENT_ID` | Optional. Defaults to `pro` |
+| `ANDROID_SHA256_CERT_FINGERPRINTS` | Comma-separated Play / upload cert SHA-256 fingerprints for `assetlinks.json` |
+
+Do not set `AUTH_ALLOW_TEST_TOKENS` on Railway. Do not change `KROGER_REDIRECT_URI`.

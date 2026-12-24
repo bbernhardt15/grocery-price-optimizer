@@ -480,6 +480,32 @@ export type ScopeJobResult = {
   krogerQueue: KrogerQueueSweep;
 };
 
+export type ScopeSampleOptions = {
+  reason?: string;
+  department?: string;
+  sampleLimit?: number;
+};
+
+const DEFAULT_SCOPE_SAMPLE = 20;
+const MAX_SCOPE_SAMPLE = 100;
+
+export function scopeSampleLimit(raw: unknown): number {
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_SCOPE_SAMPLE;
+  return Math.max(1, Math.min(MAX_SCOPE_SAMPLE, Math.floor(value)));
+}
+
+function sampleMatches(
+  row: { departmentId: string; reason: string },
+  options: ScopeSampleOptions | undefined
+): boolean {
+  const department = options?.department?.trim().toLowerCase();
+  if (department && row.departmentId !== department) return false;
+  const reason = options?.reason?.trim().toLowerCase();
+  if (reason && !row.reason.toLowerCase().includes(reason)) return false;
+  return true;
+}
+
 function bumpScope(table: Record<string, ScopeJobDepartment>, departmentId: string, field: "inScope" | "outOfScope"): void {
   const id = departmentId || "unknown";
   const row = table[id] ?? { inScope: 0, outOfScope: 0 };
@@ -493,9 +519,13 @@ function bumpScope(table: Record<string, ScopeJobDepartment>, departmentId: stri
  * discontinues the master and its offers (soft; rows stay in the database)
  * and retires ineligible Kroger lookup rows. Pass apply true only on purpose.
  */
-export async function deactivateOutOfScopeCatalog(apply: boolean): Promise<ScopeJobResult> {
+export async function deactivateOutOfScopeCatalog(
+  apply: boolean,
+  sampleOptions?: ScopeSampleOptions
+): Promise<ScopeJobResult> {
   const byDepartment: Record<string, ScopeJobDepartment> = {};
   const sample: ScopeJobResult["sample"] = [];
+  const sampleLimit = scopeSampleLimit(sampleOptions?.sampleLimit ?? DEFAULT_SCOPE_SAMPLE);
   const outKeys: string[] = [];
   let examined = 0;
   let inScope = 0;
@@ -522,13 +552,14 @@ export async function deactivateOutOfScopeCatalog(apply: boolean): Promise<Scope
       outOfScope += 1;
       bumpScope(byDepartment, stored, "outOfScope");
       outKeys.push(row.key);
-      if (sample.length < 20) {
-        sample.push({
-          key: row.key,
-          name: row.name,
-          departmentId: stored,
-          reason: mapped.reason ?? "other",
-        });
+      const sampleRow = {
+        key: row.key,
+        name: row.name,
+        departmentId: stored,
+        reason: mapped.reason ?? "other",
+      };
+      if (sample.length < sampleLimit && sampleMatches(sampleRow, sampleOptions)) {
+        sample.push(sampleRow);
       }
     }
     if (rows.length < 400) break;

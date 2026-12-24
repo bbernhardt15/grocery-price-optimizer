@@ -24,6 +24,7 @@ import deleteMyDataRouter from "./routes/deleteMyData";
 import importListRouter from "./routes/importList";
 import betaRouter from "./routes/beta";
 import { enforceBetaInvite } from "./beta/gate";
+import { androidAssetLinks, appleAppSiteAssociation } from "./wellKnown";
 import { IMPORT_MESSAGES } from "./import/messages";
 import { recordedTestPushTitles, sendTestPush } from "./alerts/push";
 import { BROWSE_CONCURRENCY, beginRequest, endRequest, ingestShouldWait, loopSnapshot, noteClientClosed, rejectBrowse } from "./runtime/loopGuard";
@@ -118,7 +119,7 @@ app.get("/api", (_req, res) => {
       "POST /api/admin/catalog/match-cooldowns":
         'Dry run unless the body is { "apply": true, "confirm": "clear-match-cooldowns", "store": "kroger" }. One apply at a time, throttled, 409 if one is already running. Does not run on deploy.',
       "GET /api/admin/catalog/deactivate-out-of-scope":
-        "Dry run. Counts products outside grocery-store scope by the department they are stored in, plus a sample and how the Kroger lookup queue would be re-prioritized. Writes nothing.",
+        "Dry run. Counts products outside grocery-store scope by the department they are stored in, plus a sample and how the Kroger lookup queue would be re-prioritized. Optional ?reason=, ?department=, and ?sampleLimit= (default 20, max 100) filter the sample only. Writes nothing.",
       "POST /api/admin/catalog/deactivate-out-of-scope":
         'Dry run unless the body is { "apply": true }. Apply sets outOfScope and discontinues those masters and offers (search, plans, and counts skip them) and retires ineligible Kroger lookups. Nothing is hard-deleted.',
       "POST /api/admin/catalog/exclude-nongrocery-refresh":
@@ -265,6 +266,42 @@ app.use("/api", betaRouter);
 app.get(["/privacy", "/privacy/", "/terms", "/terms/"], (req, res) => {
   const file = req.path.startsWith("/terms") ? "terms.html" : "privacy.html";
   res.sendFile(path.join(publicDir, file));
+});
+
+function sendWellKnownMissing(res: express.Response): void {
+  res.writeHead(404, {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Content-Type": "text/plain",
+  });
+  res.end("Not found");
+}
+
+function sendWellKnownJson(res: express.Response, body: unknown): void {
+  res.writeHead(200, {
+    "Cache-Control": "no-cache",
+    "Content-Type": "application/json",
+  });
+  res.end(JSON.stringify(body));
+}
+
+function sendAppleAppSiteAssociation(_req: express.Request, res: express.Response): void {
+  const body = appleAppSiteAssociation();
+  if (!body) {
+    sendWellKnownMissing(res);
+    return;
+  }
+  sendWellKnownJson(res, body);
+}
+
+app.get(["/.well-known/apple-app-site-association", "/apple-app-site-association"], sendAppleAppSiteAssociation);
+
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  const body = androidAssetLinks();
+  if (!body) {
+    sendWellKnownMissing(res);
+    return;
+  }
+  sendWellKnownJson(res, body);
 });
 
 app.get(["/", "/index.html"], (_req, res) => {
