@@ -113,12 +113,13 @@ body[data-step="plan"] .savings-card {
 }
 .review-store-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
   margin: 0;
-  white-space: nowrap;
   font-weight: 750;
 }
+.review-store-meta .before-tax { font-weight: 600; }
 .review-store-main { display: flex; flex-direction: column; gap: 8px; }
 .missing-kicker {
   margin: 12px 0 0;

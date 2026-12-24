@@ -39,10 +39,12 @@ export function withCheckoutLabel(actionHtml, label) {
 }
 
 /**
- * @param {{ name: string, countLabel: string, total?: string, markHtml?: string, actionHtml: string, itemsHtml: string, couponsHtml?: string, swapsHtml?: string }} card
+ * @param {{ name: string, countLabel: string, total?: string, markHtml?: string, actionHtml: string, itemsHtml: string, couponsHtml?: string, swapsHtml?: string, extraHtml?: string }} card
  */
 export function reviewStoreCardHtml(card) {
-  const total = card.total ? `<strong>${escapeText(card.total)}</strong>` : "";
+  const total = card.total
+    ? `<strong>${escapeText(card.total)}</strong><span class="before-tax">before tax</span>`
+    : "";
   const minHeight = Math.max(0, Math.floor(Number(card.minHeight) || 0));
   const style = minHeight ? ` style="min-height:${minHeight}px"` : "";
   return `<article class="calm-store review-store" data-store="${escapeText(card.name)}"${style}>
@@ -52,6 +54,7 @@ export function reviewStoreCardHtml(card) {
       ${card.retryHtml || ""}
       <p class="review-store-meta"><span>${escapeText(card.countLabel)}</span>${total}</p>
     </header>
+    ${card.extraHtml || ""}
     <div class="review-store-main">
       <details class="store-fold">
         <summary>Items in this cart</summary>

@@ -2565,6 +2565,32 @@ body[data-browse="open"] #shelf-entry { display: none !important; }
   background: var(--surface); color: var(--ink); font: inherit; padding: 6px 8px;
 }
 .layout-note { margin: 4px 0 8px; color: var(--muted); }
+.loyalty-estimate, .order-minimum { margin: 8px 0; }
+.loyalty-estimate summary, .order-minimum summary {
+  min-height: 44px; cursor: pointer; font-weight: 700; color: var(--ink);
+}
+.loyalty-field {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin-top: 8px; color: var(--ink);
+}
+.loyalty-field input {
+  width: 6.5rem; min-height: 44px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; padding: 6px 8px;
+}
+#order-min-note { width: min(100%, 18rem); }
+.your-estimate {
+  display: flex; flex-direction: column; gap: 4px; margin: 8px 0;
+  padding: 10px 12px; border-radius: 14px;
+  background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink);
+}
+.your-estimate p, .your-estimate-line, .order-min-note, .order-min-warn { margin: 0; }
+.your-estimate-kicker { font-weight: 750; }
+.your-estimate-line { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.order-min-note { margin: 8px 0; color: var(--muted); }
+.order-min-warn {
+  margin: 8px 0 0; padding: 8px 10px; border-radius: 12px;
+  background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink);
+}
 
 /* Phone test ten: handoff sheets scroll inside themselves. The page keeps rubber-banding. */
 html:has(body[data-handoff-sheet="open"]) {

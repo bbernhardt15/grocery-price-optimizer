@@ -328,6 +328,8 @@ describe("review store cards", () => {
     assert.ok(detailsEnd > 0);
     assert.ok(button > detailsEnd);
     assert.match(html, /16 items/);
+    assert.match(html, /\$40\.00/);
+    assert.match(html, /before tax/);
     assert.match(html, /Check Kroger coupons/);
     const walmart = withCheckoutLabel(
       `<button type="button">Open in Walmart cart</button>`,
