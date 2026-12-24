@@ -1264,6 +1264,9 @@ describe("PR 134 shaker regression", () => {
 
   it("keeps filled salt and pepper shakers in pantry and empty tableware sets out of scope", () => {
     const tableware = [
+      "Stainless Steel McCormick Salt and Pepper Shaker Set",
+      "Glass Salt and Pepper Shaker Set 4 oz",
+      "Empty Glass Salt and Pepper Shaker Set 4 oz",
       "Stainless Steel Salt and Pepper Shaker Set",
       "Glass Salt & Pepper Shaker Set",
       "Ceramic Salt and Pepper Shakers",
@@ -1283,7 +1286,12 @@ describe("PR 134 shaker regression", () => {
       }
     }
 
-    for (const name of ["McCormick Salt & Pepper Shaker", "Red Pepper Flake Shaker"]) {
+    for (const name of [
+      "McCormick Salt & Pepper Shaker",
+      "McCormick Pure Ground Black Pepper 3 oz Shaker",
+      "Himalayan Pink Salt Shaker 4 oz",
+      "Red Pepper Flake Shaker",
+    ]) {
       const mapped = mapToDepartment(["Pantry"], name);
       const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
       assert.equal(outside, false, `${name} → ${mapped.departmentId} ${mapped.reason}`);

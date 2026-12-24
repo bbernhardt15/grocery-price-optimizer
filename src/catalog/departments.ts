@@ -323,20 +323,23 @@ const DISTINCT_SHAKER_FOOD_CUE =
 
 const SALT_OR_PEPPER_SHAKER = /\b(?:salt|peppers?)\b/i;
 
-/** Empty salt-and-pepper tableware: sets, holders, dispensers, mills, and common materials. */
+/** Explicit tableware or hardware. Capacity ounces and a spice brand do not make these filled food. */
 const SHAKER_TABLEWARE =
-  /\b(?:(?:salt\s*(?:&|and|n)\s*pepper)|(?:pepper\s*(?:&|and|n)\s*salt)|(?:shakers?\s+(?:sets?|holders?|dispensers?|mills?))|(?:(?:sets?|holders?|dispensers?|mills?)\b)|stainless(?:\s+steel)?|glass|ceramic|wooden)\b/i;
+  /\b(?:stainless|steel|glass|ceramic|wood|wooden|acrylic|bamboo|porcelain|copper|brass|chrome|holders?|racks?|stands?|dispensers?|shaker\s+sets?)\b/i;
 
-/** Net weight, filled-spice wording, or a spice brand that means the shaker is sold with food. */
+/** Actual contents, not an empty shaker's capacity or a brand stamped on tableware. */
+const SHAKER_CONTENT =
+  /\b(?:filled|ground|crushed|flakes?|whole|seasonings?|seasoned|blends?|powders?|grated|coarse|fine|smoked|organic|pink\s+salt|sea\s+salt|kosher\s+salt|himalayan|rubs?|herbs?|spices?|parmesan|cheese|asiago|garlic|onions?|cinnamon|sugar|bagels?|curry|oregano|cilantro|celery|fennel|tartar|coating|shake\s*'?n\s*bake|shake\s+mix(?:es)?|nutritional\s+shakes?|protein\s+powders?|shampoos?)\b/i;
+
+/** Net weight or a spice brand can mark a non-tableware salt/pepper shaker as filled food. */
 const FILLED_SHAKER_FOOD =
-  /\b\d+(?:\.\d+)?\s*(?:fl\.?\s*)?(?:oz|ounces?|g|kg|lbs?|pounds?)\b|\b(?:ground|crushed|flakes?|whole|seasonings?|seasoned|blends?|powders?|filled|mccormick)\b/i;
+  /\b\d+(?:\.\d+)?\s*(?:fl\.?\s*)?(?:oz|ounces?|g|kg|lbs?|pounds?)\b|\b(?:mccormick)\b/i;
 
 function isConsumableShakerName(name: string): boolean {
   if (!/\bshakers?\b/i.test(name) || /\bempty\b/i.test(name)) return false;
-  const filled = FILLED_SHAKER_FOOD.test(name);
-  if (SHAKER_TABLEWARE.test(name) && !filled) return false;
-  if (DISTINCT_SHAKER_FOOD_CUE.test(name)) return true;
-  if (SALT_OR_PEPPER_SHAKER.test(name)) return filled;
+  if (SHAKER_TABLEWARE.test(name)) return SHAKER_CONTENT.test(name);
+  if (DISTINCT_SHAKER_FOOD_CUE.test(name) || SHAKER_CONTENT.test(name)) return true;
+  if (SALT_OR_PEPPER_SHAKER.test(name)) return FILLED_SHAKER_FOOD.test(name);
   return CONSUMABLE_SHAKER_CUE.test(name);
 }
 
