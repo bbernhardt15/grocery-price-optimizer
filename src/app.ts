@@ -24,6 +24,7 @@ import deleteMyDataRouter from "./routes/deleteMyData";
 import importListRouter from "./routes/importList";
 import betaRouter from "./routes/beta";
 import { enforceBetaInvite } from "./beta/gate";
+import { androidAssetLinks, appleAppSiteAssociation } from "./wellKnown";
 import { IMPORT_MESSAGES } from "./import/messages";
 import { recordedTestPushTitles, sendTestPush } from "./alerts/push";
 import { BROWSE_CONCURRENCY, beginRequest, endRequest, ingestShouldWait, loopSnapshot, noteClientClosed, rejectBrowse } from "./runtime/loopGuard";
@@ -265,6 +266,42 @@ app.use("/api", betaRouter);
 app.get(["/privacy", "/privacy/", "/terms", "/terms/"], (req, res) => {
   const file = req.path.startsWith("/terms") ? "terms.html" : "privacy.html";
   res.sendFile(path.join(publicDir, file));
+});
+
+function sendWellKnownMissing(res: express.Response): void {
+  res.writeHead(404, {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Content-Type": "text/plain",
+  });
+  res.end("Not found");
+}
+
+function sendWellKnownJson(res: express.Response, body: unknown): void {
+  res.writeHead(200, {
+    "Cache-Control": "no-cache",
+    "Content-Type": "application/json",
+  });
+  res.end(JSON.stringify(body));
+}
+
+function sendAppleAppSiteAssociation(_req: express.Request, res: express.Response): void {
+  const body = appleAppSiteAssociation();
+  if (!body) {
+    sendWellKnownMissing(res);
+    return;
+  }
+  sendWellKnownJson(res, body);
+}
+
+app.get(["/.well-known/apple-app-site-association", "/apple-app-site-association"], sendAppleAppSiteAssociation);
+
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  const body = androidAssetLinks();
+  if (!body) {
+    sendWellKnownMissing(res);
+    return;
+  }
+  sendWellKnownJson(res, body);
 });
 
 app.get(["/", "/index.html"], (_req, res) => {
