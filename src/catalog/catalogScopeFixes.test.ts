@@ -215,4 +215,37 @@ describe("live filtered dry-run food false positives", () => {
     assert.equal(groceryScopeDenial(undefined, "Rubbermaid Take Alongs Mini Food Storage Containers"), null);
     assert.notEqual(groceryScopeDenial(undefined, "Rubbermaid Take Alongs Mini Food Storage Containers"), "laundry-storage");
   });
+
+  it("keeps garlic foods in produce, garlic spices in pantry, and garlic tools out of produce", () => {
+    for (const name of [
+      "Simple Truth Organic™ Minced Garlic",
+      "Fresh Garlic",
+      "Chopped Garlic",
+      "Peeled Garlic",
+      "Roasted Garlic",
+      "Garlic",
+    ]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "produce", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    for (const name of ["Garlic Powder", "Garlic Salt", "Granulated Garlic", "Garlic Seasoning"]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "pantry", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    for (const name of [
+      "Garlic Press",
+      "Stainless Steel Garlic Press",
+      "Garlic Crusher",
+      "Garlic Peeler",
+      "Garlic Slicer",
+      "Garlic Keeper",
+      "Garlic Grater",
+      "Garlic Mincer",
+      "Garlic Masher",
+    ]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.notEqual(mapped.departmentId, "produce", name);
+    }
+  });
 });

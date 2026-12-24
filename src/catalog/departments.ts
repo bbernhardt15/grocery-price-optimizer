@@ -192,7 +192,8 @@ const RULES: readonly Rule[] = [
   { test: /\b(?:maple|pancake|coffee)\s+syrups?\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\bhummus\b/i, departmentId: "pantry" },
   { test: /\b(?:sun[-\s]?dried|dried)\s+tomatoes?\b/i, departmentId: "pantry", subcategory: "Canned" },
-  { test: /\bgarlic\b/i, departmentId: "produce", subcategory: "Vegetables" },
+  { test: /\b(?:garlic\s+(?:powder|salt|seasonings?|granules?)|granulated garlic)\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\bgarlic\b(?!\s+(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?|powder|salt|seasonings?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\btomato(?:es)?\b(?!\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
   { test: /\bcarrots?\b/i, departmentId: "produce", subcategory: "Vegetables" },
@@ -980,6 +981,12 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   const foodFalseFriend = groceryNameFalseFriend(text);
   if (foodFalseFriend) {
     return { mapped: departmentFromName("other", foodFalseFriend), blockHealth: true };
+  }
+  if (
+    /\bgarlic\b/i.test(text) &&
+    /\b(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("other", "garlic-gear"), blockHealth: true };
   }
   if (looksLikeBook(text) && /\bgift (?:towers?|baskets?|sets?)\b/i.test(text)) {
     return { mapped: departmentFromName("other", "gift-book"), blockHealth: true };
