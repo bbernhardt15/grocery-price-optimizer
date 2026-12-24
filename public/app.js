@@ -4595,10 +4595,39 @@ function planStatusNow() {
   );
 }
 
+let entryScrollGeneration = 0;
+
 function scrollPageTop() {
+  const entryFrom = window.scrollY || 0;
+  const generation = ++entryScrollGeneration;
+  let cancelled = false;
+  const cancelIfMoved = () => {
+    const now = window.scrollY || 0;
+    if (now <= 8) return;
+    if (entryFrom > 8 && now <= entryFrom + 8) return;
+    cancelled = true;
+  };
+  const cancelForInput = () => {
+    cancelled = true;
+  };
+  const stopWatching = () => {
+    window.removeEventListener("scroll", cancelIfMoved);
+    window.removeEventListener("wheel", cancelForInput);
+    window.removeEventListener("touchmove", cancelForInput);
+  };
+  window.addEventListener("scroll", cancelIfMoved, { passive: true });
+  window.addEventListener("wheel", cancelForInput, { passive: true });
+  window.addEventListener("touchmove", cancelForInput, { passive: true });
   applyInStoreScroll(
     (x, y) => window.scrollTo(x, y),
-    (fn) => requestAnimationFrame(fn)
+    (fn) =>
+      requestAnimationFrame(() => {
+        stopWatching();
+        if (cancelled || generation !== entryScrollGeneration) return;
+        fn();
+      }),
+    () => window.scrollY || 0,
+    entryFrom
   );
 }
 
