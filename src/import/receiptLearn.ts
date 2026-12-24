@@ -10,6 +10,9 @@
 import { upcForStorage, upcKey } from "../catalog/normalize";
 import { classifyProduct, familyFromQuery, familyLabel } from "../catalog/stapleFamilies";
 import { parseModelJson, validateAiItems } from "./aiSchema";
+import { isGiftCardLine } from "./giftCardFilter";
+
+export { isGiftCardLine };
 
 export type ReceiptLine = {
   name: string;
@@ -267,18 +270,6 @@ function categoryFor(name: string, brand: string): { id: string; label: string }
   return null;
 }
 
-/** Variable-load gift cards and similar POS junk, not groceries. */
-export function isGiftCardLine(line: string): boolean {
-  const value = clean(line);
-  if (!value) return false;
-  if (/\b(?:e-?gift\s*cards?|gift\s*cards?)\b/i.test(value)) return true;
-  if (/\b(?:variable[\s-]*load|open[\s-]*loop|closed[\s-]*loop)\b/i.test(value)) return true;
-  const range = /\$?\d+(?:\.\d{2})?\s*[-–]\s*\$?\d+(?:\.\d{2})?/;
-  if (/\bvar(?:iable)?\b/i.test(value) && range.test(value)) return true;
-  if (/\(\s*\$?\d+\s*[-–]\s*\$?\d+\s*\)/.test(value) && /\b(?:var|gift|card|load)\b/i.test(value)) return true;
-  return false;
-}
-
 function isJunkLine(line: string): boolean {
   const value = clean(line).replace(/[.:,]+$/g, "");
   if (!value || value.length > 240) return true;
@@ -511,12 +502,9 @@ function looksLikeSeparateItem(current: string, next: string): boolean {
   if (/^\d+(?:\.\d+)?\s*(?:oz|fl|lb|ct|pk|pack|gal|ml|l)\b/i.test(incoming)) return false;
   const incomingWords = incoming.split(/\s+/).filter(Boolean);
   const currentWords = have.split(/\s+/).filter(Boolean);
-  if (/^(?:grade|size|count|pack|organic|original|family|value|style|sliced|shredded)\b/i.test(incoming)) return false;
-  if (!/^[A-Z0-9®™]/.test(incoming)) return false;
-  // Abbreviated POS names are often one or two words. Keep those as their own items.
-  if (incomingWords.length >= 1 && currentWords.length >= 1 && incomingWords.length < 3) return true;
   if (incomingWords.length < 3 || currentWords.length < 3) return false;
-  return true;
+  if (/^(?:grade|size|count|pack|organic|original|family|value|style|sliced|shredded)\b/i.test(incoming)) return false;
+  return /^[A-Z0-9®™]/.test(incoming);
 }
 
 function abbreviated(name: string): boolean {

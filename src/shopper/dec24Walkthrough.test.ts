@@ -70,5 +70,14 @@ describe("Dec 24 TestFlight regressions", () => {
     assert.match(tokens, /--savings:\s*#047857/);
     assert.match(tokens, /tabular-nums/);
     assert.match(tokens, /#1d4ed8/);
+    assert.match(tokens, /:root\[data-resolved="dark"\][\s\S]*--accent:\s*#2563eb/);
+    assert.match(tokens, /:root\[data-resolved="dark"\][\s\S]*--brand:\s*#3b82f6/);
+  });
+
+  it("retries the last import picker and times out similar-item fallback search", () => {
+    assert.match(importer, /lastPicker === "file" \? "import-file" : "import-photo"/);
+    assert.match(match, /loadAskTimed\(ask\)/);
+    assert.match(ui, /paintStoreList\(\);\s*syncZipContinue\(\);/);
+    assert.match(ui, /lockOnboardingScroll\(\);/);
   });
 });

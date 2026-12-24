@@ -166,7 +166,7 @@ dialog.profile-onboard[data-step="place"] #profile-get-started {
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  background: var(--brand);
+  background: var(--accent);
   color: #fff;
   opacity: 1;
 }

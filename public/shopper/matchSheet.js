@@ -418,14 +418,16 @@ export function mountMatchSheet(deps) {
       timedOut = true;
     }, timeoutMs);
     const expired = () => timedOut || Date.now() >= startedAt + timeoutMs;
+    const loadAskTimed = (ask) =>
+      Promise.race([
+        loadAsk(ask),
+        new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), Math.max(250, timeoutMs - (Date.now() - startedAt)))),
+      ]);
     try {
       const merged = new Map();
       for (const ask of asks) {
         if (expired()) throw new Error("timeout");
-        const loaded = await Promise.race([
-          loadAsk(ask),
-          new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), Math.max(250, timeoutMs - (Date.now() - startedAt)))),
-        ]);
+        const loaded = await loadAskTimed(ask);
         if (loaded.busy && !merged.size) {
           showBusy(kept);
           return;
@@ -443,7 +445,7 @@ export function mountMatchSheet(deps) {
         const suggested = [];
         for (const ask of ideas) {
           if (expired()) break;
-          const loaded = await loadAsk(ask);
+          const loaded = await loadAskTimed(ask);
           const more = rankFoodMatches(loaded.items || [], ask, ask).slice(0, 4);
           suggested.push(...rowsFrom(more));
           if (suggested.length) break;

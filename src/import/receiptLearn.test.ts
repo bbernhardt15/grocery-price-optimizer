@@ -371,6 +371,13 @@ trailer << /Root 1 0 R >>
     assert.equal(tampons?.quantity, 6);
   });
 
+  it("keeps a wrapped product name on one receipt line", () => {
+    const lines = parseReceiptText("Dave's Killer\nBread\n$5.99");
+    assert.equal(lines.length, 1);
+    assert.match(`${lines[0]?.brand || ""} ${lines[0]?.name || ""} ${lines[0]?.raw || ""}`, /dave'?s killer bread/i);
+    assert.equal(lines[0]?.price, 5.99);
+  });
+
   it("keeps adjacent Kroger products on their own lines", () => {
     const lines = parseReceiptText("Dave's Killer Bread\nCooked Perfect® Homestyle Frozen Meatballs\n1.0 x $6.99");
     assert.equal(lines.some((line) => /bread/i.test(line.name) && /meatball/i.test(line.name)), false);

@@ -213,6 +213,7 @@ export function mountImport(deps) {
   let recording = null;
   let stopTimer = 0;
   let clockTimer = 0;
+  let lastPicker = "photo";
 
   const dialog = document.createElement("dialog");
   dialog.id = "import-dialog";
@@ -359,7 +360,7 @@ export function mountImport(deps) {
         statusEl.after(retry);
         retry.addEventListener("click", () => {
           setStatus("");
-          $("import-photo")?.click();
+          $(lastPicker === "file" ? "import-file" : "import-photo")?.click();
         });
       }
       retry.hidden = false;
@@ -1335,8 +1336,14 @@ export function mountImport(deps) {
       }
     }
   }
-  $("import-photo")?.addEventListener("click", () => openPicker($("import-photo-input")));
-  $("import-file")?.addEventListener("click", () => openPicker($("import-file-input")));
+  $("import-photo")?.addEventListener("click", () => {
+    lastPicker = "photo";
+    openPicker($("import-photo-input"));
+  });
+  $("import-file")?.addEventListener("click", () => {
+    lastPicker = "file";
+    openPicker($("import-file-input"));
+  });
   $("import-photo-input")?.addEventListener("cancel", () => {
     finishPick();
     setStatus("No photo was selected.", "error");

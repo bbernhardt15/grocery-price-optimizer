@@ -5,6 +5,7 @@
 
 import { familyFromQuery } from "../catalog/stapleFamilies";
 import { spokenTranscriptAliases } from "../productSearchQuery";
+import { isGiftCardLine } from "./giftCardFilter";
 
 export type ParsedImportItem = {
   raw: string;
@@ -97,17 +98,6 @@ function stripBullet(line: string): string {
   return line
     .replace(/^\s*(?:[-*•▪◦‣]|[☐☑✓✔✘]|\[\s*[xX ]?\s*\]|[xX]\s|(?:\d{1,2})[.)]\s)\s*/, "")
     .trim();
-}
-
-function isGiftCardLine(line: string): boolean {
-  const value = clean(line);
-  if (!value) return false;
-  if (/\b(?:e-?gift\s*cards?|gift\s*cards?)\b/i.test(value)) return true;
-  if (/\b(?:variable[\s-]*load|open[\s-]*loop|closed[\s-]*loop)\b/i.test(value)) return true;
-  const range = /\$?\d+(?:\.\d{2})?\s*[-–]\s*\$?\d+(?:\.\d{2})?/;
-  if (/\bvar(?:iable)?\b/i.test(value) && range.test(value)) return true;
-  if (/\(\s*\$?\d+\s*[-–]\s*\$?\d+\s*\)/.test(value) && /\b(?:var|gift|card|load)\b/i.test(value)) return true;
-  return false;
 }
 
 function isJunk(line: string): boolean {

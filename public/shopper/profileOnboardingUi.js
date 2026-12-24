@@ -577,6 +577,7 @@ export function mountProfileOnboarding(deps = {}) {
         note.hidden = false;
         note.textContent = "Nearby stores show up here.";
       }
+      lockOnboardingScroll();
       return;
     }
     const blocked = outOfAreaMessage(zip);
@@ -591,6 +592,7 @@ export function mountProfileOnboarding(deps = {}) {
       }
       const field = $("profile-zip");
       if (field) field.setAttribute("aria-invalid", "true");
+      lockOnboardingScroll();
       return;
     }
     if (note) note.hidden = false;
@@ -606,6 +608,7 @@ export function mountProfileOnboarding(deps = {}) {
     host.innerHTML = storeChoiceHtml(names, { selected, open });
     if (note) note.textContent = nearby.note || "Stores within about 25 miles. Uncheck one to leave it out.";
     paintStoreConnect(names);
+    lockOnboardingScroll();
   }
 
   function paintStoreConnect(names) {
