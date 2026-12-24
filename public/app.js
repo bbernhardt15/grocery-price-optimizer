@@ -254,6 +254,21 @@ import { APPROXIMATE_ZIP_NOTE } from "./shopper/deviceZip.js";
 import { listThumbHtml } from "./shopper/listRowChrome.js";
 import { addLifetimeSavings, plannedLinesFromTrip, reconcilePaidToPlanned, totalAtStore, tripValueSummary } from "./shopper/tripValue.js";
 import { driveCostHtml, estimateDriveCost, readStopCost, saveStopCost, stopCostFieldHtml } from "./shopper/driveCost.js";
+import {
+  loyaltyEstimateDisplayHtml,
+  loyaltyEstimateFieldsHtml,
+  readLoyaltyEstimate,
+  saveLoyaltyEstimate,
+  storeLoyaltyLineHtml,
+} from "./shopper/loyaltyEstimate.js";
+import {
+  handoffMinimumHtml,
+  orderMinimumFieldsHtml,
+  orderMinimumNoteHtml,
+  orderMinimumWarningHtml,
+  readOrderMinimum,
+  saveOrderMinimum,
+} from "./shopper/orderMinimum.js";
 import { keepAwake, keyboardOverlap, lightTap, moreChips, pullDistance, pullShouldRefresh, pullStatusText } from "./shopper/phone.js";
 import { browseQueue, browseRetryDelay } from "./shopper/browseQueue.js";
 import { fetchWithTimeout, PLAN_PARTIAL_NOTE, PLAN_TIMEOUT_MS, planTimedOut } from "./shopper/planLoad.js";
@@ -1905,6 +1920,10 @@ function openCartReady(storeName, { error = "", retry = null, summary = "", item
     sent.innerHTML = ready ? sentItemsHtml(names) : "";
   }
   if (note) note.hidden = !ready;
+  const minimumNote = $("cart-ready-minimum");
+  if (minimumNote) {
+    minimumNote.innerHTML = error ? "" : handoffMinimumHtml(tripStoreFromName(store), readOrderMinimum(localStorage), escapeHtml);
+  }
   if (open) open.hidden = !ready;
   if (checked) checked.hidden = !ready;
   if (again) again.hidden = !retry;
@@ -4416,13 +4435,14 @@ function storeReadyCardHtml(store, checks) {
   const model = buildStoreReadyList(familyReadyStore(store));
   const rows = readyRowsHtml(model, checks);
   const subtotal = model.subtotalLabel
-    ? `<p class="ready-subtotal"><span>Subtotal</span><strong>${escapeHtml(model.subtotalLabel)}</strong></p>`
+    ? `<p class="ready-subtotal"><span>Subtotal <span class="before-tax">before tax</span></span><strong>${escapeHtml(model.subtotalLabel)}</strong></p>`
     : "";
   return `<section class="store-ready" aria-label="Store-ready list">
     <h4>Store-ready list</h4>
     <p class="ready-hint"><strong>${escapeHtml(model.hintTitle)}.</strong> ${escapeHtml(model.hint)}</p>
     ${rows || "<p class='muted'>Nothing on this list.</p>"}
     ${subtotal}
+    ${handoffMinimumHtml(store, readOrderMinimum(localStorage), escapeHtml)}
     ${readyActionsHtml(store.storeName)}
     <button class="handoff-btn" type="button" data-shopping-mode="${escapeHtml(store.storeName)}">Shopping mode</button>
   </section>`;
@@ -4694,6 +4714,57 @@ function calmItemRow(item) {
   </li>`;
 }
 
+function tripStoreFromName(storeName) {
+  const name = String(storeName || "").trim().toLowerCase();
+  const stores = currentTrip()?.stores || lastOptimize?.stores || [];
+  return stores.find((store) => String(store?.storeName || "").trim().toLowerCase() === name) || { storeName, subtotal: 0 };
+}
+
+function bindLoyaltyAndMinimumFields(storeNames) {
+  const names = (storeNames || []).map((name) => String(name || "").trim()).filter(Boolean);
+  const saveLoyalty = () => {
+    const byStore = {};
+    tripEl?.querySelectorAll("[data-loyalty-store]").forEach((input) => {
+      const store = input.getAttribute("data-loyalty-store") || "";
+      if (store) byStore[store] = input.value;
+    });
+    saveLoyaltyEstimate(localStorage, {
+      tripDollars: $("loyalty-trip")?.value,
+      fuelCentsPerGal: $("loyalty-fuel")?.value,
+      byStore,
+    });
+    paintTrip();
+  };
+  const saveMinimum = () => {
+    const byStore = {};
+    tripEl?.querySelectorAll("[data-order-min-store]").forEach((input) => {
+      const store = input.getAttribute("data-order-min-store") || "";
+      if (store) byStore[store] = input.value;
+    });
+    saveOrderMinimum(localStorage, {
+      tripMinimum: $("order-min-trip")?.value,
+      byStore,
+      note: $("order-min-note")?.value,
+    });
+    paintTrip();
+  };
+  ["loyalty-trip", "loyalty-fuel"].forEach((id) => {
+    const field = $(id);
+    if (field) field.onchange = saveLoyalty;
+  });
+  tripEl?.querySelectorAll("[data-loyalty-store]").forEach((input) => {
+    input.onchange = saveLoyalty;
+  });
+  ["order-min-trip", "order-min-note"].forEach((id) => {
+    const field = $(id);
+    if (field) field.onchange = saveMinimum;
+  });
+  tripEl?.querySelectorAll("[data-order-min-store]").forEach((input) => {
+    input.onchange = saveMinimum;
+  });
+  void names;
+}
+
 function customizeBlock(stores) {
   const moves = customizeRowsHtml(
     (stores || []).flatMap((store) => store.items || []),
@@ -4769,12 +4840,15 @@ function reviewStoreArticle(store, couponSummary, coupons) {
     const check = String(row?.check || "");
     return same && check && check !== "ok";
   });
+  const loyalty = readLoyaltyEstimate(localStorage);
+  const minimum = readOrderMinimum(localStorage);
   return reviewStoreCardHtml({
     name: store.storeName,
     countLabel,
     total,
     retryHtml: failed ? `<button type="button" class="ghost" data-plan-retry="1">Retry</button>` : "",
     minHeight: 0,
+    extraHtml: `${orderMinimumWarningHtml(store, minimum, escapeHtml)}${storeLoyaltyLineHtml(loyalty, store.storeName, escapeHtml)}`,
     markHtml: `<span class="handoff-mark" data-handoff="${escapeHtml(mark.kind)}">${escapeHtml(mark.label)}</span>`,
     actionHtml: `${callout}${action}${walmartNote}`,
     itemsHtml: reviewItemRows(store.items || []),
@@ -5335,6 +5409,8 @@ function paintTrip() {
       </div>
     </div>`;
   const reviewSnapshot = reviewScrollSnapshot();
+  const loyaltyOpen = Boolean(tripEl.querySelector("[data-loyalty-estimate]")?.open);
+  const minimumOpen = Boolean(tripEl.querySelector("[data-order-minimum]")?.open);
   tripEl.innerHTML = `
     ${progress}
     ${walmartBannerNow()}
@@ -5349,6 +5425,8 @@ function paintTrip() {
     </section>
     ${reviewHead}
     <p class="estimate-note">${escapeHtml(ESTIMATE_NOTE)}</p>
+    ${loyaltyEstimateDisplayHtml(readLoyaltyEstimate(localStorage), shown.map((store) => store.storeName), escapeHtml)}
+    ${orderMinimumNoteHtml(readOrderMinimum(localStorage), escapeHtml)}
     ${choiceHtml}
     ${savingsLine}
     ${!checksOpen && drive.stops > 1 ? driveCostHtml(drive, escapeHtml) : ""}
@@ -5359,6 +5437,8 @@ function paintTrip() {
     ${mode === "single" ? panel("single", singleStores, false) : ""}
     ${mode === "custom" ? panel("custom", customStores, false) : ""}
     ${reviewActions}
+    ${loyaltyEstimateFieldsHtml(readLoyaltyEstimate(localStorage), shown.map((store) => store.storeName), escapeHtml)}
+    ${orderMinimumFieldsHtml(readOrderMinimum(localStorage), shown.map((store) => store.storeName), escapeHtml)}
     ${emptyCheckedStoreHtml(shown)}
     ${missing}
     ${showCouponEstimate ? `<section class="coupon-estimate">${couponSummaryMarkup(couponSummary)}</section>` : ""}
@@ -5404,6 +5484,11 @@ function paintTrip() {
       paintTrip();
     };
   }
+  bindLoyaltyAndMinimumFields(shown.map((store) => store.storeName));
+  const loyaltyDetails = tripEl.querySelector("[data-loyalty-estimate]");
+  const minimumDetails = tripEl.querySelector("[data-order-minimum]");
+  if (loyaltyOpen && loyaltyDetails) loyaltyDetails.open = true;
+  if (minimumOpen && minimumDetails) minimumDetails.open = true;
   void fillMissingSuggestions();
   restoreReviewScroll(reviewSnapshot);
   finish();
@@ -5525,7 +5610,7 @@ function renderStore(store, checks, coupons, couponSummary, openCoupons) {
         <span class="${labelClass(priceLabel)}">${escapeHtml(priceLabel)}</span>
         ${shopperCopy(store.pricing?.detail) ? `<p class="muted">${escapeHtml(shopperCopy(store.pricing.detail))}</p>` : ""}
       </div>
-      <p class="store-total"><span>Store total</span><strong>${money(store.subtotal)}</strong></p>
+      <p class="store-total"><span>Store total <span class="before-tax">before tax</span></span><strong>${money(store.subtotal)}</strong></p>
     </header>
     <ul class="item-list">${rows}</ul>
     ${storeCouponMarkup(store, {
@@ -5638,7 +5723,8 @@ function openShoppingMode(storeName) {
     ${shoppingModeLinks(store)}
     <p class="ready-hint"><strong>${escapeHtml(model.hintTitle)}.</strong> ${escapeHtml(model.hint)}</p>
     ${readyRowsHtml(model, bag.line, bag.item) || "<p class='muted'>Nothing on this list.</p>"}
-    ${model.subtotalLabel ? `<p class="ready-subtotal"><span>Subtotal</span><strong>${escapeHtml(model.subtotalLabel)}</strong></p>` : ""}
+    ${model.subtotalLabel ? `<p class="ready-subtotal"><span>Subtotal <span class="before-tax">before tax</span></span><strong>${escapeHtml(model.subtotalLabel)}</strong></p>` : ""}
+    ${handoffMinimumHtml(store, readOrderMinimum(localStorage), escapeHtml)}
     ${readyActionsHtml(store.storeName)}
   </div>`;
   if (!dialog.open) dialog.showModal();

@@ -292,7 +292,7 @@ function renderText(storeName, groups, subtotalLabel) {
     const heading = group.aisle ? `${group.department} · ${group.aisle}` : group.department;
     blocks.push([heading, ...group.items.map((item) => item.textLine)].join("\n"));
   }
-  if (subtotalLabel) blocks.push(`Subtotal ${subtotalLabel}`);
+  if (subtotalLabel) blocks.push(`Subtotal ${subtotalLabel} before tax`);
   return blocks.join("\n\n");
 }
 
@@ -316,7 +316,7 @@ function renderCsv(groups, subtotalLabel) {
       );
     }
   }
-  if (subtotalLabel) lines.push(csvRow(["", "", "", "Subtotal", "", subtotalLabel]));
+  if (subtotalLabel) lines.push(csvRow(["", "", "", "Subtotal before tax", "", subtotalLabel]));
   return lines.join("\n");
 }
 
