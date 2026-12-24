@@ -1,4 +1,4 @@
-import { groceryScopeDenial } from "./groceryScope";
+import { groceryScopeDenial, stripPromoTote } from "./groceryScope";
 
 /**
  * Shared grocery department tree.
@@ -153,7 +153,7 @@ const RULES: readonly Rule[] = [
   { test: /canned|tomato sauce|pasta sauce|marinara|tomato paste|diced tomatoes|crushed tomatoes|stewed tomatoes|sun[-\s]?dried tomatoes/i, departmentId: "pantry", subcategory: "Canned" },
   { test: /potato chip|tortilla chip|\bchips\b|pretzel|pringles|tostitos|doritos/i, departmentId: "snacks", subcategory: "Chips" },
   { test: /cracker|cookie|goldfish/i, departmentId: "snacks", subcategory: "Crackers" },
-  { test: /flour|sugar|baking/i, departmentId: "pantry", subcategory: "Baking" },
+  { test: /flour|sugar|baking|frosting|icings?|sprinkles?|\bseasonings?\b|nutritional yeast|coconut flakes|bulgur|polenta|pie filling|fruit spreads?/i, departmentId: "pantry", subcategory: "Baking" },
   { test: /k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|hot cocoa|cocoa mix/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
   { test: /coffee|tea bag|green tea|black tea|\btea\b/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
   { test: /\bbreakfast\b/i, departmentId: "breakfast" },
@@ -192,6 +192,8 @@ const RULES: readonly Rule[] = [
   { test: /\b(?:maple|pancake|coffee)\s+syrups?\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\bhummus\b/i, departmentId: "pantry" },
   { test: /\b(?:sun[-\s]?dried|dried)\s+tomatoes?\b/i, departmentId: "pantry", subcategory: "Canned" },
+  { test: /\b(?:garlic\s+(?:powder|salt|seasonings?|granules?)|granulated garlic)\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\bgarlic\b(?!\s+(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?|powder|salt|seasonings?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\btomato(?:es)?\b(?!\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
   { test: /\bcarrots?\b/i, departmentId: "produce", subcategory: "Vegetables" },
@@ -290,7 +292,7 @@ function inBabyDepartment(categories: string[]): boolean {
     if (BABY_FALSE_FRIEND.test(segment)) {
       return false;
     }
-    return /^baby$/i.test(segment) || /^baby\b/i.test(segment) || BABY_BLOCKED_BRANCH.test(segment);
+    return /^baby$/i.test(segment) || /^baby\b/i.test(segment);
   });
 }
 
@@ -454,6 +456,9 @@ function notGroceryLabel(categories: string[], name: string): string | null {
   if (!industrialGrocery) {
     for (const segment of segments) {
       const trimmed = segment.trim();
+      if (/\b(?:frosting|icings?|toppings?|sprinkles?)\b/i.test(trimmed) && /\b(?:frosting|toppings?|sprinkles?|baking)\b/i.test(trimmed)) {
+        continue;
+      }
       if (GM_SEGMENT.test(trimmed) || MERCH_SEGMENT.test(trimmed) || NON_GROCERY_BRANCH.test(trimmed)) {
         return trimmed.toLowerCase();
       }
@@ -880,14 +885,14 @@ export function isHydrationDrinkName(name: string): boolean {
 
 /** Compatibility lines such as "for Keurig K-Cup Brewers" describe pods, not a machine. */
 const COFFEE_COMPATIBLE_WITH =
-  /\b(?:for|compatible with|fits|works with)\b.{0,90}?\b(?:k-?cup\s+|k\s+cup\s+)?(?:brewers?|machines?|makers?)\b/gi;
+  /\b(?:for|compatible with|fits|works in|works with|works for)\b.{0,90}?\b(?:k-?cup\s+|k\s+cup\s+)?(?:brewers?|machines?|makers?)\b/gi;
 
 const COFFEE_CONSUMABLE =
   /\b(?:k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|tea bags?|hot cocoa|cocoa mix|ground coffee|coffee beans?)\b/i;
 
 /** Holders, reusable pods, and cleaning pods are accessories, not grocery drinks. */
 export function isCoffeeAccessoryName(name: string): boolean {
-  const text = name.trim();
+  const text = stripPromoTote(name.trim());
   if (!text) return false;
   if (/\b(?:pod holders?|k-?cup holders?|filter holders?)\b/i.test(text)) return true;
   if (
@@ -905,7 +910,7 @@ export function isCoffeeAccessoryName(name: string): boolean {
 
 /** Pods, K-Cups, capsules, paper filters, cocoa, and similar grocery drinks. */
 export function isCoffeeConsumableName(name: string): boolean {
-  const text = name.trim();
+  const text = stripPromoTote(name.trim());
   if (!text || /\bcocoa butter\b/i.test(text) || isCoffeeAccessoryName(text)) return false;
   if (COFFEE_CONSUMABLE.test(text)) return true;
   return /\b(?:nespresso|keurig|vertuo)\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?)\b/i.test(text);
@@ -916,7 +921,7 @@ export function isCoffeeConsumableName(name: string): boolean {
  * beverages even when the name also says K-Cup. Paper coffee filters stay grocery.
  */
 export function isCoffeeHardwareName(name: string): boolean {
-  const text = name.trim();
+  const text = stripPromoTote(name.trim());
   if (!text) return false;
   if (isCoffeeAccessoryName(text)) return true;
   const stripped = text.replace(COFFEE_COMPATIBLE_WITH, " ");
@@ -951,7 +956,7 @@ function groceryNameFalseFriend(name: string): string | null {
 }
 
 function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: boolean } | { mapped?: undefined; blockHealth: boolean } {
-  const text = name.trim();
+  const text = stripPromoTote(name.trim());
   if (!text) {
     return { blockHealth: false };
   }
@@ -983,6 +988,12 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (foodFalseFriend) {
     return { mapped: departmentFromName("other", foodFalseFriend), blockHealth: true };
   }
+  if (
+    /\bgarlic\b/i.test(text) &&
+    /\b(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("other", "garlic-gear"), blockHealth: true };
+  }
   if (looksLikeBook(text) && /\bgift (?:towers?|baskets?|sets?)\b/i.test(text)) {
     return { mapped: departmentFromName("other", "gift-book"), blockHealth: true };
   }
@@ -1008,6 +1019,9 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (isMobilityGearName(text) || isFarmEquipmentName(text) || isCoffeeHardwareName(text)) {
     return { mapped: departmentFromName("other", "non-grocery"), blockHealth: true };
+  }
+  if (/\bwater filters?\b/i.test(text) && !/\bcoffee filters?\b/i.test(text)) {
+    return { mapped: departmentFromName("other", "water-filter"), blockHealth: true };
   }
   if (isCoffeeConsumableName(text)) {
     return { mapped: departmentFromName("beverages", "coffee-consumable", "Coffee & Tea"), blockHealth: true };
@@ -1058,13 +1072,16 @@ export function mapToDepartment(
 ): MappedDepartment {
   const labels = (categories ?? []).map((entry) => entry.trim()).filter(Boolean);
   const other = departmentById("other") ?? DEPARTMENTS[DEPARTMENTS.length - 1];
+  name = stripPromoTote(name);
   const named = nameOverride(name);
   if (named.mapped) {
     return named.mapped;
   }
   const skipHealth = named.blockHealth;
   const denial = groceryScopeDenial(labels, name);
-  if (denial) {
+  const apparelYieldsToFood =
+    denial === "apparel" && Boolean(matchRules(name) && matchRules(name)?.departmentId !== "other");
+  if (denial && !apparelYieldsToFood) {
     return {
       departmentId: other.id,
       departmentName: other.name,
@@ -1074,7 +1091,9 @@ export function mapToDepartment(
     };
   }
   const junk = notGroceryLabel(labels, name);
-  if (junk) {
+  const apparelJunkYieldsToFood =
+    Boolean(junk && /^(?:apparel|clothing|shoes)$/i.test(junk) && matchRules(name) && matchRules(name)?.departmentId !== "other");
+  if (junk && !apparelJunkYieldsToFood) {
     return {
       departmentId: other.id,
       departmentName: other.name,
