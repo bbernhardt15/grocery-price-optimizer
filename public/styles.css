@@ -1471,6 +1471,16 @@ body[data-toast-clear="1"] #gitter-guide {
   background: var(--accent-soft); color: var(--ink); border-radius: var(--radius); padding: 16px;
 }
 .return-banner p { margin: 0; font-weight: 700; }
+.walmart-cart-banner { display: flex; flex-direction: column; gap: 10px; }
+.walmart-cart-banner .text-btn { align-self: flex-start; min-height: 44px; }
+#walmart-return-check .cart-ready-actions .primary,
+#walmart-return-check .cart-ready-actions .ghost { width: 100%; }
+.walmart-check-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }
+.walmart-check-row { cursor: pointer; }
+.walmart-result { display: flex; flex-direction: column; gap: 10px; }
+.walmart-result-group h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.walmart-result-group ul { margin: 0; padding-left: 1.2rem; }
+.walmart-result-group li { margin: 0 0 4px; }
 .slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .slot-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
@@ -2581,6 +2591,7 @@ dialog.handoff-sheet[open] {
 }
 #cart-ready.handoff-sheet[open] { z-index: 41; }
 #store-return.handoff-sheet[open] { z-index: 42; }
+#walmart-return-check.handoff-sheet[open] { z-index: 43; }
 dialog.handoff-sheet[open] .sheet-body {
   overflow: auto;
   -webkit-overflow-scrolling: touch;
