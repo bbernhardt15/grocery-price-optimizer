@@ -693,4 +693,41 @@ describe("final live food and beverage false positives", () => {
       "beverages"
     );
   });
+
+  it("blocks the remaining plush, soap, lip balm, pill, and baby-wash gaps", () => {
+    assert.equal(mapToDepartment(["Baby"], "Apple Bites Plush").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Apple Bites Plush").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Fruit Nectar Soap").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Fruit Nectar Lip Balm").departmentId, "personal-care");
+    assert.notEqual(mapToDepartment(undefined, "Fruit Nectar Lip Balm").departmentId, "beverages");
+    assert.equal(mapToDepartment(undefined, "Grapeseed Oil Soap").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Keto Shake Pills").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Keto Shake Softgels").departmentId, "personal-care");
+    assert.notEqual(mapToDepartment(undefined, "Keto Shake Softgels").departmentId, "beverages");
+    assert.equal(mapToDepartment(undefined, "Crumble Bar Soap").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Once Upon a Farm Baby Wash Bar").departmentId, "personal-care");
+    assert.notEqual(mapToDepartment(undefined, "Once Upon a Farm Baby Wash Bar").departmentId, "baby");
+
+    assert.equal(mapToDepartment(undefined, "apple butter").departmentId, "dairy-eggs");
+    assert.equal(mapToDepartment(undefined, "peanut butter").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "coconut oil").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "almond milk").departmentId, "dairy-eggs");
+    assert.equal(mapToDepartment(undefined, "fruit juice").departmentId, "beverages");
+    assert.equal(mapToDepartment(undefined, "granola bar").departmentId, "breakfast");
+    assert.equal(mapToDepartment(undefined, "energy bar").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Chiquita: Red Apple Bites, 12 oz").departmentId, "produce");
+    assert.equal(mapToDepartment(undefined, "Parent's Choice: Pineapple-Pear Little Fruits, 1 oz").departmentId, "baby");
+    assert.equal(
+      mapToDepartment(undefined, "Once Upon a Farm™ Organic Smart Wheels Pineapple & Greens Bars").departmentId,
+      "baby"
+    );
+    assert.equal(
+      mapToDepartment(
+        ["Seasonal"],
+        "Tonnelli 100% Pure Kosher Grapeseed Oil, 33.8oz Bottle, Gourmet Quality, Product of Spain, Non GMO Verified, Certified Kosher, Perfect for High Heat Frying and Cooking"
+      ).departmentId,
+      "pantry"
+    );
+    assert.equal(mapToDepartment(["Seasonal"], "Shahia Premium Fruit Nectar Cocktail, 33.8 Fl Oz").departmentId, "beverages");
+  });
 });

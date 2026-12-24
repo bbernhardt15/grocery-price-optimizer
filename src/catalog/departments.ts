@@ -166,14 +166,14 @@ const RULES: readonly Rule[] = [
   { test: /\bbreakfast\b/i, departmentId: "breakfast" },
   { test: /orange juice|apple juice|\bjuice\b/i, departmentId: "beverages", subcategory: "Juice" },
   { test: /soda|cola|\bcoke\b|sparkling water|\bwater\b/i, departmentId: "beverages", subcategory: "Soda" },
-  { test: /^(?!.*\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?)\b).*(?:\bfruit nectars?\b|\bnectar cocktails?\b)/i, departmentId: "beverages", subcategory: "Juice" },
+  { test: /^(?!.*\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?|soaps?|wash(?:es)?|cleansers?|scrubs?|bath|lip|balms?|gloss|salves?|ointments?|deodorants?|perfumes?|colognes?|mists?|sprays?|toners?|masks?|polish|conditioners?)\b).*(?:\bfruit nectars?\b|\bnectar cocktails?\b)/i, departmentId: "beverages", subcategory: "Juice" },
   { test: /\bmilk flavou?ring straws?\b|\bflavou?ring straws?\b/i, departmentId: "beverages" },
   { test: /^(?!.*\b(?:coolers?|koozies?|koozys?|bags?|insulated)\b).*(?:\bmike'?s harder\b|\bmikes harder\b).*\b(?:fruit punch|malt|beer|punch|lemonade|seltzer|\d+\s*\/\s*\d+\s*c)\b/i, departmentId: "beverages" },
   { test: /\b(?:flavou?red malt|malt beverages?)\b/i, departmentId: "beverages" },
-  { test: /^(?!.*\b(?:shakers?|blender bottles?|bottles?|capsules?|tablets?|supplements?)\b).*\bketo shakes?\b/i, departmentId: "beverages" },
+  { test: /^(?!.*\b(?:shakers?|blender|bottles?|pills?|soft\s*gels?|softgels?|capsules?|tablets?|caplets?|lozenges?|supplements?|vitamins?)\b).*\bketo shakes?\b/i, departmentId: "beverages" },
   { test: /\bbeverages?\b|\bdrinks?\b|\bdrinking\b/i, departmentId: "beverages" },
   { test: /\b(?:soyjoy|rxbar|kind bars?|clif bars?|protein bars?|fruit(?:\s*(?:&|and)\s*(?:soy|nut))?\s+bars?|soy bars?|snack bars?|nut bars?|breakfast bars?|granola bars?|nutrition bars?)\b/i, departmentId: "snacks" },
-  { test: /^(?!.*\b(?:candles?|scented|fragrance|wax|diffusers?|lotions?)\b).*\b(?:fruit\s+)?crumble bars?\b/i, departmentId: "snacks" },
+  { test: /^(?!.*\b(?:candles?|scented|fragrance|wax|diffusers?|lotions?|soaps?|wash(?:es)?|bath|balms?|lip)\b).*\b(?:fruit\s+)?crumble bars?\b/i, departmentId: "snacks" },
   { test: /^(?!.*\b(?:shaker|blender|bottles?|tablets?|capsules?|resistance|workout|bands?|clocks?)\b).*\batkins\b.*\b(?:bars?|crumble)\b/i, departmentId: "snacks" },
   { test: /\bsnack/i, departmentId: "snacks" },
   { test: /\boatshakes?\b/i, departmentId: "beverages" },
@@ -197,7 +197,7 @@ const RULES: readonly Rule[] = [
   { test: /butter|margarine/i, departmentId: "dairy-eggs", subcategory: "Butter" },
   { test: /\b(?:heavy|whipping|sour)\s+creams?\b|\bcream\s+cheese\b|\bcreamers?\b|\bhalf\s*(?:&|and)\s*half\b|\bmilk\b|\bdairy\b/i, departmentId: "dairy-eggs", subcategory: "Milk" },
   { test: /\b(?:olive|vegetable|canola|avocado|coconut)\s+oils?\b(?![^.]{0,24}\b(?:hair|body|skin|lotion|shampoo)\b)|\b(?:apple cider |white |red wine |balsamic )?vinegar\b/i, departmentId: "pantry", subcategory: "Condiments" },
-  { test: /^(?!.*\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?)\b).*\bgrape[\s-]*seed oils?\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /^(?!.*\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?|soaps?|wash(?:es)?|cleansers?|scrubs?|bath|lip|balms?|gloss|salves?|ointments?|deodorants?|perfumes?|colognes?|mists?|sprays?|toners?|masks?|polish|conditioners?)\b).*\bgrape[\s-]*seed oils?\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\b(?:black|pinto|kidney|cannellini|garbanzo|refried|baked)\s+beans?\b(?!\s+bags?)|\bchickpeas?\b|\blentils?\b/i, departmentId: "pantry", subcategory: "Canned" },
   { test: /\b(?:jams?|jelly|jellies|preserves?)\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\b(?:mixed nuts|pistachios?|almonds?|cashews?|walnuts?|pecans?|peanuts?)\b/i, departmentId: "pantry", subcategory: "Nuts & Seeds" },
@@ -213,7 +213,7 @@ const RULES: readonly Rule[] = [
   { test: /\bgarlic\b(?!\s+(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?|powder|salt|seasonings?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\btomato(?:es)?\b(?!\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
-  { test: /^(?!.*\b(?:pacifiers?|teethers?|bibs?|silicone|clips?|lotions?|toys?)\b).*\b(?:apple|fruit)\s+bites?\b/i, departmentId: "produce", subcategory: "Fruit" },
+  { test: /^(?!.*\b(?:pacifiers?|teethers?|bibs?|silicone|clips?|lotions?|toys?|plush|stuffed|dolls?|rattles?|figurines?|puppets?|blocks?|puzzles?|books?|strollers?|car\s*seats?)\b).*\b(?:apple|fruit)\s+bites?\b/i, departmentId: "produce", subcategory: "Fruit" },
   { test: /\bcarrots?\b/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\bsoups?\b/i, departmentId: "pantry" },
   { test: /\bcilantro\b|\bparsley\b|\b(?:fresh\s+)?(?:basil|mint|dill)\b/i, departmentId: "produce", subcategory: "Fresh Herbs" },
@@ -534,18 +534,25 @@ const PILL_GEAR =
 const NUTRITION_DRINK =
   /\b(?:ensure|glucerna|pediasure)\b|\bnutrition(?:al)? (?:shakes?|drinks?|powders?)\b|\bmeal replacements?\b|\bboost\s+glucose\b|\bprotein\b[^.]{0,40}\b(?:shakes?|powders?)\b|\b(?:shakes?|powders?)\b[^.]{0,40}\bprotein\b/i;
 
+/** Scent, bath, and topical goods. Bare butter/cream stay off this list so apple butter and ice cream stay food. */
 const NON_FOOD_HOME =
-  /\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?)\b/i;
+  /\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?|soaps?|wash(?:es)?|body\s+wash|hand\s+wash|face\s+wash|baby\s+wash|cleansers?|scrubs?|bath|lip\s*balms?|lip|balms?|gloss|salves?|ointments?|deodorants?|perfumes?|colognes?|mists?|sprays?|toners?|masks?|polish|conditioners?)\b/i;
 
 const BABY_NON_FOOD =
-  /\b(?:pacifiers?|teethers?|bibs?|silicone|clips?|lotions?|shampoo|body wash|bath|bottles?|toys?|strollers?)\b/i;
+  /\b(?:pacifiers?|teethers?|bibs?|silicone|clips?|lotions?|shampoo|conditioners?|body wash|baby wash|wash(?:es)?|bath|bottles?|toys?|strollers?|car\s*seats?|plush|stuffed|dolls?|rattles?|figurines?|puppets?|blocks?|puzzles?|books?|soaps?|cleansers?|creams?|balms?|salves?|ointments?|powders?|oils?)\b/i;
 
 const FOOD_GEAR =
-  /\b(?:air fryers?|fryers?|ovens?|appliances?|coolers?|koozies?|koozys?|koozies|shakers?|blender bottles?|bottles?|resistance bands?|alarm clocks?|candles?|scented|capsules?|tablets?|workout)\b/i;
+  /\b(?:air fryers?|fryers?|ovens?|appliances?|coolers?|koozies?|koozys?|shakers?|blender bottles?|bottles?|resistance bands?|alarm clocks?|candles?|scented|capsules?|tablets?|workout|soaps?)\b/i;
+
+const SHAKE_NON_RTD =
+  /\b(?:shakers?|blender|bottles?|pills?|soft\s*gels?|softgels?|capsules?|tablets?|caplets?|lozenges?|supplements?)\b/i;
+
+const KETO_SHAKE_NON_RTD =
+  /\b(?:shakers?|blender|bottles?|pills?|soft\s*gels?|softgels?|capsules?|tablets?|caplets?|lozenges?|supplements?|vitamins?)\b/i;
 
 function isKetoShakeDrinkName(name: string): boolean {
   if (!/\bketo shakes?\b|\b(?:zoneperfect|atkins)\b[^.]{0,48}\bshakes?\b/i.test(name)) return false;
-  return !/\b(?:shakers?|blender|bottles?|capsules?|tablets?|supplements?)\b/i.test(name);
+  return !KETO_SHAKE_NON_RTD.test(name);
 }
 
 const TOPICAL_CARE = /\b(?:lip\s*care|lip\s*balms?|cocoa butter|lotions?|body butters?|moisturizers?|soaps?)\b/i;
@@ -1147,9 +1154,16 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (
     /\bonce upon a farm\b/i.test(text) &&
+    /\b(?:wash(?:es)?|soaps?|bath|cleansers?|shampoo|conditioners?|lotions?|creams?|balms?|salves?|ointments?|powders?|oils?)\b/i.test(
+      text
+    )
+  ) {
+    return { mapped: personalCareFromName("Body", "baby-care"), blockHealth: true };
+  }
+  if (
+    /\bonce upon a farm\b/i.test(text) &&
     /\b(?:bars?|pouches?|snacks?|purees?|oat bars?)\b/i.test(text) &&
-    !BABY_NON_FOOD.test(text) &&
-    !/\blotions?\b/i.test(text)
+    !BABY_NON_FOOD.test(text)
   ) {
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
   }
@@ -1209,7 +1223,7 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     const bucket = /\b(?:homeopath\w*|arnica\w*|\bpain\b|medicin\w*|analgesic)\b/i.test(text) ? "Health" : "Body";
     return { mapped: personalCareFromName(bucket, "topical"), blockHealth: false };
   }
-  if (NUTRITION_DRINK.test(text) && !/\b(?:shakers?|blender bottles?|capsules?|tablets?)\b/i.test(text)) {
+  if (NUTRITION_DRINK.test(text) && !SHAKE_NON_RTD.test(text)) {
     return { mapped: departmentFromName("beverages", "nutrition-drink"), blockHealth: true };
   }
   const seedFood = /\b(?:crackers?|chips?|cookies?|breads?|bars?|muffins?|oils?|pillows?|masks?)\b/i.test(text);
