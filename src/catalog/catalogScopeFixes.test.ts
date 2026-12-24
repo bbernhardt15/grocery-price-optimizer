@@ -304,7 +304,9 @@ describe("live dry-run food, baby, pet, and OTC false positives", () => {
     { name: "Natrol Cranberry" },
     { name: "Hrb Cranberry" },
     { name: "Vicks ZzzQuil PURE Zzzs Gummies" },
+    { name: "Vicks VapoRub" },
     { name: "Natures Way Cran Rx" },
+    { name: "Nature's Way Cranberry" },
     { name: "Goody's Extra Strength Headache Powder" },
   ];
 
@@ -318,6 +320,11 @@ describe("live dry-run food, baby, pet, and OTC false positives", () => {
     "Manna Tumbler",
     "Ceramic Mug",
     "Coffee Mug",
+    "Dunkin Coffee Travel Mug",
+    "Starbucks Coffee Ceramic Mug",
+    "Holiday Blend Candle",
+    "Vicks Humidifier",
+    "Nature Way Cranberry Soap",
     "Stainless Steel Tumbler",
     "Yeti Tumbler Gift Set",
     "Fisher-Price Coffee Mug Toy",
@@ -386,5 +393,43 @@ describe("live dry-run food, baby, pet, and OTC false positives", () => {
     assert.equal(groceryScopeDenial(undefined, "Chuckit Ultra Ball Dog Toy"), "toys");
     assert.equal(mapToDepartment(undefined, "Cranberry Juice").departmentId, "beverages");
     assert.equal(mapToDepartment(undefined, "Turmeric Capsules").departmentId, "personal-care");
+  });
+
+  it("does not let bare coffee, holiday blend, vicks, or cranberry soap leak into grocery aisles", () => {
+    for (const name of [
+      "Dunkin Coffee Travel Mug",
+      "Starbucks Coffee Ceramic Mug",
+      "Coffee Mug",
+      "Ceramic Mug",
+      "Holiday Blend Candle",
+      "Vicks Humidifier",
+      "Nature Way Cranberry Soap",
+    ]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(groceryScopeDenial(undefined, "Dunkin Coffee Travel Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Starbucks Coffee Ceramic Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Coffee Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Ceramic Mug"), "drinkware");
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "Starbucks Holiday Gift Pack - Savor the moment with Stainless Steel Tumbler and Starbucks Holiday Blend"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(mapToDepartment(undefined, "Vicks ZzzQuil PURE Zzzs Gummies").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Vicks VapoRub").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Natures Way Cran Rx").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Nature's Way Cranberry").departmentId, "personal-care");
+    assert.equal(
+      mapToDepartment(undefined, "Ghirardelli Cocoa and Chocolate Travel Mug Christmas Gift Set, 1.26oz").departmentId,
+      "pantry"
+    );
+    assert.equal(
+      mapToDepartment(undefined, "Hershey's Mini Kisses Mug Cake Mix, 3 oz , with 10 oz Ceramic Mug").departmentId,
+      "pantry"
+    );
   });
 });

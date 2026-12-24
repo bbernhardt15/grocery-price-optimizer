@@ -156,7 +156,7 @@ const RULES: readonly Rule[] = [
   { test: /flour|sugar|baking|frosting|icings?|sprinkles?|\bseasonings?\b|nutritional yeast|coconut flakes|bulgur|polenta|pie filling|fruit spreads?|cake mix(?:es)?|mug cakes?/i, departmentId: "pantry", subcategory: "Baking" },
   { test: /\b(?:turmeric|moringa|vanilla)\s+powder\b|\bground\s+(?:turmeric|vanilla|cinnamon|ginger|cumin|nutmeg|cloves?)\b|\b(?:sweeteners?|stevia|truvia)\b/i, departmentId: "pantry", subcategory: "Baking" },
   { test: /k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|hot cocoa|cocoa mix|\bcocoa\b(?!\s+butter)/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
-  { test: /coffee|tea bag|green tea|black tea|\btea\b|\bholiday blend\b|\bcoffee blend\b/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
+  { test: /coffee|tea bag|green tea|black tea|\btea\b|\bcoffee blend\b/i, departmentId: "beverages", subcategory: "Coffee & Tea" },
   { test: /\bbreakfast\b/i, departmentId: "breakfast" },
   { test: /orange juice|apple juice|\bjuice\b/i, departmentId: "beverages", subcategory: "Juice" },
   { test: /soda|cola|\bcoke\b|sparkling water|\bwater\b/i, departmentId: "beverages", subcategory: "Soda" },
@@ -665,13 +665,28 @@ function allergyMedicine(name: string): boolean {
   return /\bantihistamines?\b/i.test(name) && (DOSAGE_FORM.test(name) || COUNT_FORM.test(name));
 }
 
+const VICKS_HARDWARE =
+  /\b(?:humidifiers?|vaporizers?|thermometers?|filters?|pads?|warmers?|diffusers?)\b/i;
+
+const VICKS_OTC_CUE =
+  /\b(?:vaporub|vapo\s*rub|zzzquil|nyquil|dayquil|sinex|formula\s*44|cough|cold|flu|nasal|decongestants?|gummies|syrup|liquid|drops|lozenges?|inhalers?|tablets?|capsules?)\b/i;
+
+const CRANBERRY_SUPPLEMENT_CUE =
+  /\b(?:cran\s*rx|capsules?|tablets?|soft\s*gels?|gumm(?:y|ies)|supplements?|dietary|extracts?|liquid|drops|mg|count|\d+\s*ct)\b/i;
+
+const CRANBERRY_BATH_SCENT =
+  /\b(?:soaps?|wash|lotions?|creams?|scrubs?|bath|candles?|sprays?|oils?|shampoos?|conditioners?)\b/i;
+
 /** Named OTC brands and a few supplement titles that omit a dosage form. */
 function otcMedicineName(name: string): boolean {
   if (
-    /\b(?:nicorette|sudafed|motrin|zzzquil|nyquil|dayquil|mucinex|robitussin|aleve|excedrin|goody'?s|sambucol|nicoderm|vicks)\b/i.test(
+    /\b(?:nicorette|sudafed|motrin|zzzquil|nyquil|dayquil|mucinex|robitussin|aleve|excedrin|goody'?s|sambucol|nicoderm)\b/i.test(
       name
     )
   ) {
+    return true;
+  }
+  if (/\bvicks\b/i.test(name) && !VICKS_HARDWARE.test(name) && VICKS_OTC_CUE.test(name)) {
     return true;
   }
   if (/\bnicotine\s+(?:gum|patch(?:es)?|lozenges?)\b/i.test(name)) {
@@ -680,10 +695,16 @@ function otcMedicineName(name: string): boolean {
   if (/\b(?:nasal\s+)?decongestants?\b|\bheadache\s+powders?\b/i.test(name)) {
     return true;
   }
-  if (/\bcran\s*rx\b/i.test(name)) {
+  if (/\bcran\s*rx\b/i.test(name) && !CRANBERRY_BATH_SCENT.test(name)) {
     return true;
   }
-  return /\b(?:natrol|hrb|azo|nature'?s?\s*way)\b/i.test(name) && /\b(?:cranberry|cran\s*rx)\b/i.test(name);
+  if (!/\b(?:natrol|hrb|azo|nature'?s?\s*way)\b/i.test(name) || !/\b(?:cranberry|cran\s*rx)\b/i.test(name)) {
+    return false;
+  }
+  if (CRANBERRY_BATH_SCENT.test(name)) {
+    return false;
+  }
+  return CRANBERRY_SUPPLEMENT_CUE.test(name) || /\bcranberry\b/i.test(name);
 }
 
 function mineralSupplement(name: string): boolean {
@@ -926,7 +947,21 @@ const COFFEE_PACK_BREWER_COMPAT =
   /\b(?:keurig\s+)?(?:k-?cup\s+|k\s+cup\s+)?brewers\b/gi;
 
 const COFFEE_CONSUMABLE =
-  /\b(?:k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|tea bags?|hot cocoa|cocoa mix|ground coffee|coffee beans?|holiday blend)\b/i;
+  /\b(?:k-?cups?|k\s+cups?|coffee pods?|espresso pods?|tea pods?|coffee capsules?|espresso capsules?|coffee filters?|tea bags?|hot cocoa|cocoa mix|ground coffee|coffee beans?)\b/i;
+
+const HOLIDAY_BLEND_HOME =
+  /\b(?:candles?|wax|melts?|warming oils?|diffusers?|sprays?|soaps?|lotions?|incense)\b/i;
+
+/** Holiday Blend is coffee only with a drink cue, never a candle or home scent. */
+function isHolidayBlendCoffeeName(name: string): boolean {
+  if (!/\bholiday\s+blend\b/i.test(name) || HOLIDAY_BLEND_HOME.test(name)) {
+    return false;
+  }
+  if (/\bstarbucks\s+holiday\s+blend\b/i.test(name)) {
+    return true;
+  }
+  return /\b(?:coffee|roast|ground|beans?|k-?cups?|espresso|cocoa)\b/i.test(name);
+}
 
 /** Holders, reusable pods, and cleaning pods are accessories, not grocery drinks. */
 export function isCoffeeAccessoryName(name: string): boolean {
@@ -950,7 +985,7 @@ export function isCoffeeAccessoryName(name: string): boolean {
 export function isCoffeeConsumableName(name: string): boolean {
   const text = stripPromoTote(name.trim());
   if (!text || /\bcocoa butter\b/i.test(text) || isCoffeeAccessoryName(text)) return false;
-  if (COFFEE_CONSUMABLE.test(text)) return true;
+  if (COFFEE_CONSUMABLE.test(text) || isHolidayBlendCoffeeName(text)) return true;
   return /\b(?:nespresso|keurig|vertuo)\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?)\b/i.test(text);
 }
 

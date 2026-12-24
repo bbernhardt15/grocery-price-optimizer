@@ -151,7 +151,7 @@ const DRINKWARE_WORD = /\b(?:drinkware|tumblers?|travel mugs?|coffee mugs?|ceram
 
 /** Food, cocoa, coffee, or a bottled spirit packed with a promo mug or tumbler. */
 const DRINKWARE_FOOD_GIFT =
-  /\b(?:cake mix(?:es)?|baking mix(?:es)?|mug cakes?|brownies?|baking|hot cocoa|cocoa(?:\s+mix)?|chocolates?|cand(?:y|ies)|kisses|ground coffee|coffee beans?|k-?cups?|holiday blend|peppermint cocoa|coffee|tea|750\s*ml|liqueurs?|spirits?|beer|wine|vodka|tequila|whisk(?:e)?y|cointreau)\b/i;
+  /\b(?:cake mix(?:es)?|baking mix(?:es)?|mug cakes?|brownies?|baking|hot cocoa|cocoa(?:\s+mix)?|chocolates?|cand(?:y|ies)|kisses|ground coffee|coffee beans?|coffee blend|coffee mix|k-?cups?|holiday blend|peppermint cocoa|tea|750\s*ml|liqueurs?|spirits?|beer|wine|vodka|tequila|whisk(?:e)?y|cointreau)\b/i;
 
 /** Lunchables, paper lunch bags, and pet food stay grocery even when a gear word appears. */
 function keepDespiteGearName(title: string, ruleId: string): boolean {
