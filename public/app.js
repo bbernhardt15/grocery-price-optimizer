@@ -178,6 +178,27 @@ import { calmPriceNote, ESTIMATE_NOTE, plainSwap, priceFigure, savingsCard, savi
 import { aisleIsKnown, cachedTrip, doneMessage, inStoreRoute, shopProgress, swapChoices } from "./shopper/inStore.js";
 import { dedupeTripStores, inStoreSendHtml } from "./shopper/tripLines.js";
 import { armHandoff, createReturnWatch, dismissReturnChoice, returnPromptDecision } from "./shopper/returnPrompt.js";
+import {
+  createHandoffReturnedGuard,
+  noteHandoffReturned,
+  readHandoffReturned,
+  startHandoffReturned,
+  writeHandoffReturned,
+} from "./shopper/handoffReturned.js";
+import {
+  confirmWalmartCart,
+  deferWalmartCart,
+  markWalmartCartLeft,
+  readWalmartCart,
+  saveWalmartCartHandoff,
+  walmartBannerHtml,
+  walmartChecklistHtml,
+  walmartResultHtml,
+  walmartReturnDecision,
+  walmartSentLines,
+  walmartSummaryText,
+  walmartUnsentNames,
+} from "./shopper/walmartReturn.js";
 import { allowTabChange, armClickShield, clickShielded, createTabGuard, noteTabInteraction, settleTabBoot } from "./shopper/tabGuard.js";
 import { bootTab, HANDOFF_TRIP_KEY, handoffTripRecord, readHandoffTrip, richerTrip, writeHandoffTrip, writeTripKeepingItems } from "./shopper/handoffRestore.js";
 import { openHandoffSheet, pullAllowed, releaseAfterLastSheet, releaseDocumentScroll, scrollRestoreOffset } from "./shopper/sheetScroll.js";
@@ -338,6 +359,7 @@ function openStoreHandoff(url, store, kind) {
     /* the storage write is the fallback */
   }
   returnWatch = armHandoff(returnWatch, { store: record.store, kind: record.kind, at: record.at });
+  beginHandoffReturned(record.at);
   captureHandoffTrip(record.store, record.kind);
   if (isNative()) {
     void openExternal(safe);
@@ -381,8 +403,9 @@ function applySharedHandoff() {
   const record = readHandoffResult(localStorage);
   if (!record || record.at <= appliedHandoffAt) return;
   appliedHandoffAt = record.at;
-  betaEvent("handoff_returned");
+  emitHandoffReturned();
   rehydrateTrip();
+  maybeShowWalmartReturn("pageshow");
   if (record.kind === "cart") {
     const saved = readKrogerTrip(localStorage);
     showStep(saved?.step && saved.step !== "add" ? saved.step : "plan", "handoff");
@@ -421,7 +444,9 @@ function captureHandoffTrip(store, kind) {
 }
 
 function handoffSheetOpen() {
-  return Boolean($("cart-ready")?.open || $("handoff-return")?.open || $("store-return")?.open);
+  return Boolean(
+    $("cart-ready")?.open || $("handoff-return")?.open || $("store-return")?.open || $("walmart-return-check")?.open
+  );
 }
 
 function syncHandoffSheetFlag() {
@@ -452,8 +477,12 @@ function maybeShowReturnPrompt(source) {
     returnScreenOpen: Boolean($("handoff-return")?.open),
   });
   returnWatch = decision.state;
+  if (maybeShowWalmartReturn(source === "browser-finished" ? "browser-finished" : "visibility")) {
+    returnWatch = { ...returnWatch, hiddenAt: 0, promptedAt: returnWatch.armedAt };
+    return;
+  }
   if (decision.show) {
-    betaEvent("handoff_returned");
+    emitHandoffReturned();
     showStoreReturn(decision.store, decision.kind);
   }
 }
@@ -1454,6 +1483,7 @@ function markStoreHandoff(storeName, kind = "store") {
     /* private browsing */
   }
   returnWatch = armHandoff(returnWatch, { store, kind: mode, at });
+  beginHandoffReturned(at);
   captureHandoffTrip(store, mode);
   try {
     tripChannel?.postMessage({ type: "gg-handoff", store, kind: mode, at: Date.now() });
@@ -1462,9 +1492,109 @@ function markStoreHandoff(storeName, kind = "store") {
   }
 }
 
-function markWalmartHandoff() {
-  markStoreHandoff("Walmart");
+function markWalmartHandoff(url) {
+  markStoreHandoff("Walmart", "cart");
   markPurchase("Walmart", "sent");
+  const store = walmartStoreNow();
+  saveWalmartCartHandoff(localStorage, {
+    lines: walmartSentLines(store),
+    unsent: walmartUnsentNames(store),
+    url: url || store?.handoff?.action?.url || "",
+    at: Date.now(),
+  });
+}
+
+function walmartStoreNow() {
+  const stores = currentTrip()?.stores || lastOptimize?.stores || [];
+  return stores.find((store) => /walmart/i.test(String(store?.storeName || ""))) || null;
+}
+
+function walmartBannerNow() {
+  return walmartBannerHtml(readWalmartCart(localStorage));
+}
+
+function openWalmartChecklist(record) {
+  const dialog = $("walmart-return-check");
+  const body = $("walmart-return-body");
+  const list = $("walmart-return-list");
+  const result = $("walmart-return-saved");
+  const save = $("walmart-return-save");
+  if (!dialog || !list) return;
+  if (body) {
+    body.textContent =
+      "Walmart does not report the cart back. Check each line that landed. Unchecked lines are marked skipped.";
+  }
+  list.innerHTML = walmartChecklistHtml(record);
+  if (result) {
+    result.hidden = true;
+    result.innerHTML = "";
+  }
+  if (save) save.hidden = false;
+  const done = $("walmart-return-done");
+  const skip = $("walmart-return-skip");
+  const dismiss = $("walmart-return-dismiss");
+  if (done) done.hidden = true;
+  if (skip) skip.hidden = false;
+  if (dismiss) dismiss.hidden = false;
+  presentHandoffSheet(dialog);
+}
+
+function maybeShowWalmartReturn(source) {
+  const record = readWalmartCart(localStorage);
+  const decision = walmartReturnDecision(record, {
+    source,
+    visibility: document.visibilityState,
+    sheetOpen: handoffSheetOpen(),
+  });
+  if (!decision.show) return false;
+  emitHandoffReturned();
+  openWalmartChecklist(record);
+  return true;
+}
+
+function applyWalmartChecks(record) {
+  if (!record || record.status !== "confirmed") return;
+  const id = tripId() || "gg-trip";
+  for (const line of record.lines || []) {
+    const added = record.added.includes(line.id);
+    if (line.lineId) {
+      writeCheck(localStorage, id, line.lineId, added);
+      if (added) shopChecked.add(line.lineId);
+      else shopChecked.delete(line.lineId);
+    }
+  }
+}
+
+function saveWalmartChecklist() {
+  const dialog = $("walmart-return-check");
+  const boxes = dialog ? [...dialog.querySelectorAll("[data-walmart-line]")] : [];
+  const added = boxes.filter((box) => box instanceof HTMLInputElement && box.checked).map((box) => box.getAttribute("data-walmart-line") || "");
+  const record = confirmWalmartCart(localStorage, added);
+  applyWalmartChecks(record);
+  const result = $("walmart-return-saved");
+  const list = $("walmart-return-list");
+  const save = $("walmart-return-save");
+  if (list) list.innerHTML = "";
+  if (result) {
+    result.hidden = false;
+    result.innerHTML = `${walmartResultHtml(record)}<p class="muted">${escapeHtml(walmartSummaryText(record))}</p>`;
+  }
+  if (save) save.hidden = true;
+  const done = $("walmart-return-done");
+  const skip = $("walmart-return-skip");
+  const dismiss = $("walmart-return-dismiss");
+  if (done) done.hidden = false;
+  if (skip) skip.hidden = true;
+  if (dismiss) dismiss.hidden = true;
+  if (flowStep === "plan" && lastOptimize) paintTrip();
+  if (flowStep === "shop") renderShop();
+}
+
+function closeWalmartChecklist(choice) {
+  deferWalmartCart(localStorage, choice);
+  $("walmart-return-check")?.close();
+  if (flowStep === "plan" && lastOptimize) paintTrip();
+  if (flowStep === "shop") renderShop();
 }
 
 function takeWalmartReturn() {
@@ -1820,6 +1950,20 @@ function betaEvent(name) {
   }
 }
 
+let handoffReturnedGuard = readHandoffReturned(typeof sessionStorage !== "undefined" ? sessionStorage : null);
+
+function beginHandoffReturned(token) {
+  handoffReturnedGuard = startHandoffReturned(handoffReturnedGuard, token || Date.now());
+  writeHandoffReturned(typeof sessionStorage !== "undefined" ? sessionStorage : null, handoffReturnedGuard);
+}
+
+function emitHandoffReturned() {
+  const next = noteHandoffReturned(handoffReturnedGuard);
+  handoffReturnedGuard = next.state;
+  writeHandoffReturned(typeof sessionStorage !== "undefined" ? sessionStorage : null, handoffReturnedGuard);
+  if (next.emit) betaEvent("handoff_returned");
+}
+
 const FIRST_ITEM_KEY = "gg-first-item";
 
 function noteFirstItemAdded() {
@@ -1868,7 +2012,7 @@ function applyKrogerReturn(parsed) {
     return;
   }
   landedFromKroger = true;
-  betaEvent("handoff_returned");
+  emitHandoffReturned();
   if (parsed.kind === "added") {
     const saved = readKrogerTrip(localStorage);
     toast(krogerAddedConfirmation(parsed.message, saved?.itemCount), 5000);
@@ -1983,7 +2127,9 @@ function rememberKrogerHandoff(itemCount) {
     checks: readChecks(localStorage, tripId()),
     itemChecks: readItemChecks(localStorage),
   });
-  returnWatch = armHandoff(returnWatch, { store: "Kroger", kind: "cart", at: Date.now() });
+  const at = Date.now();
+  returnWatch = armHandoff(returnWatch, { store: "Kroger", kind: "cart", at });
+  beginHandoffReturned(at);
   captureHandoffTrip("Kroger", "cart");
 }
 
@@ -4708,7 +4854,7 @@ function paintReviewLoading(status) {
   if (!tripEl || flowStep !== "plan") return;
   if (status === REVIEW_GAVE_UP_STATUS || status === REVIEW_FAILED_STATUS) {
     clearReviewRefresh();
-    tripEl.innerHTML = `${krogerBannerHtml()}${reviewGaveUpHtml(reviewListLabels(), status)}`;
+    tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${reviewGaveUpHtml(reviewListLabels(), status)}`;
     paintPlanBar();
     settleEntryScroll();
     return;
@@ -4722,7 +4868,7 @@ function paintReviewLoading(status) {
     settleEntryScroll();
     return;
   }
-  tripEl.innerHTML = `${krogerBannerHtml()}${reviewLoadingHtml(selectedStoreNames(), status)}`;
+  tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${reviewLoadingHtml(selectedStoreNames(), status)}`;
   paintPlanningStatus();
   paintPlanBar();
   settleEntryScroll();
@@ -5033,12 +5179,12 @@ function paintTrip() {
   const ready = reviewHeadlineReady(lastOptimize);
   if (!ready) {
     if (!list.size) {
-      tripEl.innerHTML = `${krogerBannerHtml()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
+      tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
       finish();
       return;
     }
     if (!planning && !lastOptimize) {
-      tripEl.innerHTML = `${krogerBannerHtml()}<p class="muted">Review the split to price this list.</p>`;
+      tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}<p class="muted">Review the split to price this list.</p>`;
       clearPlanTabBusy();
       finish();
       return;
@@ -5191,6 +5337,7 @@ function paintTrip() {
   const reviewSnapshot = reviewScrollSnapshot();
   tripEl.innerHTML = `
     ${progress}
+    ${walmartBannerNow()}
     <div data-review-shell data-signature="${escapeHtml(plans?.signature || "")}" data-total="${escapeHtml(String(figures.total))}">
     <div class="review-refresh-slot" data-review-refresh-slot></div>
     <section class="savings-card" id="plan-math">
@@ -5672,6 +5819,7 @@ function paintLocalPreview(note) {
   const figure = catalog.total > 0 ? money(catalog.total) : "";
   tripEl.innerHTML = `
     ${krogerBannerHtml()}
+    ${walmartBannerNow()}
     <section class="savings-card" id="plan-preview">
       <p class="savings-kicker">Catalog estimate</p>
       <h2>${figure ? escapeHtml(figure) : "Pricing your list"}</h2>
@@ -5708,7 +5856,7 @@ function paintPlanNow() {
   if (!lastOptimize) loadCachedTrip();
   if (lastOptimize) paintTrip();
   else if (list.size) paintLocalPreview("Checking store prices…");
-  else if (tripEl) tripEl.innerHTML = `${krogerBannerHtml()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
+  else if (tripEl) tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
 }
 
 async function readPlanBody(response, onStatus, onPartial) {
@@ -7401,6 +7549,10 @@ document.addEventListener("click", (event) => {
     fullName.textContent = open ? fullName.getAttribute("data-full-name") || "" : fullName.getAttribute("data-short-name") || "";
     return;
   }
+  if (target.closest("[data-walmart-reopen]")) {
+    maybeShowWalmartReturn("reopen");
+    return;
+  }
   const walmartCart = target.closest("[data-walmart-cart]");
   if (walmartCart instanceof HTMLButtonElement) {
     event.preventDefault();
@@ -7413,7 +7565,7 @@ document.addEventListener("click", (event) => {
     haptic();
     maybeAskAccount("cart", () => {
       betaEvent("walmart_opened");
-      markWalmartHandoff();
+      markWalmartHandoff(url);
       openStoreHandoff(url, "Walmart", "cart");
       window.scrollTo(0, scrollY);
     });
@@ -7849,6 +8001,23 @@ $("handoff-return-back")?.addEventListener("click", () => {
   $("handoff-return")?.close();
   showStep("plan");
 });
+$("walmart-return-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveWalmartChecklist();
+});
+$("walmart-return-skip")?.addEventListener("click", () => {
+  closeWalmartChecklist("skip");
+});
+$("walmart-return-dismiss")?.addEventListener("click", () => {
+  closeWalmartChecklist("dismiss");
+});
+$("walmart-return-check")?.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeWalmartChecklist("dismiss");
+});
+$("walmart-return-done")?.addEventListener("click", () => {
+  $("walmart-return-check")?.close();
+});
 $("menu-past")?.addEventListener("click", () => {
   closeDrawer();
   openPastTrips();
@@ -7942,7 +8111,7 @@ bindBrandPress($("brand-home"));
 $("cart-ready-checked")?.addEventListener("click", () => {
   void markCheckedOut("Kroger");
 });
-for (const id of ["store-return", "handoff-return", "cart-ready"]) {
+for (const id of ["store-return", "handoff-return", "cart-ready", "walmart-return-check"]) {
   $(id)?.addEventListener("close", () => {
     armTabShield();
     syncHandoffSheetFlag();
@@ -9705,9 +9874,7 @@ function renderShop() {
   if (!shop) return;
   const view = currentTrip();
   if (!view?.stores?.length) {
-    const backPrompt = showReturnBanner
-      ? `<section class="return-banner" id="walmart-return"><p>Back in Grocery Gitter: mark what you bought.</p></section>`
-      : "";
+    const backPrompt = walmartBannerNow();
     const body = list.size ? listShopHtml() : emptyStateMarkup(emptyState("shop"), escapeHtml);
     shop.innerHTML = `${backPrompt}${body}`;
     paintPlanBar();
@@ -9785,9 +9952,7 @@ function renderShop() {
       return `<section class="shop-store" data-walking-list="1"><h2>${escapeHtml(section.storeName)}</h2><p class="muted">${escapeHtml(left)}</p>${note}${hint}${groups}${cart}${inStoreSendHtml()}</section>`;
     })
     .join("");
-  const backPrompt = showReturnBanner
-    ? `<section class="return-banner" id="walmart-return"><p>Back in Grocery Gitter: mark what you bought.</p></section>`
-    : "";
+  const backPrompt = walmartBannerNow();
   const keepScroll = !pinTabTop;
   const scrollY = keepScroll ? window.scrollY : 0;
   shop.innerHTML = `
@@ -10860,6 +11025,7 @@ async function bootApp() {
   if (isNative() && browserPlugin?.addListener) {
     void browserPlugin.addListener("browserFinished", () => {
       sawAppHidden = true;
+      markWalmartCartLeft(localStorage);
       maybeShowReturnPrompt("browser-finished");
     });
   }
@@ -10892,11 +11058,13 @@ async function bootApp() {
     }
   }
   document.body.dataset.boot = "done";
+  maybeShowWalmartReturn("boot");
 }
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") {
     noteAppHidden();
+    markWalmartCartLeft(localStorage);
     returnWatch = returnPromptDecision(returnWatch, {
       source: "visibility",
       visibility: "hidden",
@@ -10907,6 +11075,17 @@ document.addEventListener("visibilitychange", () => {
   noteAppVisible();
   maybeShowReturnPrompt("visibility");
 });
+
+window.addEventListener("pageshow", () => {
+  maybeShowWalmartReturn("pageshow");
+});
+
+window.addEventListener("focus", onWalmartFocusReturn);
+
+function onWalmartFocusReturn() {
+  if (document.visibilityState !== "visible") return;
+  maybeShowWalmartReturn("focus");
+}
 
 const pullHost = document.querySelector(".catalog");
 pullHost?.addEventListener(
