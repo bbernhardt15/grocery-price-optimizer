@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { clampStopCost, DEFAULT_STOP_COST, estimateDriveCost, splitBeatsDrive } from "./driveCost";
 import {
+  clampStopCost as shopperClampStopCost,
   driveCostHtml,
   estimateDriveCost as shopperDrive,
   readStopCost,
@@ -71,6 +72,18 @@ describe("drive cost and extra stops", () => {
   it("uses a custom per-stop cost and the shopper ZIP fallback", () => {
     assert.equal(clampStopCost(7.456), 7.46);
     assert.equal(clampStopCost(-2), DEFAULT_STOP_COST);
+    assert.equal(clampStopCost(""), DEFAULT_STOP_COST);
+    assert.equal(clampStopCost("   "), DEFAULT_STOP_COST);
+    assert.equal(clampStopCost(null), DEFAULT_STOP_COST);
+    assert.equal(clampStopCost(undefined), DEFAULT_STOP_COST);
+    assert.equal(clampStopCost(0), 0);
+    assert.equal(clampStopCost("0"), 0);
+    assert.equal(shopperClampStopCost(""), DEFAULT_STOP_COST);
+    assert.equal(shopperClampStopCost("   "), DEFAULT_STOP_COST);
+    assert.equal(shopperClampStopCost(null), DEFAULT_STOP_COST);
+    assert.equal(shopperClampStopCost(undefined), DEFAULT_STOP_COST);
+    assert.equal(shopperClampStopCost(0), 0);
+    assert.equal(shopperClampStopCost("0"), 0);
     const custom = estimateDriveCost({
       home: HOME,
       stops: [
@@ -113,6 +126,10 @@ describe("drive cost and extra stops", () => {
     assert.equal(readStopCost(storage), DEFAULT_STOP_COST);
     assert.equal(saveStopCost(storage, 2.25), 2.25);
     assert.equal(readStopCost(storage), 2.25);
+    assert.equal(saveStopCost(storage, ""), DEFAULT_STOP_COST);
+    assert.equal(readStopCost(storage), DEFAULT_STOP_COST);
+    assert.equal(saveStopCost(storage, "0"), 0);
+    assert.equal(readStopCost(storage), 0);
     const html = driveCostHtml(custom);
     assert.match(html, /data-drive-cost/);
     assert.match(html, /estimate you can change|ZIP centers/);

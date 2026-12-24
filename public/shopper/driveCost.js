@@ -22,6 +22,8 @@ export function roundMiles(value) {
 }
 
 export function clampStopCost(value, fallback = DEFAULT_STOP_COST) {
+  if (value == null) return fallback;
+  if (typeof value === "string" && value.trim() === "") return fallback;
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount < 0) return fallback;
   return Math.min(STOP_COST_MAX, Math.round(amount * 100) / 100);
