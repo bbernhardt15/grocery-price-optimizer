@@ -49,16 +49,18 @@ app.use((req, res, next) => {
   return (media ? jsonMedia : jsonSmall)(req, res, next);
 });
 app.use(express.urlencoded({ extended: false }));
+function versionedBundleFile(filePath: string): boolean {
+  return /\/bundles\/[^/]+\.v\d+\.js$/.test(filePath.replace(/\\/g, "/"));
+}
+
 app.use((req, res, next) => {
   if (req.path === "/sw.js") {
     // The shell worker must revalidate. A heuristic cache here keeps an old app open.
     res.setHeader("Cache-Control", "no-cache");
   } else if (!req.path.startsWith("/api")) {
     const durable = req.path === "/manifest.webmanifest" || req.path.startsWith("/icons/");
-    const versioned = req.path.startsWith("/bundles/");
-    if (versioned) {
-      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-    } else if (!durable) {
+    // Immutable caching is applied only after a real versioned JS file is found.
+    if (!durable) {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.setHeader("Pragma", "no-cache");
     }
@@ -278,8 +280,14 @@ app.use(
     etag: false,
     lastModified: false,
     setHeaders(res, filePath) {
-      if (/\/bundles\//.test(filePath)) {
+      if (versionedBundleFile(filePath)) {
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        res.removeHeader("Pragma");
+        return;
+      }
+      if (/\/bundles\//.test(filePath.replace(/\\/g, "/"))) {
+        res.setHeader("Cache-Control", "no-cache");
+        res.removeHeader("Pragma");
         return;
       }
       const durable = /\/(sw\.js|manifest\.webmanifest|icons\/)/.test(filePath);
@@ -311,6 +319,12 @@ if (process.env.E2E_FEATURES === "1") {
 app.use((req, res) => {
   if (req.path.startsWith("/api")) {
     res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (req.path === "/bundles" || req.path.startsWith("/bundles/")) {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.status(404).type("text/plain").send("Not found");
     return;
   }
 

@@ -33,7 +33,7 @@ describe("search-catalog autocomplete filter", () => {
   });
 
   it("keeps Kroger-family, Walmart, Generic, and national brands", () => {
-    for (const brand of ["Generic", "Kroger", "Simple Truth", "Private Selection", "Great Value", "Equate", "Marketside", "Fairlife", "Hood", "Dairy Pure"]) {
+    for (const brand of ["Generic", "Kroger", "Simple Truth", "Private Selection", "Great Value", "Equate", "Marketside", "Sam's Choice", "Bettergoods", "Fairlife", "Hood", "Dairy Pure"]) {
       assert.equal(keepAutocompleteBrand(brand), true, brand);
     }
   });

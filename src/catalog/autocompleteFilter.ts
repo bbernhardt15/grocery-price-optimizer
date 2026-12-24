@@ -16,6 +16,7 @@ const KEEP_STORE_BRANDS = new Set(
     "parent's choice",
     "sam's choice",
     "sams choice",
+    "bettergoods",
   ].map((brand) => brand.toLowerCase())
 );
 

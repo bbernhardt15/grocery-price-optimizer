@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
@@ -48,6 +48,42 @@ describe("versioned shopper bundles", () => {
     const sw = await fetch(`${origin}/sw.js`);
     assert.equal(sw.status, 200);
     assert.match(sw.headers.get("cache-control") || "", /no-cache/);
+  });
+
+  it("returns 404 without HTML or immutable caching for missing bundle paths", async () => {
+    const app = await fetch(`${origin}/bundles/app.${SHELL_VERSION}.js`);
+    assert.equal(app.status, 200);
+    assert.match(app.headers.get("content-type") || "", /javascript/);
+    assert.equal(app.headers.get("cache-control"), "public, max-age=31536000, immutable");
+
+    const chunkName = readdirSync(fileURLToPath(new URL("../../public/bundles", import.meta.url))).find((name) =>
+      /^chunk\.[^.]+\.v\d+\.js$/.test(name)
+    );
+    assert.ok(chunkName, "expected a versioned chunk bundle");
+    const chunkRes = await fetch(`${origin}/bundles/${chunkName}`);
+    assert.equal(chunkRes.status, 200);
+    assert.match(chunkRes.headers.get("content-type") || "", /javascript/);
+    assert.equal(chunkRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+
+    const manifest = await fetch(`${origin}/bundles/manifest.json`);
+    assert.equal(manifest.status, 200);
+    assert.match(manifest.headers.get("content-type") || "", /json/);
+    assert.doesNotMatch(manifest.headers.get("cache-control") || "", /immutable/);
+    assert.match(manifest.headers.get("cache-control") || "", /no-cache|no-store/);
+
+    for (const missing of [
+      "/bundles/missing.v101.js",
+      "/bundles/app.v100.js",
+      "/bundles/app.v101.js.map",
+      "/bundles/",
+    ]) {
+      const response = await fetch(`${origin}${missing}`);
+      assert.equal(response.status, 404, missing);
+      assert.doesNotMatch(response.headers.get("content-type") || "", /text\/html/);
+      assert.doesNotMatch(response.headers.get("cache-control") || "", /immutable/);
+      const body = await response.text();
+      assert.doesNotMatch(body, /<!DOCTYPE html>|<html/i);
+    }
   });
 
   it("writes a compact bundle manifest for the current shell", () => {
