@@ -9547,7 +9547,7 @@ function paintPlanBar() {
   const totalEl = $("bar-total");
   const primary = $("bar-primary");
   if (countEl) countEl.textContent = copy.countLabel;
-  if (totalEl) totalEl.textContent = about;
+  if (totalEl) totalEl.textContent = about ? `${about} · before tax` : "";
   if (primary) {
     primary.textContent = copy.button;
     primary.disabled = !copy.enabled;
@@ -9557,7 +9557,7 @@ function paintPlanBar() {
   const shopTotal = $("shop-total");
   const shopDone = $("shop-done");
   if (shopCount) shopCount.textContent = copy.countLabel;
-  if (shopTotal) shopTotal.textContent = about;
+  if (shopTotal) shopTotal.textContent = about ? `${about} · before tax` : "";
   if (shopDone) shopDone.disabled = !copy.enabled;
   const visible = document.body.dataset.step || flowStep;
   document.body.dataset.chrome = bottomChrome(visible);

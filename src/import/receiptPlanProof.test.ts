@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { learnReceiptLines, reconcileReceiptToPlan } from "./receiptLearn";
+import { learnReceiptLines, parseReceiptText, reconcileReceiptToPlan } from "./receiptLearn";
 
 describe("receipt vs plan proof", () => {
   it("matches exact lines and reports a zero variance", () => {
@@ -72,5 +72,31 @@ describe("receipt vs plan proof", () => {
     assert.equal(proof.paidSubtotalCents, 329);
     const learned = learnReceiptLines([{ name: "Whole Milk", quantity: 1, price: 3.29 }]);
     assert.equal(learned.lines[0]?.price, 3.29);
+  });
+
+  it("reads a price on the same line as the item name", () => {
+    const lines = parseReceiptText("Whole Milk 3.19\nLarge Eggs 2.99");
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0]?.price, 3.19);
+    assert.equal(lines[1]?.price, 2.99);
+    const proof = reconcileReceiptToPlan(
+      [
+        { name: "Whole Milk", quantity: 1, price: 3.19 },
+        { name: "Large Eggs", quantity: 1, price: 2.99 },
+      ],
+      lines
+    );
+    assert.equal(proof.matchedLines, 2);
+    assert.equal(proof.varianceCents, 0);
+  });
+
+  it("does not treat a missing paid price as zero", () => {
+    const proof = reconcileReceiptToPlan(
+      [{ name: "Whole Milk", quantity: 1, price: 3.19 }],
+      [{ name: "Whole Milk", quantity: 1, price: null }]
+    );
+    assert.equal(proof.matchedLines, 0);
+    assert.equal(proof.paidSubtotalCents, 0);
+    assert.match(proof.unmatchedNote, /no paid price/);
   });
 });

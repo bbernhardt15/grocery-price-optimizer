@@ -115,7 +115,8 @@ function plannedLineCents(line) {
 }
 
 function paidLineCents(line) {
-  const price = Number(line?.price);
+  if (line?.price == null || line?.price === "") return null;
+  const price = Number(line.price);
   if (!Number.isFinite(price) || price < 0) return null;
   const qty = Math.max(1, Math.min(99, Math.floor(Number(line?.quantity) || 1)));
   return Math.round(price * qty * 100);

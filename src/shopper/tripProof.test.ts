@@ -76,5 +76,11 @@ describe("shopper planned vs paid", () => {
     assert.ok(nudge);
     assert.match(nudge.text, /extra-stop estimate of \$4\.00/);
     assert.match(nudge.text, /8\.2 extra miles/);
+    assert.match(nudge.text, /leaves \$2\.00 after that cost/);
+    assert.doesNotMatch(nudge.text, /-\$/);
+    const eaten = savingsNudge(plans, { extraStopCost: 8, extraMiles: 8.2, milesKnown: true });
+    assert.ok(eaten);
+    assert.match(eaten.text, /is more than that grocery savings/);
+    assert.doesNotMatch(eaten.text, /-\$/);
   });
 });

@@ -461,7 +461,7 @@ export function parseReceiptText(text: string): ReceiptLine[] {
     if (isJunkLine(line)) continue;
     const inline = takeInline(line);
     if (!inline) continue;
-    if (inline.price != null && abbreviated(inline.name)) {
+    if (inline.price != null) {
       commitParts();
       flush();
       items.push({
@@ -844,6 +844,7 @@ function plannedLineCents(line: PlannedTripLine): number | null {
 }
 
 function paidLineCents(line: PaidReceiptLine): number | null {
+  if (line.price == null) return null;
   const price = asPrice(line.price);
   if (price == null) return null;
   const qty = clampQty(Number(line.quantity) || 1);

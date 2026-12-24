@@ -28,5 +28,6 @@ describe("savings nudge", () => {
     const nudge = savingsNudge(plans(6, 100), { extraStopCost: 5, extraMiles: 4, milesKnown: true });
     assert.ok(nudge);
     assert.match(nudge.text, /extra-stop estimate/);
+    assert.match(nudge.text, /leaves \$1\.00 after that cost/);
   });
 });

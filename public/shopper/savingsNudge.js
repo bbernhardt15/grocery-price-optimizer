@@ -40,7 +40,11 @@ export function savingsNudge(plans, drive) {
       drive?.milesKnown && Number.isFinite(Number(drive.extraMiles))
         ? ` about ${Number(drive.extraMiles)} extra miles and`
         : "";
-    text = `${lead} save ${formatMoney(saved)} on groceries, but${miles} an extra-stop estimate of ${formatMoney(extraCost)} leaves ${formatMoney(net)}. Shop just at ${baseline.storeName} for ${formatMoney(single)} instead?`;
+    const leftover =
+      net > 0.009
+        ? `leaves ${formatMoney(net)} after that cost`
+        : `is more than that grocery savings`;
+    text = `${lead} save ${formatMoney(saved)} on groceries, but${miles} an extra-stop estimate of ${formatMoney(extraCost)} ${leftover}. Shop just at ${baseline.storeName} for ${formatMoney(single)} instead?`;
   }
   return {
     saved,
