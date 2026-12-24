@@ -14,7 +14,7 @@ describe("import entry on the phone dock", () => {
     assert.match(html, /id="app-drawer"/);
     assert.match(html, /id="refine-title"[^>]*>Refine</);
     assert.match(html, /id="start-here"/);
-    assert.match(html, /shopper\/import\.css\?v=shelf-1/);
+    assert.match(html, /shopper\/import\.css\?v=barcode-1/);
     assert.match(html, /bundles\/app\.v107\.js/);
     assert.match(html, /id="ask-mic"/);
     assert.match(html, /id="add-items"/);

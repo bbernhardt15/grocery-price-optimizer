@@ -163,6 +163,13 @@ import { matchPick, migrateUnstarredUsuals, readStarredUsuals, readUsuals, remem
 import { SHELL_CACHE } from "./shopper/betaContext.js";
 import { usualsRowHtml, usualsSummary } from "./shopper/usualsRow.js";
 import { customCatalogProduct, mountImport } from "./shopper/import.js";
+import {
+  dismissRestock,
+  mergeRestockSuggestions,
+  readRestockDismissed,
+  readShelfScan,
+  restockHomeHtml,
+} from "./shopper/restockSuggest.js";
 import { askIntent } from "./shopper/askIntent.js";
 import { describeMeal, mealPlan } from "./shopper/mealIdeas.js";
 import { createListHome } from "./shopper/listHome.js";
@@ -4090,7 +4097,28 @@ function refreshPlanSurfaces() {
   paintPlanBar();
 }
 
+function currentRestockSuggestions() {
+  return mergeRestockSuggestions({
+    trips: readPastTrips(localStorage),
+    shelfItems: readShelfScan(localStorage),
+    listItems: [...list.values()].map((entry) => ({
+      name: entry.product?.familyName || entry.product?.name,
+      upc: entry.product?.upc,
+    })),
+    dismissed: readRestockDismissed(localStorage),
+  });
+}
+
+function paintRestock() {
+  const host = $("restock-home");
+  if (!host) return;
+  const html = restockHomeHtml(currentRestockSuggestions(), escapeHtml);
+  host.innerHTML = html;
+  host.hidden = !html;
+}
+
 function onListChanged() {
+  paintRestock();
   const sig = listSignature();
   if (!list.size) {
     lastOptimize = null;
@@ -7197,6 +7225,22 @@ document.addEventListener("click", (event) => {
     saveWalkingListPdf();
     return;
   }
+  if (target.closest("[data-restock-dismiss]")) {
+    dismissRestock(
+      localStorage,
+      currentRestockSuggestions().map((row) => row.key)
+    );
+    paintRestock();
+    return;
+  }
+  const restockAdd = target.closest("[data-restock-add]");
+  if (restockAdd) {
+    const name = restockAdd.getAttribute("data-restock-name") || "Item";
+    addProduct(customCatalogProduct(name), 1, { quiet: true, skipAsk: true });
+    toast(`Added ${name}.`);
+    paintRestock();
+    return;
+  }
   if (lists().onClick(target)) return;
   const anchor = target.closest("a[href]");
   if (anchor && isNative()) {
@@ -10041,6 +10085,7 @@ function lists() {
 
 function paintStarterLists() {
   lists().paint();
+  paintRestock();
 }
 
 let usualsOpen = false;
@@ -11691,7 +11736,7 @@ mountShelfScan({
       toast("This list is view-only.");
       return;
     }
-    return addShelfItems(text);
+    return Promise.resolve(addShelfItems(text)).finally(() => paintRestock());
   },
 });
 

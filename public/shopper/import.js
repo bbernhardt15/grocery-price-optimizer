@@ -12,6 +12,14 @@ import { shortProductTitle } from "./familyTile.js";
 import { productDisplayName } from "./matchSheet.js";
 import { productPhotoHtml } from "./productPhoto.js";
 import { createSilenceWatch, preferServerSpeech, recorderMime, releaseMicrophone } from "./speechListen.js";
+import {
+  barcodeDetectorAvailable,
+  barcodeDigits,
+  barcodeHomeHtml,
+  barcodeResultsHtml,
+  lookupBarcode,
+  savedCatalogZip,
+} from "./barcodeLookup.js";
 
 const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
 
@@ -228,6 +236,7 @@ export function mountImport(deps) {
         <label class="sr-only" for="import-paste">Your list</label>
         <textarea id="import-paste" class="import-paste" placeholder="Milk, bread, eggs…"></textarea>
         <button type="submit" class="primary" id="import-find" disabled>Find these items</button>
+        ${barcodeHomeHtml()}
         <div class="import-tools">
           <button type="button" class="ghost" id="import-photo">Photo or screenshot</button>
           <p id="import-photo-note" class="import-lead" hidden>Photo import isn't set up yet. Paste a list, or upload a PDF or a text file.</p>
@@ -359,8 +368,112 @@ export function mountImport(deps) {
     void loadStatus();
   }
 
+  let barcodeHits = [];
+  let barcodeStream = null;
+  let barcodeScanTimer = 0;
+
+  function stopBarcodeScan() {
+    window.clearTimeout(barcodeScanTimer);
+    barcodeScanTimer = 0;
+    if (barcodeStream) {
+      for (const track of barcodeStream.getTracks()) track.stop();
+      barcodeStream = null;
+    }
+    const video = $("import-barcode-video");
+    if (video instanceof HTMLVideoElement) {
+      video.pause();
+      video.srcObject = null;
+      video.hidden = true;
+    }
+  }
+
+  function setBarcodeStatus(message) {
+    const host = $("import-barcode-status");
+    if (host) host.textContent = message || "";
+  }
+
+  async function runBarcodeLookup(raw) {
+    const digits = barcodeDigits(raw);
+    const input = $("import-barcode-upc");
+    if (input instanceof HTMLInputElement && digits) input.value = digits;
+    const results = $("import-barcode-results");
+    if (digits.length < 8) {
+      setBarcodeStatus("Enter at least 8 digits from the barcode.");
+      if (results) results.innerHTML = "";
+      return;
+    }
+    const zip = savedServiceZip() || savedCatalogZip();
+    if (!zip) {
+      setBarcodeStatus("Enter a ZIP in your area before looking up a barcode.");
+      return;
+    }
+    setBarcodeStatus("Looking up that barcode…");
+    try {
+      const found = await lookupBarcode({ upc: digits, zip, apiUrl });
+      if (!found.ok) {
+        barcodeHits = [];
+        if (results) results.innerHTML = "";
+        setBarcodeStatus(found.error || "Barcode lookup failed.");
+        return;
+      }
+      barcodeHits = found.products || [];
+      if (results) results.innerHTML = barcodeResultsHtml(barcodeHits, escapeHtml);
+      setBarcodeStatus(barcodeHits.length ? "Tap a match to add it." : "No Kroger or Walmart match for that barcode.");
+    } catch {
+      barcodeHits = [];
+      if (results) results.innerHTML = "";
+      setBarcodeStatus("Barcode lookup failed. Type the UPC and try again.");
+    }
+  }
+
+  async function startBarcodeScan() {
+    if (!barcodeDetectorAvailable()) {
+      setBarcodeStatus("This browser can't scan a barcode. Type or paste the UPC.");
+      $("import-barcode-upc")?.focus();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setBarcodeStatus("Camera isn't available. Type or paste the UPC.");
+      return;
+    }
+    stopBarcodeScan();
+    try {
+      barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    } catch {
+      setBarcodeStatus("Camera permission was denied. Type or paste the UPC.");
+      return;
+    }
+    const video = $("import-barcode-video");
+    if (!(video instanceof HTMLVideoElement)) {
+      stopBarcodeScan();
+      return;
+    }
+    video.srcObject = barcodeStream;
+    video.hidden = false;
+    await video.play().catch(() => undefined);
+    const detector = new BarcodeDetector({ formats: ["upc_a", "upc_e", "ean_13", "ean_8", "code_128"] });
+    const tick = async () => {
+      if (!barcodeStream) return;
+      try {
+        const codes = await detector.detect(video);
+        const raw = codes?.[0]?.rawValue;
+        if (raw) {
+          stopBarcodeScan();
+          await runBarcodeLookup(raw);
+          return;
+        }
+      } catch {
+        /* keep scanning */
+      }
+      barcodeScanTimer = window.setTimeout(() => void tick(), 280);
+    };
+    setBarcodeStatus("Point the camera at the barcode.");
+    void tick();
+  }
+
   function close() {
     void stopRecording(true);
+    stopBarcodeScan();
     dialog.close();
     show("home");
     setStatus("");
@@ -1187,6 +1300,23 @@ export function mountImport(deps) {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "That link can't be read from here. Paste the list or send a screenshot instead.", "error");
     }
+  });
+  $("import-barcode-go")?.addEventListener("click", () => void runBarcodeLookup($("import-barcode-upc")?.value));
+  $("import-barcode-upc")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void runBarcodeLookup($("import-barcode-upc")?.value);
+  });
+  $("import-barcode-scan")?.addEventListener("click", () => void startBarcodeScan());
+  $("import-barcode-results")?.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-barcode-add]") : null;
+    if (!button) return;
+    const id = button.getAttribute("data-barcode-add") || "";
+    const product = barcodeHits.find((row) => row.id === id);
+    if (!product?.id) return;
+    deps.addProduct(product, 1, { quiet: true });
+    toast(`Added ${product.familyName || product.name || "that item"}.`);
+    setBarcodeStatus("Added to your trip.");
   });
   $("import-ask-go")?.addEventListener("click", async () => {
     if (!status.ask) {
