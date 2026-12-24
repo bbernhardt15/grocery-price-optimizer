@@ -309,11 +309,50 @@ const NUTRITION_DRINK_GEAR =
 
 const NUTRITION_BOTTLE_GEAR = /\b(?:water\s+bottles?|reusable\s+bottles?|flasks?|tumblers?)\b/i;
 
+/**
+ * Consumables sold in a shaker or packed with one: spices, cheese, coating,
+ * shake mix, protein powder, and dry shampoo. Bare "shaker" still means empty
+ * merch unless one of these cues is present.
+ */
+const CONSUMABLE_SHAKER_CUE =
+  /\b(?:spices?|seasonings?|seasoned|herbs?|rubs?|cheese|parmesan|asiago|garlic|peppers?|onions?|cinnamon|salt|sugar|bagels?|curry|oregano|cilantro|celery|fennel|tartar|coating(?:\s+mix(?:es)?)?|shake\s*'?n\s*bake|shake\s+mix(?:es)?|nutritional\s+shakes?|protein\s+powders?|dry\s+shampoos?|shampoos?)\b/i;
+
+/** Stronger food cues than bare salt/pepper, which also name empty tableware. */
+const DISTINCT_SHAKER_FOOD_CUE =
+  /\b(?:spices?|seasonings?|seasoned|herbs?|rubs?|cheese|parmesan|asiago|garlic|onions?|cinnamon|sugar|bagels?|curry|oregano|cilantro|celery|fennel|tartar|coating(?:\s+mix(?:es)?)?|shake\s*'?n\s*bake|shake\s+mix(?:es)?|nutritional\s+shakes?|protein\s+powders?|dry\s+shampoos?|shampoos?)\b/i;
+
+const SALT_OR_PEPPER_SHAKER = /\b(?:salt|peppers?)\b/i;
+
+/** Explicit tableware or hardware. Capacity ounces and a spice brand do not make these filled food. */
+const SHAKER_TABLEWARE =
+  /\b(?:stainless|steel|glass|ceramic|wood|wooden|acrylic|bamboo|porcelain|copper|brass|chrome|holders?|racks?|stands?|dispensers?|shaker\s+sets?)\b/i;
+
+/** Actual contents, not an empty shaker's capacity or a brand stamped on tableware. */
+const SHAKER_CONTENT =
+  /\b(?:filled|ground|crushed|flakes?|whole|seasonings?|seasoned|blends?|powders?|grated|coarse|fine|smoked|organic|pink\s+salt|sea\s+salt|kosher\s+salt|himalayan|rubs?|herbs?|spices?|parmesan|cheese|asiago|garlic|onions?|cinnamon|sugar|bagels?|curry|oregano|cilantro|celery|fennel|tartar|coating|shake\s*'?n\s*bake|shake\s+mix(?:es)?|nutritional\s+shakes?|protein\s+powders?|shampoos?)\b/i;
+
+/** Net weight or a spice brand can mark a non-tableware salt/pepper shaker as filled food. */
+const FILLED_SHAKER_FOOD =
+  /\b\d+(?:\.\d+)?\s*(?:fl\.?\s*)?(?:oz|ounces?|g|kg|lbs?|pounds?)\b|\b(?:mccormick)\b/i;
+
+function isConsumableShakerName(name: string): boolean {
+  if (!/\bshakers?\b/i.test(name) || /\bempty\b/i.test(name)) return false;
+  if (SHAKER_TABLEWARE.test(name)) return SHAKER_CONTENT.test(name);
+  if (DISTINCT_SHAKER_FOOD_CUE.test(name) || SHAKER_CONTENT.test(name)) return true;
+  if (SALT_OR_PEPPER_SHAKER.test(name)) return FILLED_SHAKER_FOOD.test(name);
+  return CONSUMABLE_SHAKER_CUE.test(name);
+}
+
 function isNutritionDrinkGearName(name: string): boolean {
-  if (NUTRITION_DRINK_GEAR.test(name) || BABY_EQUIPMENT.test(name)) return true;
-  return (
-    /\b(?:pediasure|enfagrow|ensure|glucerna)\b/i.test(name) && NUTRITION_BOTTLE_GEAR.test(name)
-  );
+  if (BABY_EQUIPMENT.test(name)) return true;
+  if (
+    /\b(?:pediasure|enfagrow|ensure|glucerna)\b/i.test(name) &&
+    NUTRITION_BOTTLE_GEAR.test(name)
+  ) {
+    return true;
+  }
+  if (isConsumableShakerName(name)) return false;
+  return NUTRITION_DRINK_GEAR.test(name);
 }
 
 /** Brand merch that shares a nutrition-drink name. Bare bottles stay packaging, not this list. */
