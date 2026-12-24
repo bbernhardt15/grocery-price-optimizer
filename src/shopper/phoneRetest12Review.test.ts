@@ -231,6 +231,25 @@ describe("twelfth phone test, Review and In-store", () => {
       [0, 0],
       [0, 0],
     ]);
+    const restored: number[][] = [];
+    applyInStoreScroll(
+      (x, y) => restored.push([x, y]),
+      (fn) => fn(),
+      () => 480,
+      480
+    );
+    assert.deepEqual(restored, [
+      [0, 0],
+      [0, 0],
+    ]);
+    const kept: number[][] = [];
+    applyInStoreScroll(
+      (x, y) => kept.push([x, y]),
+      (fn) => fn(),
+      () => 640,
+      0
+    );
+    assert.deepEqual(kept, [[0, 0]]);
     assert.match(app, /applyInStoreScroll/);
     assert.match(app, /listShopHtml/);
     assert.doesNotMatch(app, /No trip yet/);

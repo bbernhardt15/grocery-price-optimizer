@@ -4556,9 +4556,12 @@ function planStatusNow() {
 }
 
 function scrollPageTop() {
+  const entryFrom = window.scrollY || 0;
   applyInStoreScroll(
     (x, y) => window.scrollTo(x, y),
-    (fn) => requestAnimationFrame(fn)
+    (fn) => requestAnimationFrame(fn),
+    () => window.scrollY || 0,
+    entryFrom
   );
 }
 

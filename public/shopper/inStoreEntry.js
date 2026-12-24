@@ -49,12 +49,25 @@ export function inStoreEntryScroll() {
 }
 
 /**
+ * Pin the page to the top on tab entry, then once more on the next frame
+ * in case WebKit restores the previous offset. A later scroll, such as
+ * opening a match sheet, must keep that offset if the follow-up frame is late.
  * @param {(x: number, y: number) => void} scrollTo
  * @param {(fn: () => void) => void} [frame]
+ * @param {() => number} [readScroll]
+ * @param {number} [entryFrom]
  */
-export function applyInStoreScroll(scrollTo, frame) {
+export function applyInStoreScroll(scrollTo, frame, readScroll, entryFrom) {
   const target = inStoreEntryScroll();
+  const from = Math.max(0, Number(entryFrom) || 0);
   scrollTo(target.x, target.y);
   const follow = typeof frame === "function" ? frame : (fn) => fn();
-  follow(() => scrollTo(target.x, target.y));
+  follow(() => {
+    if (typeof readScroll === "function") {
+      const now = Math.max(0, Number(readScroll()) || 0);
+      const restored = Math.abs(now - from) <= 8;
+      if (now > 8 && !restored) return;
+    }
+    scrollTo(target.x, target.y);
+  });
 }
