@@ -3,6 +3,7 @@ import {
   parsePackageSize,
   type ParsedPackageSize,
 } from "./packageSize";
+import { LAST_SEEN_FRESH_MS } from "./pricing/priceAge";
 import { groceryWordTokens, isFlavorToken, stemGroceryToken } from "./productSearchQuery";
 
 export type PricedOffer = {
@@ -10,7 +11,18 @@ export type PricedOffer = {
   price: number;
   storeName: string;
   size?: string;
+  /** When this shelf price was last seen. Ranking uses it only as a close-price tiebreaker. */
+  lastUpdated?: Date | string | null;
+  updatedAt?: Date | string | null;
+  priceSeenAt?: Date | string | null;
+  seenAt?: Date | string | null;
 };
+
+/** Close enough that a fresher shelf price may win. Larger gaps still pick the cheaper offer. */
+export const CLOSE_PRICE_RATIO = 0.02;
+export const CLOSE_PRICE_ABS = 0.05;
+/** A $0.05 gap is only "tiny" when it is also a small share of the higher price. */
+const CLOSE_PRICE_ABS_RATIO = 0.05;
 
 /**
  * Matching rule
@@ -48,6 +60,9 @@ export type PricedOffer = {
  *    and other counted items use price per each.
  * 3. Otherwise (no parseable size, or mixed dimensions) compare shelf price,
  *    then store name, then product name.
+ * 4. When role, flavor, and size already tie and the compared prices sit
+ *    inside a tiny margin, prefer the offer seen in the last 24 hours over a
+ *    stale one. A larger price gap still picks the cheaper item.
  */
 
 export type MatchRole = "product" | "modifier" | "none";
@@ -319,6 +334,62 @@ function compareShelf(a: PricedOffer, b: PricedOffer): number {
   return a.name.localeCompare(b.name);
 }
 
+function seenAtMs(offer: PricedOffer): number | null {
+  for (const value of [offer.priceSeenAt, offer.lastUpdated, offer.seenAt, offer.updatedAt]) {
+    if (value == null || value === "") continue;
+    const at = value instanceof Date ? value.getTime() : Date.parse(String(value));
+    if (Number.isFinite(at)) return at;
+  }
+  return null;
+}
+
+/**
+ * Two prices are a tie for the freshness check when they differ by at most 2%,
+ * or by at most $0.05 without that nickel being a large share of the price.
+ * $0.10/oz vs $0.14/oz is not close. $3.99 vs $4.02 is close.
+ */
+export function pricesWithinTinyMargin(left: number, right: number): boolean {
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
+  const gap = Math.abs(left - right);
+  if (gap <= 1e-9) return true;
+  const hi = Math.max(Math.abs(left), Math.abs(right));
+  if (!(hi > 0)) return false;
+  const ratio = gap / hi;
+  if (ratio <= CLOSE_PRICE_RATIO) return true;
+  return gap <= CLOSE_PRICE_ABS && ratio <= CLOSE_PRICE_ABS_RATIO;
+}
+
+/** Negative when `a` is the fresher offer. Zero when age cannot decide. */
+export function comparePriceFreshness(a: PricedOffer, b: PricedOffer, now: Date = new Date()): number {
+  const aAt = seenAtMs(a);
+  const bAt = seenAtMs(b);
+  if (aAt == null || bAt == null) return 0;
+  const aStale = now.getTime() - aAt > LAST_SEEN_FRESH_MS;
+  const bStale = now.getTime() - bAt > LAST_SEEN_FRESH_MS;
+  if (aStale === bStale) return 0;
+  return aStale ? 1 : -1;
+}
+
+function compareClosePrice(
+  a: PricedOffer,
+  b: PricedOffer,
+  left: number,
+  right: number,
+  now: Date
+): number {
+  if (!pricesWithinTinyMargin(left, right)) {
+    return left - right;
+  }
+  const fresh = comparePriceFreshness(a, b, now);
+  if (fresh !== 0) {
+    return fresh;
+  }
+  if (left !== right) {
+    return left - right;
+  }
+  return compareShelf(a, b);
+}
+
 /**
  * Orders two catalog rows for one grocery line. Lower is the better offer.
  * See the matching and price rules at the top of this file.
@@ -326,7 +397,8 @@ function compareShelf(a: PricedOffer, b: PricedOffer): number {
 export function compareProductOffers(
   query: string,
   a: PricedOffer,
-  b: PricedOffer
+  b: PricedOffer,
+  now: Date = new Date()
 ): number {
   const roleCmp = ROLE_RANK[matchRole(query, a.name)] - ROLE_RANK[matchRole(query, b.name)];
   if (roleCmp !== 0) {
@@ -348,7 +420,7 @@ export function compareProductOffers(
       if (distA !== distB) {
         return distA - distB;
       }
-      return compareShelf(a, b);
+      return compareClosePrice(a, b, a.price, b.price, now);
     }
   }
 
@@ -359,11 +431,10 @@ export function compareProductOffers(
     sizeA.amount > 0 &&
     sizeB.amount > 0
   ) {
-    const diff = a.price / sizeA.amount - b.price / sizeB.amount;
-    if (Math.abs(diff) > 1e-9) {
-      return diff;
-    }
+    const unitA = a.price / sizeA.amount;
+    const unitB = b.price / sizeB.amount;
+    return compareClosePrice(a, b, unitA, unitB, now);
   }
 
-  return compareShelf(a, b);
+  return compareClosePrice(a, b, a.price, b.price, now);
 }

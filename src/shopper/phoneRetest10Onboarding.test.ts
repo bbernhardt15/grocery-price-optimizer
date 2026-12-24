@@ -24,7 +24,7 @@ const CINCINNATI = { lat: 39.0916, lng: -84.1437 };
 
 describe("tenth phone test onboarding", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v104/);
+    assert.match(sw, /grocery-gitter-shell-v105/);
   });
 
   it("starts the ZIP field empty unless a saved ZIP exists", () => {

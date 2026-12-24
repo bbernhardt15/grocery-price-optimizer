@@ -4,6 +4,7 @@ import { deactivateOutOfScopeCatalog, dropShadowLocalKeys, excludeNongroceryFrom
 import { CatalogMaster } from "../ingest/models";
 import { CooldownBusyError, clearMatchCooldowns, type CooldownStore } from "../ingest/clearMatchCooldowns";
 import { RemergeBusyError, remergeGtinCatalog } from "../ingest/remerge";
+import { listWrongProductFlags } from "../catalog/wrongProduct";
 import { adminAuthorized, adminTokenConfigured, catalogFamilySample, catalogMatchQueue, catalogMatchSample, catalogOtherBreakdown, catalogSample, catalogStatus, catalogSuspicious } from "../ingest/status";
 import { KROGER_PROBE_SAFE_LIMIT, krogerProbeJob, runKrogerProbe, startKrogerProbeJob } from "../ingest/krogerProbe";
 import { KROGER_DIAGNOSE_SAFE_LIMIT, krogerDiagnoseJob, runKrogerDiagnose, startKrogerDiagnoseJob } from "../ingest/krogerDiagnose";
@@ -133,7 +134,9 @@ router.get("/admin/catalog/match-queue", async (req: Request, res: Response) => 
     return;
   }
   try {
-    res.json(await catalogMatchQueue());
+    const queue = await catalogMatchQueue();
+    const shopperFlags = await listWrongProductFlags();
+    res.json({ ...queue, shopperFlags });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     res.status(500).json({ error: message });
