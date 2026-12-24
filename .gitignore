@@ -9,6 +9,9 @@ playwright-report/
 public/sentry.js
 public/sentry.js.map
 
+# Generated shopper JS bundles. HTML points at the versioned files.
+public/bundles/
+
 # Capacitor native build output and signing material
 android/.gradle/
 android/build/

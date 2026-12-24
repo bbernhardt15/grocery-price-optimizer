@@ -34,7 +34,7 @@ Bump the build number on every upload, even when the version shoppers see stays 
 
 ## Icons and splash screens
 
-The source mark is `assets/logo.svg`: a red shopping cart (`#E8121E`) on a white canvas, from PR #114.
+The source mark is `assets/logo.svg`: a cobalt shopping cart (`#1d4ed8`) on a white canvas, from PR #114.
 
 `npm run assets:generate` rebuilds everything from that file with `@capacitor/assets`:
 

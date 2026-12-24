@@ -25,7 +25,7 @@ const coupons = readFileSync(new URL("../../public/shopper/coupons.js", import.m
 
 describe("ninth phone test", () => {
   it("bumps the shell cache to v92", () => {
-    assert.match(sw, /grocery-gitter-shell-v100/);
+    assert.match(sw, /grocery-gitter-shell-v101/);
   });
 
   it("suggests nearby ZIPs and does not trust one census code", () => {
@@ -230,7 +230,7 @@ describe("ninth phone test", () => {
     assert.equal(mixed[0].groups.some((group) => group.label === "Center store"), false);
     assert.match(app, /shopChecked/);
     assert.match(css, /#toast-action/);
-    assert.match(css, /background: #fffdfb; color: #1c1917/);
+    assert.match(css, /background: var\(--surface\); color: var\(--ink\)/);
     assert.match(html, /id="brand-home"/);
     assert.match(html, /id="menu-open"/);
     assert.match(app, /openTripSummary/);

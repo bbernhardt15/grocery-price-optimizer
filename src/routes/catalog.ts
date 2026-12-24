@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { filterProductionAutocomplete } from "../catalog/autocompleteFilter";
 import { demoBrowseProducts } from "../catalog/demoCatalog";
 import { spokenTranscriptAliases } from "../productSearchQuery";
 import { seedCatalog } from "../seedProducts";
@@ -88,8 +89,7 @@ router.get("/search-catalog", async (req: Request, res: Response) => {
 
   try {
     const products = await fatSecretService.searchGlobalCatalog(spokenTranscriptAliases(query));
-    const extra = demoSearch(query).filter((row) => !products.some((have) => loose(have.brand) === loose(row.brand) && loose(have.name) === loose(row.name)));
-    res.json([...products, ...extra].slice(0, 24));
+    res.json(filterProductionAutocomplete(products).slice(0, 24));
   } catch (error) {
     const message = errorMessage(error);
     console.error(`FatSecret catalog search failed: ${message}`);

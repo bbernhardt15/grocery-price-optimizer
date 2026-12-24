@@ -55,7 +55,10 @@ app.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-cache");
   } else if (!req.path.startsWith("/api")) {
     const durable = req.path === "/manifest.webmanifest" || req.path.startsWith("/icons/");
-    if (!durable) {
+    const versioned = req.path.startsWith("/bundles/");
+    if (versioned) {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (!durable) {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.setHeader("Pragma", "no-cache");
     }
@@ -275,6 +278,10 @@ app.use(
     etag: false,
     lastModified: false,
     setHeaders(res, filePath) {
+      if (/\/bundles\//.test(filePath)) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        return;
+      }
       const durable = /\/(sw\.js|manifest\.webmanifest|icons\/)/.test(filePath);
       if (!durable) {
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");

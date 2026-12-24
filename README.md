@@ -209,7 +209,7 @@ Share links use the hosted origin from `CAPACITOR_API_URL` / `apiUrl()`. That he
 
 The shopper UI stays a static SPA in `public/` (no frontend bundler). The website and the installed PWA are unchanged: the manifest, icons, and network-first service worker still install from the browser, and `/api` stays on the same origin.
 
-Capacitor is an extra native shell. App id `app.grocerygitter`, display name **Grocery Gitter**. `npm run cap:sync` copies `public/` into `ios/` and `android/`. Railway does not run that step. `npm run build` compiles the TypeScript server (`tsc` → `dist/`), copies `src/pricing/flipp/merchants.json` next to the compiled Flipp module, and bundles the browser crash reporter. It does not build iOS or Android. `npm start` still serves `public/` from Express.
+Capacitor is an extra native shell. App id `app.grocerygitter`, display name **Grocery Gitter**. `npm run cap:sync` copies `public/` into `ios/` and `android/`. Railway does not run that step. `npm run build` compiles the TypeScript server (`tsc` → `dist/`), copies `src/pricing/flipp/merchants.json` next to the compiled Flipp module, bundles the shopper ES modules into `public/bundles/`, and bundles the browser crash reporter. It does not build iOS or Android. `npm start` still serves `public/` from Express. Versioned `/bundles/` files are cached as immutable; HTML and `sw.js` stay fresh.
 
 The native WebView loads those copied files. It then calls the HTTPS API at `CAPACITOR_API_URL`, or `https://grocery-price-optimizer-production.up.railway.app` when that variable is unset. Retailer secrets stay on the server. Express already enables CORS, so the WebView origin (`capacitor://localhost` on iOS, `https://localhost` on Android) can call the API.
 
@@ -779,7 +779,7 @@ Cheapest picks with this catalog: milk at Kroger ($2.89), bread at Walmart ($1.2
 | `npm run smoke -- <url> <code>` | Post-deploy check: gate, health, a priced plan, and in-store rows |
 | `npm run scrape -- "milk"` | Puppeteer grocery search → JSON |
 | `npm run seed` | Insert 10 mock products into local MongoDB |
-| `npm run build` | Compile the API to `dist/`, copy the Flipp merchant config, and bundle crash reporting (Railway). Does not build iOS or Android. |
+| `npm run build` | Compile the API to `dist/`, copy the Flipp merchant config, bundle the shopper frontend, and bundle crash reporting (Railway). Does not build iOS or Android. |
 | `npm start` | Run compiled `dist/index.js` |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run cap:sync` | Copy `public/` into the iOS and Android projects |

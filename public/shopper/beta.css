@@ -9,7 +9,7 @@ dialog.beta-gate {
   max-height: none;
   padding: 24px 18px calc(24px + var(--safe-bottom, 0px));
   background: var(--bg, #f7f8fa);
-  color: var(--ink, #1c1917);
+  color: var(--ink, #14181f);
 }
 
 dialog.beta-gate[open] {
@@ -23,8 +23,8 @@ dialog.beta-gate::backdrop {
 
 .beta-gate-card {
   width: min(28rem, 100%);
-  background: var(--surface, #fffdfb);
-  border: 1px solid var(--line, #e4d9c8);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #dde2ea);
   border-radius: 24px;
   box-shadow: var(--shadow, none);
   padding: 28px 22px 22px;
@@ -39,7 +39,7 @@ dialog.beta-gate::backdrop {
 
 .beta-gate-card p {
   margin: 0 0 16px;
-  color: var(--muted, #5c5348);
+  color: var(--muted, #525b68);
 }
 
 .beta-gate-card label {
@@ -55,7 +55,7 @@ dialog.beta-gate::backdrop {
   width: 100%;
   min-height: 48px;
   border-radius: 14px;
-  border: 1px solid var(--line, #e4d9c8);
+  border: 1px solid var(--line, #dde2ea);
   background: var(--bg, #f7f8fa);
   color: inherit;
   font: inherit;
@@ -82,7 +82,7 @@ dialog.beta-gate::backdrop {
   display: grid;
   place-items: center;
   border-radius: 14px;
-  border: 1px solid var(--line, #e4d9c8);
+  border: 1px solid var(--line, #dde2ea);
   font-weight: 750;
   cursor: pointer;
 }
@@ -110,7 +110,7 @@ dialog.beta-gate::backdrop {
   height: 72px;
   object-fit: cover;
   border-radius: 12px;
-  border: 1px solid var(--line, #e4d9c8);
+  border: 1px solid var(--line, #dde2ea);
   background: var(--bg, #f7f8fa);
 }
 
@@ -138,7 +138,7 @@ dialog.beta-gate::backdrop {
   gap: 16px;
   margin-top: 36px;
   padding-top: 16px;
-  border-top: 1px solid var(--line, #e7e5e4);
+  border-top: 1px solid var(--line, #dde2ea);
 }
 
 body.beta-gated .shell,
@@ -160,8 +160,8 @@ body.beta-gated dialog:not(#beta-gate) {
   flex-wrap: wrap;
   padding: 12px 14px;
   border-radius: 18px;
-  background: #1c1917;
-  color: #f7f8fa;
+  background: var(--ink, #14181f);
+  color: var(--surface, #ffffff);
   box-shadow: var(--shadow, none);
 }
 
@@ -182,12 +182,12 @@ body.beta-gated dialog:not(#beta-gate) {
   padding: 0 14px;
   font: inherit;
   font-weight: 700;
-  background: #fffdfb;
-  color: #1c1917;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #14181f);
 }
 
 .beta-note {
-  color: var(--muted, #5c5348);
+  color: var(--muted, #525b68);
   margin: 0 0 12px;
 }
 
