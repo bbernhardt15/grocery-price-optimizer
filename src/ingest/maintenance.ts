@@ -491,7 +491,7 @@ const MAX_SCOPE_SAMPLE = 100;
 
 export function scopeSampleLimit(raw: unknown): number {
   const value = typeof raw === "number" ? raw : Number(raw);
-  if (!Number.isFinite(value)) return DEFAULT_SCOPE_SAMPLE;
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_SCOPE_SAMPLE;
   return Math.max(1, Math.min(MAX_SCOPE_SAMPLE, Math.floor(value)));
 }
 

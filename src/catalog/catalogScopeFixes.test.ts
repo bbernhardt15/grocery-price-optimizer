@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isCoffeeHardwareName, mapToDepartment } from "./departments";
+import { isCoffeeConsumableName, isCoffeeHardwareName, mapToDepartment } from "./departments";
 import { groceryScopeDenial } from "./groceryScope";
 
 const KEEP_PODS = [
@@ -99,5 +99,50 @@ describe("live catalog scope false positives", () => {
     assert.equal(mapToDepartment(["Toys/Toy Catalog"], "Wonder Lab Hello Kitty Food Truck").departmentId, "other");
     assert.equal(mapToDepartment(["Pets/Cat Food"], "Fancy Feast Gravy Lovers Cat Food").departmentId, "pet");
     assert.equal(mapToDepartment(undefined, "Fancy Feast Gravy Lovers Cat Food").departmentId, "pet");
+  });
+
+  it("keeps coffee accessories, reusable pods, and cleaning pods out of beverages", () => {
+    const accessories = [
+      "Keurig K-Cup Pod Holder",
+      "K-Cup Holder Carousel",
+      "Reusable Metal K-Cup",
+      "Keurig Cleaning Pods 4 Count",
+      "Nespresso Cleaning Capsules",
+      "Nespresso Pod Holder",
+      "Gold Tone Reusable Coffee Filter",
+      "Coffee Filter Holder",
+    ];
+    for (const name of accessories) {
+      assert.equal(isCoffeeHardwareName(name), true, name);
+      assert.equal(isCoffeeConsumableName(name), false, name);
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.equal(mapToDepartment(["Food/Beverages"], name).departmentId, "other", name);
+    }
+    for (const name of KEEP_PODS) {
+      assert.equal(isCoffeeHardwareName(name), false, name);
+      assert.equal(mapToDepartment(undefined, name).departmentId, "beverages", name);
+    }
+  });
+
+  it("does not let food-name fallbacks pull non-food into pantry or produce", () => {
+    assert.equal(mapToDepartment(undefined, "Black Bean Bag Chair").departmentId, "other");
+    assert.notEqual(mapToDepartment(undefined, "Black Bean Bag Chair").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Tomato Cage 3 Pack").departmentId, "other");
+    assert.notEqual(mapToDepartment(undefined, "Tomato Cage 3 Pack").departmentId, "produce");
+    assert.equal(mapToDepartment(undefined, "Tomato Seeds Heirloom").departmentId, "other");
+    assert.notEqual(mapToDepartment(undefined, "Tomato Seeds Heirloom").departmentId, "produce");
+    const hairOil = mapToDepartment(undefined, "Olive Oil Hair Oil");
+    assert.ok(hairOil.departmentId === "personal-care" || hairOil.departmentId === "other", hairOil.departmentId);
+    assert.notEqual(hairOil.departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Olive Oil Body Lotion").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Quinoa Shampoo").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Private Selection Julienne Cut Sun Dried Tomatoes 7 oz - Pack of 2").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Great Value Diced Tomatoes 14.5 oz").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Bush's Best Black Beans").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Bertolli Extra Virgin Olive Oil").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Simple Truth Organic Quinoa").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Private Selection Dried Cranberries").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Roma Tomato").departmentId, "produce");
   });
 });

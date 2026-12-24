@@ -6,10 +6,24 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import app from "../app";
 import { isGroceryUpc } from "../catalog/normalize";
-import { deactivateOutOfScopeCatalog } from "./maintenance";
+import { deactivateOutOfScopeCatalog, scopeSampleLimit } from "./maintenance";
 import { finishLookups, krogerLookupBlock, matchProgress, nextKrogerLookups } from "./crossLookup";
 import { CatalogMaster, CatalogMatchDay, CatalogOffer } from "./models";
 import { readStoredRecords } from "./readStore";
+
+describe("scope sample limit", () => {
+  it("treats a non-positive sampleLimit as the default of 20", () => {
+    assert.equal(scopeSampleLimit(0), 20);
+    assert.equal(scopeSampleLimit(-4), 20);
+    assert.equal(scopeSampleLimit("0"), 20);
+    assert.equal(scopeSampleLimit(Number.NaN), 20);
+    assert.equal(scopeSampleLimit(undefined), 20);
+    assert.equal(scopeSampleLimit(1), 1);
+    assert.equal(scopeSampleLimit(5), 5);
+    assert.equal(scopeSampleLimit(100), 100);
+    assert.equal(scopeSampleLimit(250), 100);
+  });
+});
 
 describe("deactivate out-of-scope catalog", () => {
   let memory: MongoMemoryServer;
