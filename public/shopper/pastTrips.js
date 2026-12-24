@@ -49,17 +49,41 @@ function isCentsReceipt(input) {
   return (input.stores || []).some((store) => store && store.totalCents != null);
 }
 
+function plannedItem(item) {
+  const name = clean(item?.name || item?.query, 80);
+  if (!name) return null;
+  const quantity = Math.max(1, Math.min(99, Math.floor(Number(item?.quantity) || 1)));
+  const row = { name, quantity };
+  const cents = Number(item?.priceCents);
+  if (Number.isFinite(cents) && cents >= 0) row.priceCents = Math.round(cents);
+  else {
+    const estimate = lineEstimateCents(item);
+    if (estimate > 0) row.priceCents = estimate;
+  }
+  const upc = String(item?.upc || "").replace(/\D/g, "").slice(0, 14);
+  if (upc.length >= 8) row.upc = upc;
+  return row;
+}
+
+function tripProof(input) {
+  const proof = input?.proof;
+  if (!proof || typeof proof !== "object") return null;
+  const matchedLines = Math.max(0, Math.floor(Number(proof.matchedLines) || 0));
+  const plannedSubtotalCents = Math.round(Number(proof.plannedSubtotalCents) || 0);
+  const paidSubtotalCents = Math.round(Number(proof.paidSubtotalCents) || 0);
+  const varianceCents = Number.isFinite(Number(proof.varianceCents))
+    ? Math.round(Number(proof.varianceCents))
+    : paidSubtotalCents - plannedSubtotalCents;
+  const unmatchedNote = clean(proof.unmatchedNote, 240);
+  if (!(matchedLines > 0) && !unmatchedNote && !(plannedSubtotalCents > 0) && !(paidSubtotalCents > 0)) return null;
+  return { matchedLines, plannedSubtotalCents, paidSubtotalCents, varianceCents, unmatchedNote };
+}
+
 function centsReceipt(input) {
   const at = Number(input.at) > 0 ? Math.floor(Number(input.at)) : Date.now();
   const stores = (input.stores || [])
     .map((store) => {
-      const items = (store.items || [])
-        .map((item) => ({
-          name: clean(item?.name || item?.query, 80),
-          quantity: Math.max(1, Math.min(99, Math.floor(Number(item?.quantity) || 1))),
-        }))
-        .filter((item) => item.name)
-        .slice(0, 80);
+      const items = (store.items || []).map(plannedItem).filter(Boolean).slice(0, 80);
       return {
         storeName: clean(store.storeName, 40),
         totalCents: Math.max(0, Math.round(Number(store.totalCents) || 0)),
@@ -72,7 +96,8 @@ function centsReceipt(input) {
   const totalCents = Math.max(0, stated > 0 ? stated : fromStores);
   const savedCents = Math.max(0, Math.round(Number(input.savedCents) || 0));
   const id = clean(input.id, 40) || `trip-${at}`;
-  return { id, at, totalCents, savedCents, stores };
+  const proof = tripProof(input);
+  return proof ? { id, at, totalCents, savedCents, stores, proof } : { id, at, totalCents, savedCents, stores };
 }
 
 export function tripReceipt(input = {}) {
@@ -80,13 +105,7 @@ export function tripReceipt(input = {}) {
   const at = Number(input.at) > 0 ? Math.floor(Number(input.at)) : Date.now();
   const stores = (input.stores || [])
     .map((store) => {
-      const items = (store.items || [])
-        .map((item) => ({
-          name: clean(item?.name || item?.query, 80),
-          quantity: Math.max(1, Math.min(99, Math.floor(Number(item?.quantity) || 1))),
-        }))
-        .filter((item) => item.name)
-        .slice(0, 80);
+      const items = (store.items || []).map(plannedItem).filter(Boolean).slice(0, 80);
       const totalCents = storeEstimateCents(store);
       return {
         storeName: clean(store.storeName, 40),
@@ -100,7 +119,8 @@ export function tripReceipt(input = {}) {
   const totalCents = Math.max(0, Number.isFinite(stated) && stated > 0 ? stated : fromStores);
   const savedCents = Math.max(0, Math.round(Number(input.savedCents) || 0));
   const id = clean(input.id, 40) || `trip-${at}`;
-  return { id, at, totalCents, savedCents, stores };
+  const proof = tripProof(input);
+  return proof ? { id, at, totalCents, savedCents, stores, proof } : { id, at, totalCents, savedCents, stores };
 }
 
 /** @param {{ getItem: (key: string) => string | null, setItem?: (key: string, value: string) => void }} storage */
@@ -127,6 +147,7 @@ function rowFromStored(row) {
       subtotal: Number(store.totalCents) / 100,
       items: store.items || [],
     })),
+    proof: row.proof,
   };
 }
 
@@ -136,6 +157,14 @@ export function savePastTrip(storage, receipt) {
   if (!next.stores.length && !(next.totalCents > 0)) return readPastTrips(storage);
   const existing = readPastTrips(storage).filter((row) => row.id !== next.id);
   const trips = [next, ...existing].slice(0, MAX_TRIPS);
+  storage.setItem(KEY, JSON.stringify(trips));
+  return trips;
+}
+
+/** Keep a planned-vs-paid summary on one saved trip. */
+export function saveTripProof(storage, tripId, proof) {
+  const id = clean(tripId, 40);
+  const trips = readPastTrips(storage).map((row) => (row.id === id ? tripReceipt({ ...row, proof }) : row));
   storage.setItem(KEY, JSON.stringify(trips));
   return trips;
 }
@@ -204,15 +233,52 @@ export function receiptCardHtml(receipt, escapeHtml = escapeText) {
   const saved = receipt.savedCents > 0 ? `<p class="receipt-saved">Saved ${escapeHtml(money(receipt.savedCents))}</p>` : "";
   const totalLabel = receipt.totalCents > 0 ? money(receipt.totalCents) : "No price saved";
   return `<article class="trip-receipt" data-receipt="${escapeHtml(receipt.id)}">
-    <header><h3>${escapeHtml(when || "Trip")}</h3><p class="receipt-estimate"><span>Estimated</span> <strong data-trip-total>${escapeHtml(totalLabel)}</strong></p></header>
+    <header><h3>${escapeHtml(when || "Trip")}</h3><p class="receipt-estimate"><span>Estimated · before tax</span> <strong data-trip-total>${escapeHtml(totalLabel)}</strong></p></header>
     <ul class="receipt-stores">${stores}</ul>
     ${saved}
+    ${plannedPaidHtml(receipt, escapeHtml)}
     <div class="starter-actions">
       <label class="check-row"><input type="checkbox" data-trip-select="${escapeHtml(receipt.id)}" /> Select</label>
       <button type="button" class="primary" data-reuse-trip="${escapeHtml(receipt.id)}">Reuse this list</button>
     </div>
     ${items ? `<details><summary>Items</summary><ul class="receipt-items">${items}</ul></details>` : ""}
   </article>`;
+}
+
+function varianceCopy(cents) {
+  const amount = Math.round(Number(cents) || 0);
+  if (amount === 0) return "Paid matched the plan.";
+  if (amount < 0) return `Paid ${money(Math.abs(amount))} less than planned.`;
+  return `Paid ${money(amount)} more than planned.`;
+}
+
+/** @param {ReturnType<typeof tripReceipt>} receipt */
+export function plannedPaidHtml(receipt, escapeHtml = escapeText) {
+  const proof = receipt?.proof;
+  const id = escapeHtml(receipt?.id || "");
+  if (proof) {
+    const unmatched = proof.unmatchedNote ? `<p class="muted">${escapeHtml(proof.unmatchedNote)}</p>` : "";
+    return `<section class="planned-paid" data-planned-paid="${id}">
+      <h4>Planned vs. paid</h4>
+      <ul>
+        <li><span>Matched lines</span><strong>${Math.max(0, Math.floor(Number(proof.matchedLines) || 0))}</strong></li>
+        <li><span>Planned</span><strong>${escapeHtml(money(proof.plannedSubtotalCents))}</strong></li>
+        <li><span>Paid</span><strong>${escapeHtml(money(proof.paidSubtotalCents))}</strong></li>
+        <li><span>Difference</span><strong>${escapeHtml(money(proof.varianceCents))}</strong></li>
+      </ul>
+      <p>${escapeHtml(varianceCopy(proof.varianceCents))}</p>
+      ${unmatched}
+      <p class="muted">From digital order history. Totals are before tax.</p>
+    </section>`;
+  }
+  return `<section class="planned-paid planned-paid-empty" data-planned-paid="${id}">
+    <h4>Planned vs. paid</h4>
+    <p class="muted">Paste a digital order history after this shop to compare paid prices with the plan. Paper receipts are a poor source.</p>
+    <label class="planned-paid-paste">Order history
+      <textarea data-proof-text="${id}" rows="3" maxlength="8000" placeholder="Paste order history text"></textarea>
+    </label>
+    <button type="button" class="ghost" data-proof-compare="${id}">Compare with this trip</button>
+  </section>`;
 }
 
 export function pastTripsHomeHtml(count) {
