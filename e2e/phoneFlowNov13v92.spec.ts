@@ -127,6 +127,8 @@ test("v92 one tap on receipt Skip leaves the queued card at 390x844", async ({ p
   });
   await unlock(page);
   const guide = page.locator("#gitter-guide");
+  await expect(page.locator("#list-count")).not.toHaveText("0");
+  await page.waitForFunction(() => Boolean((document as Document & { __gitterGuide?: unknown }).__gitterGuide));
   await page.evaluate(() => {
     const guideApi = (document as Document & { __gitterGuide?: { noteReceipt?: (payload: object) => void } }).__gitterGuide;
     guideApi?.noteReceipt?.({ lines: [{ name: "Paper Towels", quantity: 1 }] });

@@ -600,13 +600,17 @@ for (const size of [
     await page.locator("#search").waitFor();
     await page.locator("#search").fill("coke 12");
     await page.locator("#search").press("Enter");
-    const card = page.locator("#grid .card").filter({ has: page.locator("[data-flavor='diet']") }).first();
+    const card = page.locator("#grid .card").filter({ hasText: /coca-?cola|coke/i }).first();
     await expect(card).toBeVisible();
-    await expect(card.locator("[data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
-    const diet = card.getByRole("radio", { name: "Diet" });
+    await expect(card).toContainText(/12\s*pk/i);
+    await card.locator("[data-open]").click();
+    const sheet = page.locator("#product-dialog");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator("[data-detail-size][aria-pressed='true'], [data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
+    const diet = sheet.getByRole("radio", { name: "Diet" });
     await diet.click();
     await expect(diet).toHaveAttribute("aria-checked", "true");
-    await expect(card.locator("[data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
+    await expect(sheet.locator("[data-detail-size][aria-pressed='true'], [data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
   });
 
   test(`the menu shows the shell version and commit at ${size.width}x${size.height}`, async ({ page }) => {

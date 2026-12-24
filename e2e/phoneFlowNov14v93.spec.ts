@@ -176,12 +176,10 @@ test("v93 paste import shows Vanilla Coke and Review Edit opens stores at 390x84
   await page.locator("#search").waitFor();
   await page.locator("#search").fill("Vanilla Coke");
   await page.locator("#search").press("Enter");
-  const star = page.locator("#grid .fav-star").first();
+  await page.locator("#grid .card [data-open]").first().tap();
+  const star = page.locator("#dialog-fav");
   await expect(star).toBeVisible();
-  const off = await star.evaluate((node) => getComputedStyle(node).backgroundColor);
   await star.tap();
   await expect(star).toHaveAttribute("aria-pressed", "true");
-  await expect(star).toHaveAttribute("aria-label", /Unfavorite/);
-  const on = await star.evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(on).not.toBe(off);
+  await expect(star).toContainText(/Favorited/);
 });

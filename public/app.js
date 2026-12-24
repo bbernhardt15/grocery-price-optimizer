@@ -795,6 +795,7 @@ function paintBannerChrome() {
   if (title && /connected/i.test(title.textContent || "")) title.textContent = `${name} connected`;
   paintZipPill();
   paintBannerNames();
+  paintStorePicker();
 }
 
 function paintBannerNames() {
@@ -1084,8 +1085,10 @@ function placePageToast() {
   const shelf = document.getElementById("shelf-entry");
   if (shelf && shelf.getBoundingClientRect().height < 1) shelf.dataset.toastHide = "1";
   document.body.dataset.toastClear = "1";
-  if (toastEl.parentElement !== browse.parentElement || toastEl.previousElementSibling !== browse) {
-    browse.insertAdjacentElement("afterend", toastEl);
+  const search = document.querySelector("#search-form");
+  const anchor = search instanceof HTMLElement ? search : browse;
+  if (toastEl.previousElementSibling !== anchor) {
+    anchor.insertAdjacentElement("afterend", toastEl);
   }
   clearToastOffset();
   toastEl.dataset.toastPlace = "after-aisle";
@@ -1100,7 +1103,8 @@ function placePageToast() {
     if (shift > 0) guide.style.bottom = `${Math.max(0, computed - shift)}px`;
   }
   const placed = toastEl.getBoundingClientRect();
-  const aisle = document.getElementById("browse-toggle")?.getBoundingClientRect();
+  const aisleNode = document.getElementById("browse-toggle");
+  const aisle = aisleNode && getComputedStyle(aisleNode).display !== "none" ? aisleNode.getBoundingClientRect() : null;
   const guideNow = guide.getBoundingClientRect();
   const blockBottom = Math.max(placed.bottom, aisle?.bottom || 0);
   const stillCovered = Math.ceil(blockBottom + 4 - guideNow.top);
@@ -3046,7 +3050,7 @@ function syncCards() {
     const output = card.querySelector("output");
     if (box) box.checked = Boolean(entry);
     if (output) output.textContent = String(entry?.quantity ?? card.dataset.qty ?? 1);
-    const host = card.querySelector(".card-open");
+    const host = card.querySelector(".card-media") || card.querySelector(".card-open");
     const title = card.querySelector("h3")?.textContent || "item";
     if (host) {
       host.querySelector(".shop-plus, .shop-stepper")?.remove();
@@ -3060,14 +3064,15 @@ function syncCards() {
 
 function rememberTile(tile) {
   if (!tile) return;
-  if (tile.familyKey) familiesByKey.set(tile.familyKey, tile);
+  const familyKey = tile.familyKey || tile.id || "";
+  if (familyKey) familiesByKey.set(familyKey, { ...tile, familyKey });
   const variants = Array.isArray(tile.variants) && tile.variants.length ? tile.variants : [tile];
   for (const variant of variants) {
     if (!variant?.id) continue;
     productsById.set(variant.id, {
       ...variant,
       catalogName: variant.catalogName || variant.name,
-      familyKey: tile.familyKey || variant.familyKey,
+      familyKey: tile.familyKey || variant.familyKey || tile.id || "",
       familyName: tile.familyName || variant.familyName || tile.name,
       flavorLabel: variant.flavorLabel || "",
       variantLabel: variant.variantLabel || variant.label || tile.variantLabel || variant.sizeLabel,
@@ -3318,10 +3323,12 @@ function cardHtml(tile) {
   const meta = [brand, variantNote].filter(Boolean).join(" · ");
   return `<article class="card shop-tile" data-family-key="${escapeHtml(tile.familyKey || "")}" data-product-id="${escapeHtml(selected.id)}" data-selected-flavor="${escapeHtml(flavorKey)}" data-size-sort="unit" data-qty="${qty}">
     <div class="card-lead">
-      <button class="card-open" type="button" data-open="${escapeHtml(selected.id)}" aria-label="Details for ${escapeHtml(title)}">
-        ${photo}
+      <div class="card-media">
+        <button class="card-open" type="button" data-open="${escapeHtml(selected.id)}" aria-label="Details for ${escapeHtml(title)}">
+          ${photo}
+        </button>
         ${shopQtyHtml({ id: escapeHtml(selected.id), title: escapeHtml(title), quantity: qty, added: Boolean(entry) })}
-      </button>
+      </div>
       <div class="card-summary">
         <p class="price" data-price>${escapeHtml(priceText(selected))}</p>
         ${unit ? `<p class="unit-price">${escapeHtml(unit)}</p>` : ""}
@@ -3548,7 +3555,7 @@ async function loadPage(reset) {
     loading = false;
     nextCursor = null;
     if (reset && gridEl) {
-      const blocked = outOfAreaMessage(normalizeZip(zipEl?.value || ""));
+      const blocked = outOfAreaMessage(normalizeZip(zipEl?.value || localStorage.getItem(ZIP_KEY) || ""));
       const state = {
         title: blocked ? "Not available here yet" : "Add a ZIP to see prices",
         body: blocked || "Enter a ZIP so store prices can show up.",
@@ -3992,8 +3999,18 @@ function closeProductDetail(fromHistory = false) {
   detailHistory = false;
 }
 
+function familyForProduct(product, card) {
+  const key = card?.dataset?.familyKey || product?.familyKey || "";
+  if (key && familiesByKey.has(key)) return familiesByKey.get(key);
+  for (const family of familiesByKey.values()) {
+    if (family?.id === product?.id) return family;
+    if ((family?.variants || []).some((variant) => variant.id === product?.id)) return family;
+  }
+  return product;
+}
+
 function openProduct(product, choices = []) {
-  const family = familiesByKey.get(product.familyKey || "") || product;
+  const family = familyForProduct(product);
   const title = productDisplayName(family, product);
   const note = product.variantLabel || product.sizeLabel || "";
   const flavors = Array.isArray(family.flavors) ? family.flavors : [];
@@ -4015,7 +4032,13 @@ function openProduct(product, choices = []) {
       : "";
   const sizeHtml = sizes.length <= 1
     ? `<p class="size-current">Current selection <span>${escapeHtml(sizes[0]?.label || note || "This size")}</span></p>`
-    : sizePanel(title, flavorVariants(family, flavorKey).length ? flavorVariants(family, flavorKey) : product.variants || [], product.id, "unit");
+    : `<div class="value-toggle" role="group" aria-label="Sort sizes"><button type="button" data-value-sort="unit" aria-pressed="true">Per oz</button><button type="button" data-value-sort="item" aria-pressed="false">Per item</button></div>
+      <div class="choice-row" role="group" aria-label="Size">${sizes
+        .map((item, index) => {
+          const on = item.id === product.id || (index === 0 && !sizes.some((row) => row.id === product.id));
+          return `<button type="button" class="chip" data-detail-size="${escapeHtml(item.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(item.label)}</button>`;
+        })
+        .join("")}</div>`;
   const spread = savingsSpreadSafe(product);
   const banner = krogerBannerName();
   const priceSplit = spread
@@ -4066,6 +4089,24 @@ function openProduct(product, choices = []) {
       });
       button.setAttribute("aria-pressed", "true");
       button.setAttribute("aria-checked", "true");
+    });
+  });
+  productDialog.querySelectorAll("[data-value-sort]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.getAttribute("data-value-sort") === "item" ? "item" : "unit";
+      productDialog.querySelectorAll("[data-value-sort]").forEach((node) => {
+        node.setAttribute("aria-pressed", node.getAttribute("data-value-sort") === mode ? "true" : "false");
+      });
+      const row = productDialog.querySelector(".choice-row[aria-label='Size']");
+      if (!row) return;
+      const chips = [...row.querySelectorAll("[data-detail-size]")];
+      chips.sort((left, right) => {
+        const a = productsById.get(left.getAttribute("data-detail-size") || "") || {};
+        const b = productsById.get(right.getAttribute("data-detail-size") || "") || {};
+        if (mode === "item") return Number(a.price ?? a.typicalPrice ?? 0) - Number(b.price ?? b.typicalPrice ?? 0);
+        return Number(a.unitPrice ?? a.price ?? 0) - Number(b.unitPrice ?? b.price ?? 0);
+      });
+      for (const chip of chips) row.appendChild(chip);
     });
   });
   productDialog.querySelectorAll("[data-detail-flavor]").forEach((button) => {
@@ -7525,21 +7566,6 @@ document.addEventListener("click", (event) => {
     applyVariant(sizePick.closest(".card"), sizePick.getAttribute("data-size-id"));
     return;
   }
-  const open = target.closest("[data-open]");
-  if (open) {
-    const product = productsById.get(open.getAttribute("data-open"));
-    if (product) {
-      const card = open.closest(".card");
-      const choices = card
-        ? [...card.querySelectorAll("[data-size-id]")].map((node) => ({
-            id: node.getAttribute("data-size-id") || "",
-            label: node.textContent || "",
-          }))
-        : [];
-      openProduct(product, choices);
-    }
-    return;
-  }
   const inc = target.closest("[data-inc], [data-quick-add]");
   if (inc) {
     const id = inc.getAttribute("data-inc") || inc.getAttribute("data-quick-add");
@@ -7549,6 +7575,20 @@ document.addEventListener("click", (event) => {
     else {
       const product = productsById.get(id);
       if (product) addProduct(product, stagedQuantity(card?.dataset.qty || 1, 0));
+    }
+    return;
+  }
+  const open = target.closest("[data-open]");
+  if (open) {
+    const product = productsById.get(open.getAttribute("data-open"));
+    if (product) {
+      const card = open.closest(".card");
+      const family = familyForProduct(product, card);
+      const choices = (family?.variants || product.variants || []).map((item) => ({
+        id: item.id || "",
+        label: item.label || item.variantLabel || item.sizeLabel || item.name || "",
+      }));
+      openProduct(product, choices);
     }
     return;
   }
@@ -10824,7 +10864,7 @@ function paintStorePicker() {
   host.innerHTML = names
     .map((name) => {
       const on = selected.has(name);
-      return `<label class="check-row"><input type="checkbox" data-shop-store="${escapeHtml(name)}" ${on ? "checked" : ""} /> ${escapeHtml(name)}</label>`;
+      return `<label class="check-row"><input type="checkbox" data-shop-store="${escapeHtml(name)}" ${on ? "checked" : ""} /> ${escapeHtml(displayStoreName(name))}</label>`;
     })
     .join("");
 }
@@ -11041,6 +11081,7 @@ async function boot() {
     );
     return;
   }
+  const bootStep = chooseBootStep();
   try {
     await loadStoreScope();
     adoptSessionFromUrl();
@@ -11056,8 +11097,8 @@ async function boot() {
       const profileDialog = document.getElementById("profile-onboard");
       if (shouldPromptProfile(localStorage)) {
         if (!profileDialog?.open) profileUi?.open();
-      } else if (chooseBootStep() === "add") welcome.maybeAutoOpen();
-      else guide?.holdAfterReturn?.();
+      } else if (bootStep === "add" && flowStep === "add") welcome.maybeAutoOpen();
+      else if (bootStep !== "add" && flowStep === bootStep) guide?.holdAfterReturn?.();
     }
     else releasePageForTaps(new Set(["cart-ready"]));
     const dropHold = () => document.documentElement.classList.remove("welcome-hold");
@@ -11570,6 +11611,10 @@ function finishProfile(profile) {
   const stops = profile?.style?.stops;
   if (!tripEdits.planChosen && (stops === "1" || stops === "2")) tripEdits = { ...tripEdits, planMode: "fewer" };
   scheduleAccountSync();
+  const savedZip = normalizeZip(zipEl?.value || localStorage.getItem(ZIP_KEY) || "");
+  if (savedZip && zipEl && zipEl.value !== savedZip) zipEl.value = savedZip;
+  paintZipPill();
+  if (flowStep === "add") void loadPage(true);
 }
 
 async function postImport(path, body, onProgress) {

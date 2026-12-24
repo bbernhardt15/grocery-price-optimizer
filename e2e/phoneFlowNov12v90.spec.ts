@@ -204,8 +204,8 @@ for (const size of sizes) {
     });
     await unlock(page);
     await expect(page.locator("#tab-favorites")).toHaveCount(0);
-    await expect(page.locator("#usuals-toggle")).toBeVisible();
-    await page.locator("#usuals-toggle").tap();
+    await page.locator('#step-bar [data-tab="account"]').tap();
+    await page.locator("#menu-favorites").tap();
     await expect(page.locator("#favorites-screen")).toBeVisible();
     await page.locator("#favorites-close").tap();
     await page.locator('[data-flow="plan"]').tap();
@@ -227,12 +227,14 @@ for (const size of sizes) {
 
     await page.locator('[data-flow="add"]').tap();
     await page.locator("#search").waitFor();
-    const cardStar = page.locator(".card .fav-star").first();
+    await page.locator("#grid .card [data-open]").first().tap();
+    const cardStar = page.locator("#dialog-fav");
     await expect(cardStar).toBeVisible();
     const starBox = await cardStar.boundingBox();
     expect(starBox && starBox.width).toBeGreaterThanOrEqual(44);
     expect(starBox && starBox.height).toBeGreaterThanOrEqual(44);
     await cardStar.tap();
+    await page.locator("#dialog-close").tap();
     await expect(page.locator("#product-dialog")).not.toHaveAttribute("open", "");
     await expect(page.locator("#grid .card").nth(1).locator(".product-placeholder")).toBeVisible();
     await expect(page.locator("#grid .card").first().locator(".product-placeholder")).toBeVisible();

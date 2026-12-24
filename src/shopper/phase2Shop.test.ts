@@ -23,6 +23,9 @@ describe("Phase 2 Shop experience", () => {
     assert.match(css, /\.shop-plus/);
     assert.match(app, /shopQtyHtml/);
     assert.match(app, /openProduct/);
+    assert.match(app, /class="card-media"/);
+    assert.match(app, /data-quick-add/);
+    assert.match(app, /if \(flowStep === "add"\) void loadPage\(true\);/);
   });
 
   it("morphs quick-add into a quantity pill and hides an empty Buy It Again rail", () => {

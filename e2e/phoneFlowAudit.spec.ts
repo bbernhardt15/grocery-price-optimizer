@@ -112,7 +112,7 @@ test("the learns line stays when smart parsing is off", async ({ page }) => {
   await ready(page);
   await expect(page.locator("#search")).toBeVisible();
   await expect(page.locator("#ask-hint")).toBeHidden();
-  await expect(page.locator("body")).not.toContainText("Smart parsing is off");
+  await expect(page.locator("#account-diagnostics")).toBeHidden();
 });
 
 test("In-store opens after the price check finishes", async ({ page }) => {
