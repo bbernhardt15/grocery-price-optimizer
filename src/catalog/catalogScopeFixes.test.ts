@@ -259,3 +259,177 @@ describe("live filtered dry-run food false positives", () => {
     }
   });
 });
+
+describe("live dry-run food, baby, pet, and OTC false positives", () => {
+  const KEEP: Array<{ name: string; categories?: string[] }> = [
+    {
+      name: "Let's Bake Cake in a Mug with a Ghirardelli Treat. Item includes One Reusable Ceramic Mug. One 3.2oz Chocolate Brownie Baking Mix. One 0.415oz Peppermint Bark Ghirardelli Square.",
+    },
+    { name: "Ghirardelli Cocoa and Chocolate Travel Mug Christmas Gift Set, 1.26oz" },
+    { name: "Hershey's Mini Kisses Mug Cake Mix, 3 oz , with 10 oz Ceramic Mug" },
+    { name: "Cointreau L'Unique 750ml Gift Set with Metal Margarita Tumbler and Jigger" },
+    { name: "Cointreau L'Unique 750ml Gift Set with Metal Margarita Tumbler and Jigger", categories: ["Adult Beverages"] },
+    { name: "Wondertreats Goal! with Toys and Assorted Candies Easter Basket" },
+    {
+      name: "Decaf K-Cup Coffee Variety Pack, 96 Count Sampler Featuring Starbucks, Green Mountain, Van Houtte & Faro, Keurig K-Cup Brewers",
+    },
+    { name: "Starbucks Holiday Gift Pack - Savor the moment with Stainless Steel Tumbler and Starbucks Holiday Blend" },
+    { name: "Starbucks Holiday Gift Pack - Savor the moment with Stainless Steel Tumbler and Starbucks Peppermint Cocoa" },
+    { name: "Starbucks Holiday Gift Pack - Ceramic mug and Starbucks Peppermint or Classic Hot Cocoa" },
+    { name: "Starbucks® Home & Away Ground Coffee, Hot Cocoa Mix & Ceramic Mugs Gift Set 4 pc Box" },
+    { name: "Comforts™ Apple Fruit Crisps" },
+    { name: "Comforts™ Apple Fruit Crisps", categories: ["Baby"] },
+    { name: "Comforts™ Apple Fruit Crisps", categories: ["Food/Baby"] },
+    { name: "Navitas Organics Turmeric Powder" },
+    { name: "Truvia Original Calorie-Free Sweetener from the Stevia Leaf Packets, 140 Count, 9.87 oz Carton" },
+    { name: "KULI KULI Organic Pure Moringa Powder" },
+    { name: "Beyond Good Organic Pure Ground Vanilla Powder" },
+    { name: "Goodness Gardens Organic Cilantro Clamshell" },
+    { name: "Simpli Tropical Fruits Oatshakes, 8.45 oz (Pack of 10)" },
+    { name: "SOYJOY Fruit & Soy Bar Berry 1.06 oz" },
+    { name: "Wild Harvest Fruit and Veggie Crunch Treats for Ferrets, 7.0 oz" },
+    { name: "Pennington Ultra Nuts & Fruit Blend Waste Free Dry Wild Bird Seed, 2.5 lb., 1 Pack" },
+    { name: "Pennington Ultra Nuts & Fruit Blend Waste Free Dry Wild Bird Seed, 2.5 lb., 1 Pack", categories: ["Patio & Garden"] },
+    { name: "Pennington Nut and Fruit Treat Bell, Wild Bird Feed and Bird Seeds, 15 oz., Dry, 1 Pack" },
+    {
+      name: "Pennington Nut and Fruit Treat Bell, Wild Bird Feed and Bird Seeds, 15 oz., Dry, 1 Pack",
+      categories: ["Patio & Garden"],
+    },
+    { name: "Nicorette Nicotine Gum Fruit Chill" },
+    { name: "SUDAFED PE Children's Nasal Decongestant Liquid" },
+    { name: "Motrin Infants' Berry Drops" },
+    { name: "Motrin Infants' Berry Drops", categories: ["Baby/Health"] },
+    { name: "Childrens Motrin" },
+    { name: "Sambucol Immune Support Black ElderBerry" },
+    { name: "Natrol Cranberry" },
+    { name: "Hrb Cranberry" },
+    { name: "Vicks ZzzQuil PURE Zzzs Gummies" },
+    { name: "Vicks VapoRub" },
+    { name: "Natures Way Cran Rx" },
+    { name: "Nature's Way Cranberry" },
+    { name: "Goody's Extra Strength Headache Powder" },
+  ];
+
+  const REJECT = [
+    "Elegant Expressions by Hosley Warming Oil, Vanilla Berry Bliss",
+    "Cafe Brew Reusable Single Serve Coffee Filter System for K-Cups Systems",
+    "Keurig My K-Cup Reusable Coffee Filter",
+    "Keurig Rinse Pods",
+    "Yeti Rambler Tumbler",
+    "Starbucks Ceramic Travel Mug",
+    "Manna Tumbler",
+    "Ceramic Mug",
+    "Coffee Mug",
+    "Dunkin Coffee Travel Mug",
+    "Starbucks Coffee Ceramic Mug",
+    "Holiday Blend Candle",
+    "Vicks Humidifier",
+    "Nature Way Cranberry Soap",
+    "Stainless Steel Tumbler",
+    "Yeti Tumbler Gift Set",
+    "Fisher-Price Coffee Mug Toy",
+    "Candy Toy",
+    "Chuckit Ultra Ball Dog Toy",
+    "Orthopedic Dog Bed",
+    "Pet cage hammock",
+    "Ferret hammock",
+    "Bird cage perch",
+    "Wild Bird Feeder",
+    "Bird Feeder with Seed",
+    "Garlic Press",
+    "Keurig K-Cup Coffee Maker",
+    "K-Cup Brewer",
+  ];
+
+  it("keeps mug gift sets, K-Cup packs, baby snacks, spices, pet food, and OTC in scope", () => {
+    for (const row of KEEP) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, false, `${row.categories?.join("/") ?? ""} ${row.name} → ${mapped.departmentId} ${mapped.reason}`);
+      assert.notEqual(mapped.reason, "none", row.name);
+    }
+    assert.equal(mapToDepartment(["Baby"], "Comforts™ Apple Fruit Crisps").departmentId, "baby");
+    assert.equal(mapToDepartment(undefined, "Goodness Gardens Organic Cilantro Clamshell").departmentId, "produce");
+    assert.equal(mapToDepartment(undefined, "Navitas Organics Turmeric Powder").departmentId, "pantry");
+    assert.equal(mapToDepartment(undefined, "Wild Harvest Fruit and Veggie Crunch Treats for Ferrets, 7.0 oz").departmentId, "pet");
+    assert.equal(
+      mapToDepartment(["Patio & Garden"], "Pennington Ultra Nuts & Fruit Blend Waste Free Dry Wild Bird Seed, 2.5 lb., 1 Pack")
+        .departmentId,
+      "pet"
+    );
+    assert.equal(mapToDepartment(undefined, "Motrin Infants' Berry Drops").departmentId, "personal-care");
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "Decaf K-Cup Coffee Variety Pack, 96 Count Sampler Featuring Starbucks, Green Mountain, Van Houtte & Faro, Keurig K-Cup Brewers"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(undefined, "Cointreau L'Unique 750ml Gift Set with Metal Margarita Tumbler and Jigger").departmentId,
+      "pantry"
+    );
+    assert.equal(
+      mapToDepartment(["Adult Beverages"], "Cointreau L'Unique 750ml Gift Set with Metal Margarita Tumbler and Jigger").departmentId,
+      "beverages"
+    );
+  });
+
+  it("keeps warming oils, bare drinkware, reusable filters, toys, feeders, and pet hammocks out of scope", () => {
+    for (const name of REJECT) {
+      const mapped = mapToDepartment(undefined, name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, true, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(isCoffeeHardwareName("Cafe Brew Reusable Single Serve Coffee Filter System for K-Cups Systems"), true);
+    assert.equal(isCoffeeHardwareName("Keurig My K-Cup Reusable Coffee Filter"), true);
+    assert.equal(
+      isCoffeeHardwareName(
+        "Decaf K-Cup Coffee Variety Pack, 96 Count Sampler Featuring Starbucks, Green Mountain, Van Houtte & Faro, Keurig K-Cup Brewers"
+      ),
+      false
+    );
+    assert.equal(groceryScopeDenial(undefined, "Yeti Rambler Tumbler"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Chuckit Ultra Ball Dog Toy"), "toys");
+    assert.equal(mapToDepartment(undefined, "Cranberry Juice").departmentId, "beverages");
+    assert.equal(mapToDepartment(undefined, "Turmeric Capsules").departmentId, "personal-care");
+  });
+
+  it("does not let bare coffee, holiday blend, vicks, or cranberry soap leak into grocery aisles", () => {
+    for (const name of [
+      "Dunkin Coffee Travel Mug",
+      "Starbucks Coffee Ceramic Mug",
+      "Coffee Mug",
+      "Ceramic Mug",
+      "Holiday Blend Candle",
+      "Vicks Humidifier",
+      "Nature Way Cranberry Soap",
+    ]) {
+      const mapped = mapToDepartment(undefined, name);
+      assert.equal(mapped.departmentId, "other", `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(groceryScopeDenial(undefined, "Dunkin Coffee Travel Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Starbucks Coffee Ceramic Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Coffee Mug"), "drinkware");
+    assert.equal(groceryScopeDenial(undefined, "Ceramic Mug"), "drinkware");
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "Starbucks Holiday Gift Pack - Savor the moment with Stainless Steel Tumbler and Starbucks Holiday Blend"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(mapToDepartment(undefined, "Vicks ZzzQuil PURE Zzzs Gummies").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Vicks VapoRub").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Natures Way Cran Rx").departmentId, "personal-care");
+    assert.equal(mapToDepartment(undefined, "Nature's Way Cranberry").departmentId, "personal-care");
+    assert.equal(
+      mapToDepartment(undefined, "Ghirardelli Cocoa and Chocolate Travel Mug Christmas Gift Set, 1.26oz").departmentId,
+      "pantry"
+    );
+    assert.equal(
+      mapToDepartment(undefined, "Hershey's Mini Kisses Mug Cake Mix, 3 oz , with 10 oz Ceramic Mug").departmentId,
+      "pantry"
+    );
+  });
+});

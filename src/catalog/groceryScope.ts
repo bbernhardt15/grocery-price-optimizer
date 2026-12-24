@@ -142,10 +142,16 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   },
   {
     id: "pet-gear",
-    test: /\b(?:dog|cat|pet|puppy|kitten)\s+(?:beds?|crates?|kennels?|carriers?|gates?|trees?|perch(?:es)?|bowls?|fountains?|feeders?)\b|\b(?:scratch(?:ing)?\s+posts?|litter\s*box(?:es)?|drinkwell)\b|\b(?:dog|cat|pet)\s+food\s+(?:storage|containers?|bins?|scoops?|dispensers?)\b/i,
+    test: /\b(?:dog|cat|pet|puppy|kitten)\s+(?:beds?|crates?|kennels?|carriers?|gates?|trees?|perch(?:es)?|bowls?|fountains?|feeders?|hammocks?)\b|\b(?:scratch(?:ing)?\s+posts?|litter\s*box(?:es)?|drinkwell)\b|\b(?:dog|cat|pet)\s+food\s+(?:storage|containers?|bins?|scoops?|dispensers?)\b|\b(?:cage|bird|ferret|small animal)\s+(?:perch(?:es)?|hammocks?|beds?)\b|\bhammocks?\b/i,
   },
   { id: "toys", test: /\b(?:toys?|action figures?|stuffed animals?)\b/i },
 ];
+
+const DRINKWARE_WORD = /\b(?:drinkware|tumblers?|travel mugs?|coffee mugs?|ceramic mugs?)\b/gi;
+
+/** Food, cocoa, coffee, or a bottled spirit packed with a promo mug or tumbler. */
+const DRINKWARE_FOOD_GIFT =
+  /\b(?:cake mix(?:es)?|baking mix(?:es)?|mug cakes?|brownies?|baking|hot cocoa|cocoa(?:\s+mix)?|chocolates?|cand(?:y|ies)|kisses|ground coffee|coffee beans?|coffee blend|coffee mix|k-?cups?|holiday blend|peppermint cocoa|tea|750\s*ml|liqueurs?|spirits?|beer|wine|vodka|tequila|whisk(?:e)?y|cointreau)\b/i;
 
 /** Lunchables, paper lunch bags, and pet food stay grocery even when a gear word appears. */
 function keepDespiteGearName(title: string, ruleId: string): boolean {
@@ -156,7 +162,13 @@ function keepDespiteGearName(title: string, ruleId: string): boolean {
     return /\b(?:dog|cat|pet|puppy|kitten|cedar|small animal)\s+bedding\b|\bcedar bedding\b/i.test(title);
   }
   if (ruleId === "drinkware") {
-    return /\b(?:k-?cups?|coffee pods?|paper cups?|dixie)\b/i.test(title);
+    if (/\b(?:k-?cups?|coffee pods?|paper cups?|dixie)\b/i.test(title)) return true;
+    if (/\b(?:toys?|action figures?)\b/i.test(title)) return false;
+    const rest = title.replace(DRINKWARE_WORD, " ");
+    return DRINKWARE_FOOD_GIFT.test(rest);
+  }
+  if (ruleId === "toys") {
+    return /\bwith toys?\b/i.test(title) && /\b(?:cand(?:y|ies)|chocolates?|snacks?|easter baskets?)\b/i.test(title);
   }
   if (ruleId === "appliances") {
     return isMicrowaveFoodName(title);
