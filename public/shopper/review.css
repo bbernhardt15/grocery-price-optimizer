@@ -102,7 +102,7 @@ body[data-step="plan"] .savings-card {
 [data-plan-panel][hidden] { display: none !important; }
 .plan-status { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
 .plan-status-line { margin: 0; font-weight: 750; }
-.plan-savings-line { margin: 0 0 8px; font-weight: 750; color: var(--success, #1d4ed8); }
+.plan-savings-line { margin: 0 0 8px; font-weight: 750; color: var(--savings, #047857); }
 .coverage-note { margin: 0 0 8px; color: var(--muted); font-weight: 650; }
 .review-store-head {
   display: flex;

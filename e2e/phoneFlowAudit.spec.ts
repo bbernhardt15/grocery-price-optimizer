@@ -100,15 +100,12 @@ for (const size of [
   });
 }
 
-test("Connect a store is one heading", async ({ page }) => {
+test("Where do you shop is one heading", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Get started" }).click();
-  await page.locator("#profile-zip").pressSequentially("45103");
-  await page.locator("#profile-zip-done").click();
-  await page.locator("#profile-next").click();
-  await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
-  await expect(page.getByRole("heading", { name: "Connect a store?" })).toHaveCount(1);
+  await expect(page.locator("#profile-title")).toHaveText("Where do you shop?");
+  await expect(page.getByRole("heading", { name: "Where do you shop?" })).toHaveCount(1);
 });
 
 test("the learns line stays when smart parsing is off", async ({ page }) => {

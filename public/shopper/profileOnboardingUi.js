@@ -252,8 +252,10 @@ export function mountProfileOnboarding(deps = {}) {
         <div id="profile-zip-choices" class="zip-choices" hidden></div>
         <p id="profile-zip-error" class="status" role="alert" hidden></p>
         <button type="button" class="ghost" id="profile-use-location">Use my location</button>
+        <button type="button" class="primary" id="profile-get-started">Get started</button>
         <p id="profile-store-note" class="muted">Nearby stores show up here.</p>
-        <div id="profile-store-list" class="store-choices"></div>`;
+        <div id="profile-store-list" class="store-choices"></div>
+        <p class="muted">Compare Kroger and Walmart prices in seconds.</p>`;
     }
     if (step.kind === "connect") {
       return `<div id="store-connect"></div>`;
@@ -393,8 +395,10 @@ export function mountProfileOnboarding(deps = {}) {
     const tripChoice = step.id === "receipts" && receiptPhase === "trip" && !importGate.parsing && !importGate.grouping;
     const welcome = step.id === "welcome" && !dietMode;
     if (dialog) {
-      dialog.dataset.step = learned ? "learned" : reading ? "reading" : tripChoice ? "trip" : step.id;
-      dialog.dataset.dir = motion;
+      const nextStep = learned ? "learned" : reading ? "reading" : tripChoice ? "trip" : step.id;
+      if (dialog.dataset.step !== nextStep) dialog.dataset.dir = motion;
+      else delete dialog.dataset.dir;
+      dialog.dataset.step = nextStep;
     }
     if (top) top.hidden = welcome;
     const connectedTitle = step.id === "connect" && connectStatus?.connected ? "Kroger connected" : "";
@@ -418,7 +422,13 @@ export function mountProfileOnboarding(deps = {}) {
     const readingReady = reading && !readingBusy && !beatMarkup && learnedViewReady({ ...importGate, revealed: true }) && (learnedRows.length > 0 || receiptLines.length > 0);
     if (next) {
       next.hidden = tripChoice || step.id === "connect" || Boolean(beatMarkup) || importGate.parsing || importGate.grouping || (reading && !readingReady);
-      next.textContent = returnTo ? "Save" : learned || reading ? "Continue" : step.id === "receipts" ? "Read my receipts" : primaryLabel(step.id);
+      next.textContent = returnTo
+        ? "Save"
+        : learned || reading
+          ? "Continue"
+          :           step.id === "receipts"
+            ? "Read my receipts"
+            : primaryLabel(step.id);
     }
     if (skip) {
       skip.hidden = welcome;
@@ -452,10 +462,11 @@ export function mountProfileOnboarding(deps = {}) {
     if (step.kind === "welcome") warmStores();
     if (next && !(dietMode && step.id === "diets")) {
       if (reading) next.disabled = !readingReady;
-      else next.disabled = step.id === "receipts" && !learned ? !receiptReady() : false;
+      else next.disabled = false;
     }
     syncZipContinue();
     dots();
+    lockOnboardingScroll();
     const dotHost = $("profile-dots");
     if (dotHost) dotHost.hidden = welcome;
     if (step.kind === "products") void loadProducts();
@@ -632,7 +643,7 @@ export function mountProfileOnboarding(deps = {}) {
       if (connectHeld) return;
       connectStatus = { oauthConfigured: false, connected: false };
     }
-    if (stepId === "place" || stepId === "zip" || stepId === "connect") paintStoreConnect(names);
+    if (stepId === "connect") paintStoreConnect(names);
   }
 
   async function connectStoresNow() {
@@ -811,10 +822,30 @@ export function mountProfileOnboarding(deps = {}) {
     return pendingFiles.length > 0 || String(text).trim().length > 0;
   }
 
+  function showReceiptHint(message) {
+    const details = document.querySelector("#profile-onboard details.receipt-paste");
+    if (details && message) details.open = true;
+    const hint = $("profile-receipt-paste-hint") || $("profile-receipt-error");
+    if (hint) {
+      hint.hidden = !message;
+      hint.textContent = message || "";
+    }
+    if (message) deps.toast?.(message);
+  }
+
+  function lockOnboardingScroll() {
+    const stage = $("profile-stage");
+    if (!(stage instanceof HTMLElement)) return;
+    const fits = stage.scrollHeight <= stage.clientHeight + 2;
+    stage.style.overflowY = fits ? "hidden" : "auto";
+    dialog.style.overflow = "hidden";
+  }
+
   function syncReceiptButton() {
     const next = $("profile-next");
     if (!next || stepId !== "receipts" || receiptPhase !== "upload") return;
-    next.disabled = !receiptReady();
+    next.disabled = false;
+    next.textContent = "Read my receipts";
   }
 
   function paintReceiptFiles() {
@@ -865,7 +896,43 @@ export function mountProfileOnboarding(deps = {}) {
     const paste = $("profile-receipt-paste");
     if (paste && paste.dataset.bound !== "1") {
       paste.dataset.bound = "1";
-      paste.addEventListener("input", () => syncReceiptButton());
+      paste.addEventListener("input", () => {
+        syncReceiptButton();
+        const hint = $("profile-receipt-paste-hint");
+        if (hint && String(paste.value || "").trim()) hint.hidden = true;
+      });
+      paste.addEventListener("paste", (event) => {
+        const clipboard = event.clipboardData;
+        const files = [...(clipboard?.files || [])];
+        for (const item of clipboard?.items || []) {
+          if (item.kind === "file") {
+            const file = item.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+        const unique = [];
+        const seen = new Set();
+        for (const file of files) {
+          const key = `${file.name}|${file.size}|${file.type}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          unique.push(file);
+        }
+        const usable = unique.filter((file) => /pdf|image|text/i.test(`${file.type} ${file.name}`));
+        if (usable.length) {
+          event.preventDefault();
+          for (const file of usable) addPendingFile(file);
+          paintReceiptFiles();
+          showReceiptHint(`Added ${usable[0].name || "that file"}. Tap Read my receipts.`);
+          return;
+        }
+        window.setTimeout(() => {
+          const text = String(paste.value || "").trim();
+          if (!text) {
+            showReceiptHint("That paste didn't include order text. Upload the PDF or screenshot instead.");
+          }
+        }, 0);
+      });
     }
     if (stepId === "receipts" && receiptPhase === "upload") paintReceiptFiles();
   }
@@ -1586,7 +1653,9 @@ export function mountProfileOnboarding(deps = {}) {
         await runReceipts(text, pendingFiles);
         return;
       }
-      if (!returnTo) return;
+      showReceiptHint("Add a screenshot, PDF, or order text first.");
+      $("profile-receipt-paste")?.focus();
+      return;
     }
     if (stepId === "products" && !returnTo) {
       const categories = activeCategories();
@@ -1816,6 +1885,10 @@ export function mountProfileOnboarding(deps = {}) {
       if (!learnedRows.length) return;
       importGate = { parsing: false, grouping: false, revealed: true };
       showLearned();
+      return;
+    }
+    if (target.id === "profile-get-started") {
+      $("profile-zip")?.focus();
       return;
     }
     if (target.id === "store-connect-later") {
@@ -2217,20 +2290,20 @@ export function mountProfileOnboarding(deps = {}) {
         /* private browsing */
       }
       draft = getUserProfile(storage);
-      stepId = "connect";
+      stepId = "receipts";
       connectHeld = true;
       connectStatus = { oauthConfigured: true, connected: true };
       returnTo = "";
       draft = persist({
         ...draft,
-        onboarding: { ...(draft.onboarding || {}), status: "in_progress", step: "connect", updatedAt: Date.now() },
+        onboarding: { ...(draft.onboarding || {}), status: "in_progress", step: "receipts", updatedAt: Date.now() },
       });
       render();
       if (!dialog.open) dialog.showModal();
       focusTitle();
     },
     redo() {
-      openAt("welcome");
+      openAt("place");
     },
     openEditor() {
       openAt("summary");

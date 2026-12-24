@@ -99,9 +99,21 @@ function stripBullet(line: string): string {
     .trim();
 }
 
+function isGiftCardLine(line: string): boolean {
+  const value = clean(line);
+  if (!value) return false;
+  if (/\b(?:e-?gift\s*cards?|gift\s*cards?)\b/i.test(value)) return true;
+  if (/\b(?:variable[\s-]*load|open[\s-]*loop|closed[\s-]*loop)\b/i.test(value)) return true;
+  const range = /\$?\d+(?:\.\d{2})?\s*[-–]\s*\$?\d+(?:\.\d{2})?/;
+  if (/\bvar(?:iable)?\b/i.test(value) && range.test(value)) return true;
+  if (/\(\s*\$?\d+\s*[-–]\s*\$?\d+\s*\)/.test(value) && /\b(?:var|gift|card|load)\b/i.test(value)) return true;
+  return false;
+}
+
 function isJunk(line: string): boolean {
   const value = clean(line).replace(/[.:,]+$/g, "");
   if (!value || value.length > 300) return true;
+  if (isGiftCardLine(value)) return true;
   if (JUNK.test(value) || STORE.test(value) || SECTION.test(value)) return true;
   if (/^(?:your\s+cart|my\s+cart|shopping\s+list|shopping\s+cart|items\s+in\s+(?:your\s+)?cart)\b/i.test(value)) return true;
   if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(value)) return true;

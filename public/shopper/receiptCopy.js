@@ -141,6 +141,8 @@ export function receiptUploadHtml() {
       <label class="profile-field">Order text
         <textarea id="profile-receipt-paste" maxlength="50000" placeholder="Paste a Kroger, Walmart, Target, Instacart, or emailed order"></textarea>
       </label>
+      <p id="profile-receipt-paste-hint" class="status" role="status" hidden></p>
+      <p id="profile-receipt-error" class="status" role="alert" hidden></p>
     </details>
   </div>`;
 }
@@ -278,6 +280,41 @@ function learnedPickerHtml(row, brands, options = {}) {
   </div>`;
 }
 
+function lineCategory(line) {
+  const label = String(line?.label || "").trim();
+  if (label) return label;
+  const family = String(line?.family || "").trim();
+  if (family) return family.replace(/-/g, " ");
+  return "Other";
+}
+
+/** Every parsed receipt line, grouped by the category we already know. */
+export function learnedReceiptLinesHtml(lines) {
+  const rows = Array.isArray(lines) ? lines : [];
+  if (!rows.length) return "";
+  const groups = new Map();
+  rows.forEach((line, index) => {
+    const category = lineCategory(line);
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push({ line, index });
+  });
+  const body = [...groups.entries()]
+    .map(([category, groupRows]) => {
+      const items = groupRows
+        .map(({ line, index }) => {
+          const price = Number(line?.price);
+          const priceHtml = Number.isFinite(price) && price > 0 ? `<span class="learned-line-price">$${price.toFixed(2)}</span>` : "";
+          const qty = Math.max(1, Math.floor(Number(line?.quantity) || 1));
+          const qtyHtml = qty > 1 ? `<span class="muted"> ×${qty}</span>` : "";
+          return `<li class="learned-line" data-learned-line="${index}"><span>${escapeText(joinLineName(line))}${qtyHtml}</span>${priceHtml}<button type="button" class="text-btn" data-line-remove="${index}">Remove</button></li>`;
+        })
+        .join("");
+      return `<section class="learned-line-group"><p class="learned-group-title">${escapeText(category)}</p><ul class="learned-lines">${items}</ul></section>`;
+    })
+    .join("");
+  return `<div class="learned-line-list"><p class="profile-label">${rows.length} item${rows.length === 1 ? "" : "s"} from this order</p>${body}</div>`;
+}
+
 export function learnedSummaryHtml(learned, options = {}) {
   const rows = learned || [];
   const editing = options.editingFamily || "";
@@ -308,16 +345,9 @@ export function learnedSummaryHtml(learned, options = {}) {
       return `<section class="learned-group"><p class="learned-group-title">${escapeText(category)}</p>${body}</section>`;
     })
     .join("");
-  const lines = options.paper
-    ? `<p class="profile-label">Check each line</p><ul class="learned-lines">${(options.lines || [])
-        .map(
-          (line, index) =>
-            `<li><span>${escapeText(joinLineName(line))}</span> <button type="button" class="text-btn" data-line-remove="${index}">Remove</button></li>`
-        )
-        .join("")}</ul>`
-    : "";
-  const empty = rows.length ? "" : `<p class="muted">Nothing to save from that. Allergies and diets still come first.</p>`;
-  return `<div class="learned-summary"><p class="learned-purpose">${escapeText(LEARNED_PURPOSE)}</p>${paper}${empty}<div class="summary-list">${cards}</div>${lines}${basketTeaserHtml(options.lines, { firstReceipt: options.firstReceipt })}</div>`;
+  const lines = learnedReceiptLinesHtml(options.lines || []);
+  const empty = rows.length || (options.lines || []).length ? "" : `<p class="muted">Nothing to save from that. Allergies and diets still come first.</p>`;
+  return `<div class="learned-summary"><p class="learned-purpose">${escapeText(LEARNED_PURPOSE)}</p>${paper}${empty}${lines}<div class="summary-list">${cards}</div>${basketTeaserHtml(options.lines, { firstReceipt: options.firstReceipt })}</div>`;
 }
 
 /** After Confirm: pick which learned lines join this trip. */

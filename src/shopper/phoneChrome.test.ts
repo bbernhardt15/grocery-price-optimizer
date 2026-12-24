@@ -69,9 +69,9 @@ const MEASURE_CHROME = `
     const box = el.getBoundingClientRect();
     return style.display !== "none" && style.visibility !== "hidden" && box.width > 0 && box.height > 0;
   };
-  const shopBtn = document.querySelector('.step-bar [data-flow="shop"]');
+  const shopBtn = document.querySelector('.step-bar [data-tab="compare"]');
   const shopBox = shopBtn ? shopBtn.getBoundingClientRect() : null;
-  const labels = Array.from(document.querySelectorAll(".step-bar button")).map((button) => ({
+  const labels = Array.from(document.querySelectorAll(".step-bar button")).filter((button) => !button.hidden).map((button) => ({
     text: button.textContent ? button.textContent.trim() : "",
     height: Math.round(button.getBoundingClientRect().height),
     wrap: getComputedStyle(button).whiteSpace,
@@ -151,14 +151,14 @@ describe("one bottom bar per step", { timeout: 60_000 }, () => {
       const add = await inPage<any>(page, MEASURE_CHROME);
       assert.equal(add.title, "Add items");
       assert.equal(add.steps, true);
-      assert.equal(add.summary, true);
+      assert.equal(add.summary, false);
       assert.equal(add.shop, false);
       assert.equal(add.menu, true);
-      assert.ok(add.shopRight <= add.inner, "Shop stays inside the screen");
+      assert.ok(add.shopRight <= add.inner, "Compare stays inside the screen");
       assert.ok(add.scroll <= add.inner + 1);
       assert.deepEqual(
         add.labels.map((label: { text: string }) => label.text),
-        ["Build", "Review", "In-store"]
+        ["Shop", "List", "Compare", "Account"]
       );
       for (const label of add.labels) {
         assert.ok(label.height >= 44, `${label.text} is at least 44px`);
@@ -177,7 +177,7 @@ describe("one bottom bar per step", { timeout: 60_000 }, () => {
       `);
       const plan = await inPage<any>(page, MEASURE_CHROME);
       assert.equal(plan.steps, true);
-      assert.equal(plan.summary, true);
+      assert.equal(plan.summary, false);
       assert.equal(plan.shop, false);
 
       await inPage(page, `

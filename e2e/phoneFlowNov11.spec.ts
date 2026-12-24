@@ -36,7 +36,7 @@ for (const size of sizes) {
     });
     await unlock(page);
     await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toContainText("v109");
+    await expect(page.locator("#app-version")).toContainText("v110");
     await page.locator("#drawer-close").click();
 
     const tiles = page.locator("#usuals-toggle, [data-lists-open], #past-trips-open, #browse-toggle");
@@ -256,7 +256,7 @@ for (const size of sizes) {
     const applied = page.getByText(/Your coupon/);
     await applied.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await expect(applied).toBeVisible();
-    await page.locator('#step-bar [data-flow="shop"]').click();
+    await page.locator('[data-flow="shop"]').click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
     await expect(page.locator("#gitter-guide")).toBeHidden();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -270,7 +270,7 @@ for (const size of sizes) {
     await page.locator("#brand-home").click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");
     await page.locator("#menu-open").click();
-    await expect(page.locator("#app-version")).toHaveText(/v109 · [0-9a-f]{7}/i);
+    await expect(page.locator("#app-version")).toHaveText(/v110 · [0-9a-f]{7}/i);
     const versionSeen = await page.evaluate(() => {
       const drawer = document.querySelector("#app-drawer");
       const node = document.querySelector("#app-version");

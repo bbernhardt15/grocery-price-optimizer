@@ -192,7 +192,7 @@ test("Refresh keeps the Review list and scroll until the new prices arrive", asy
   await expect(lines).toHaveCount(12);
   expect(await page.evaluate(() => document.getElementById("trip")?.style.minHeight || "")).toBe("");
 
-  await page.locator("#step-bar [data-flow='shop']").click();
+  await page.locator("[data-flow='shop']").click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "plan");
@@ -368,7 +368,7 @@ test("an intentional scroll during refresh is kept, including when the request f
   await page.evaluate(() => {
     document.getElementById("plan-refresh")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
-  await page.locator("#step-bar [data-flow='shop']").click();
+  await page.locator("[data-flow='shop']").click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
   await expect(page.locator("[data-review-refresh]")).toHaveCount(0);
   await page.waitForTimeout(700);

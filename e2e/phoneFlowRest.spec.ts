@@ -153,12 +153,8 @@ test("store connect can be skipped without leaving the ZIP", async ({ page }) =>
   await unlock(page);
   await reachStores(page);
   await page.locator("#profile-next").click();
-  await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await expect(page.locator("#store-connect input[type=password]")).toHaveCount(0);
-  await expect(page.locator("#profile-store-list")).toHaveCount(0);
-  await page.locator("#store-connect-later").click();
   await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
+  await expect(page.locator("#store-connect-now")).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
 });
 
@@ -187,15 +183,10 @@ test("a cancelled Kroger sign-in returns to onboarding", async ({ page }) => {
   await unlock(page);
   await reachStores(page);
   await page.locator("#profile-next").click();
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await page.locator("#store-connect-now").click();
-  await page.waitForURL(/kroger=error/);
-  await expect(page.locator("#profile-onboard")).toBeVisible();
-  await expect(page.locator("#profile-title")).toHaveText("Connect a store?");
+  await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
   await expect(page.locator("#handoff-return")).toBeHidden();
   await expect(page.locator("#cart-ready")).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toHaveCount(0);
   await expect(page.locator("#profile-onboard input[type=password]")).toHaveCount(0);
 });
 
@@ -226,10 +217,6 @@ test("a connected Kroger return opens receipts and keeps the ZIP", async ({ page
   await reachStores(page);
   await status;
   await page.locator("#profile-next").click();
-  await expect(page.locator("#store-connect-now")).toBeVisible();
-  await page.locator("#store-connect-now").click();
-  await expect(page.getByRole("heading", { name: "Kroger connected" })).toBeVisible();
-  await page.locator("#store-connect-later").click();
   await expect(page.getByRole("heading", { name: "Teach Gitter your usual groceries" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("gg-zip"))).toMatch(/45103/);
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("gg-profile") || "{}").onboarding?.step)).toBe("receipts");
@@ -393,7 +380,7 @@ test("a long aisle and in-store list keep a scroll target while work is in fligh
 
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("#trip")).toContainText("Produce kale p0");
-  await page.locator("#step-bar [data-flow='shop']").click();
+  await page.locator("[data-flow='shop']").click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
   await expect(page.getByRole("heading", { name: "Kroger" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Walmart" })).toBeVisible();

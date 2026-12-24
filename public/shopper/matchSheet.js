@@ -26,6 +26,10 @@ export function requestMatchBrowse(url, fetchBrowse) {
   return fetchBrowse(url);
 }
 
+export const MATCH_SEARCH_TIMEOUT_MS = 8000;
+export const MATCH_SEARCH_TIMEOUT = "Search took too long. Try again.";
+export const MATCH_SEARCH_EMPTY = "No matches in Grocery Gitter for that name.";
+
 /** A 503 or a dropped search keeps the rows already on screen and offers another try. */
 export function matchBusyView(previous) {
   const rows = Array.isArray(previous) ? previous : [];
@@ -254,11 +258,12 @@ export function mountMatchSheet(deps) {
       .join("");
   }
 
-  function paint(rows, message, { retry = false } = {}) {
+  function paint(rows, message, { retry = false, busy = false } = {}) {
     const host = dialog.querySelector("#match-results");
     if (!host) return;
     const list = rowHtml(rows);
-    const note = message ? `<p class="muted" role="status">${escapeText(message)}</p>` : "";
+    const spinner = busy ? `<span class="match-spinner" aria-hidden="true"></span>` : "";
+    const note = message ? `<p class="muted match-status" role="status">${spinner}${escapeText(message)}</p>` : "";
     const again = retry ? `<button type="button" class="ghost" data-match-retry>Try this search again</button>` : "";
     if (!list && !note && !again) {
       host.innerHTML = `<p class="muted" role="status">${escapeText(UNAVAILABLE_MATCH)}</p>`;
@@ -352,8 +357,8 @@ export function mountMatchSheet(deps) {
   async function search(name) {
     const where = storeName ? ` at ${storeName}` : "";
     const kept = shown.slice();
-    if (kept.length) paint(kept, `Searching Grocery Gitter${where}…`);
-    else paint([], `Searching Grocery Gitter${where}…`);
+    if (kept.length) paint(kept, `Searching Grocery Gitter${where}…`, { busy: true });
+    else paint([], `Searching Grocery Gitter${where}…`, { busy: true });
     const apiUrl = deps.apiUrl || ((path) => path);
     let saved = "";
     try {
@@ -406,10 +411,21 @@ export function mountMatchSheet(deps) {
       const body = await response.json().catch(() => ({}));
       return { items: Array.isArray(body.items) ? body.items : [] };
     }
+    const timeoutMs = Number(deps.searchTimeoutMs) > 0 ? Number(deps.searchTimeoutMs) : MATCH_SEARCH_TIMEOUT_MS;
+    const startedAt = Date.now();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+    }, timeoutMs);
+    const expired = () => timedOut || Date.now() >= startedAt + timeoutMs;
     try {
       const merged = new Map();
       for (const ask of asks) {
-        const loaded = await loadAsk(ask);
+        if (expired()) throw new Error("timeout");
+        const loaded = await Promise.race([
+          loadAsk(ask),
+          new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), Math.max(250, timeoutMs - (Date.now() - startedAt)))),
+        ]);
         if (loaded.busy && !merged.size) {
           showBusy(kept);
           return;
@@ -426,19 +442,28 @@ export function mountMatchSheet(deps) {
         const ideas = similarQueries(specific);
         const suggested = [];
         for (const ask of ideas) {
+          if (expired()) break;
           const loaded = await loadAsk(ask);
           const more = rankFoodMatches(loaded.items || [], ask, ask).slice(0, 4);
           suggested.push(...rowsFrom(more));
           if (suggested.length) break;
         }
         shown = suggested;
-        paint(suggested, suggested.length ? `${UNAVAILABLE_MATCH} Similar items:` : UNAVAILABLE_MATCH);
+        paint(suggested, suggested.length ? `${UNAVAILABLE_MATCH} Similar items:` : MATCH_SEARCH_EMPTY, { retry: !suggested.length });
         return;
       }
       shown = rows;
       paint(rows, "");
-    } catch {
+    } catch (error) {
+      const timeout = timedOut || (error instanceof Error && error.message === "timeout");
+      if (timeout) {
+        shown = kept;
+        paint(kept, MATCH_SEARCH_TIMEOUT, { retry: true });
+        return;
+      }
       showBusy(kept);
+    } finally {
+      window.clearTimeout(timer);
     }
   }
 

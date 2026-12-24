@@ -88,8 +88,6 @@ describe("taste profile storage", () => {
     const store = memory();
     let profile = answerStep(emptyProfile(), "place", { stores: ["Kroger", "Walmart"] }, 20);
     assert.equal(profile.onboarding.status, "in_progress");
-    assert.equal(profile.onboarding.step, "connect");
-    profile = answerStep(profile, "connect", null, 21);
     assert.equal(profile.onboarding.step, "receipts");
     assert.deepEqual(profile.shopStores, ["Kroger", "Walmart"]);
     assert.deepEqual(profile.allergies, []);
@@ -104,7 +102,7 @@ describe("taste profile storage", () => {
     assert.equal(shouldPromptProfile(legacy), true);
     assert.deepEqual(
       profileSteps().map((step) => step.id),
-      ["welcome", "place", "connect", "receipts"]
+      ["place", "receipts"]
     );
     assert.equal(profileSteps().some((step) => step.id === "products"), false);
     assert.equal(SKIP_LABEL, "Skip for now");
@@ -122,7 +120,7 @@ describe("taste profile storage", () => {
     assert.equal(primaryLabel("summary"), "Start shopping");
     assert.equal(primaryLabel("welcome"), "Get started");
     assert.equal(WELCOME_PROMISE, "Tell us what you usually buy. We'll find it for less.");
-    assert.equal(resumeStep(emptyProfile()), "welcome");
+    assert.equal(resumeStep(emptyProfile()), "place");
     assert.equal(summarySections(profile).some((section) => section.step === "allergies"), true);
     const stores = summarySections(profile).find((section) => section.id === "stores");
     assert.equal(stores?.step, "place");

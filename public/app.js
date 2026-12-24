@@ -62,6 +62,7 @@ import {
 import { favoriteWizardSteps, isPreferenceList, learnCategoryFromProduct, parseNeedItems, resolveCategoryPreference, resolveNeedList, savedFlavor, categorySearch, setCategoryPreference } from "./shopper/categoryPreference.js";
 import { matchConfidence, selectStapleTiles } from "./shopper/stapleFamilies.js";
 import { mountProfileOnboarding } from "./shopper/profileOnboardingUi.js";
+import { bindAppTabs, syncListBadge } from "./shopper/appTabs.js";
 import { fileToBase64, readNdjsonResponse, readReceiptBatch } from "./shopper/receiptImport.js";
 import { mountShelfScan } from "./shopper/shelfScan.js";
 import { mountAlwaysPrompt, mountMyProducts } from "./shopper/myProductsUi.js";
@@ -2712,6 +2713,7 @@ function renderEstimate() {
   const barCaption = $("bar-caption");
   const listBar = $("list-bar");
   listCountEl.textContent = String(count);
+  syncListBadge(count);
   planBtn.disabled = list.size === 0 || listLoading;
   paintListEmpty();
 
@@ -8039,6 +8041,7 @@ $("usuals-list")?.addEventListener("click", (event) => {
   void addOneUsual(row).finally(() => setBusy(button, false));
 });
 $("list-bar-btn").addEventListener("click", () => openTripSummary());
+$("list-summary-open")?.addEventListener("click", () => openTripSummary());
 $("list-close").addEventListener("click", () => openList(false));
 $("coverage-open").addEventListener("click", openCoverage);
 planBtn.addEventListener("click", () => {
@@ -8449,6 +8452,10 @@ $("menu-redo")?.addEventListener("click", () => {
   closeDrawer();
   profileUi?.redo?.();
 });
+document.addEventListener("gg-redo-setup", () => {
+  closeDrawer({ restoreFocus: false });
+  profileUi?.redo?.();
+});
 $("refresh-prices")?.addEventListener("click", () => void refreshPrices());
 $("find-stores")?.addEventListener("click", () => void findNearbyStores());
 $("settings-find-stores")?.addEventListener("click", () => {
@@ -8775,8 +8782,12 @@ function closeDrawer(options = {}) {
   if (!drawer) return;
   const wasOpen = drawer.classList.contains("is-open");
   drawer.classList.remove("is-open");
+  if (document.body.dataset.tab === "account") document.body.dataset.tab = flowStep === "plan" ? "compare" : "shop";
   syncDrawerMode();
-  if (wasOpen && options.restoreFocus !== false) $("menu-open")?.focus({ preventScroll: true });
+  if (wasOpen && options.restoreFocus !== false) {
+    const accountTab = document.querySelector('#step-bar [data-tab="account"]');
+    (accountTab || $("menu-open"))?.focus({ preventScroll: true });
+  }
 }
 
 function focusZipField() {
@@ -9932,6 +9943,18 @@ function paintPlanBar() {
   document.querySelectorAll("[data-flow]").forEach((button) => {
     if (button.getAttribute("data-flow") === visible) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("#step-bar [data-tab]").forEach((button) => {
+    const tab = button.getAttribute("data-tab");
+    const accountOpen = document.body.dataset.tab === "account";
+    const listOpen = document.getElementById("list-panel")?.classList.contains("open");
+    const current =
+      (tab === "account" && accountOpen) ||
+      (tab === "list" && listOpen && !accountOpen) ||
+      (tab === "compare" && visible === "plan" && !accountOpen && !listOpen) ||
+      (tab === "shop" && visible === "add" && !accountOpen && !listOpen);
+    if (current) button.setAttribute("aria-current", button.hasAttribute("data-flow") ? "step" : "page");
+    else if (!button.hasAttribute("data-flow")) button.removeAttribute("aria-current");
   });
   const title = $("brand-title");
   if (title) title.textContent = stepTitle(visible);
@@ -11824,6 +11847,13 @@ mountShelfScan({
     }
     return Promise.resolve(addShelfItems(text)).finally(() => paintRestock());
   },
+});
+
+bindAppTabs({
+  openList,
+  openDrawer,
+  closeDrawer,
+  showStep,
 });
 
 void boot().finally(() => {

@@ -89,12 +89,12 @@ describe("three-step flow", () => {
     assert.match(html, /id="bottom-dock"/);
     assert.match(html, /id="step-bar"/);
     assert.match(html, /id="shop-bar"/);
-    assert.match(html, /aria-label="Build"/);
-    assert.match(html, /aria-label="Review"/);
+    assert.match(html, /aria-label="Shop"/);
+    assert.match(html, /aria-label="Compare"/);
     assert.match(html, /aria-label="In-store"/);
-    assert.match(html, />Build</);
-    assert.match(html, />Review</);
-    assert.match(html, />In-store</);
+    assert.match(html, />Shop</);
+    assert.match(html, />Compare</);
+    assert.match(html, /aria-label="In-store"/);
     assert.match(html, /Add items/);
     assert.match(html, /Review the split/);
     assert.match(html, /id="bar-primary"/);

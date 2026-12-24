@@ -14,27 +14,15 @@ export const WELCOME_PROMISE = "Tell us what you usually buy. We'll find it for 
 
 const FLOW = [
   {
-    id: "welcome",
-    title: WELCOME_PROMISE,
-    hint: "",
-    kind: "welcome",
-  },
-  {
     id: "place",
     title: "Where do you shop?",
-    hint: "Enter a ZIP to see nearby stores.",
+    hint: "Enter a ZIP to see nearby Kroger and Walmart stores.",
     kind: "place",
-  },
-  {
-    id: "connect",
-    title: "Connect a store?",
-    hint: "Optional. You can connect later at checkout.",
-    kind: "connect",
   },
   {
     id: "receipts",
     title: "Teach Gitter your usual groceries",
-    hint: "Use a screenshot or PDF from order history. We'll learn the brands you already buy.",
+    hint: "Optional. Use a screenshot or PDF from digital order history, or start shopping.",
     kind: "receipts",
   },
 ];
@@ -178,7 +166,7 @@ export function markDietPrompt(profile, value, at = Date.now()) {
 }
 
 export function stepById(id) {
-  const wanted = id === "stores" ? "place" : id;
+  const wanted = id === "stores" || id === "welcome" || id === "zip" ? "place" : id === "connect" ? "receipts" : id;
   return decorate(STEP_DEFS).find((step) => step.id === wanted) || profileSteps()[0];
 }
 
@@ -211,7 +199,8 @@ export function primaryLabel(id) {
   if (id === "summary") return "Start shopping";
   if (id === "welcome") return "Get started";
   if (id === "zip") return "Find stores";
-  if (id === "place" || id === "connect") return "Continue";
+  if (id === "place") return "Continue";
+  if (id === "receipts") return "Start shopping";
   return "Next";
 }
 
@@ -309,11 +298,11 @@ export function resumeStep(profile) {
   if (parsed.onboarding.status === "done" || parsed.onboarding.status === "skipped") return "summary";
   const steps = profileSteps();
   const step = parsed.onboarding.step;
-  if (parsed.onboarding.status === "new") return steps[0]?.id || "welcome";
-  if (step === "place" || step === "zip" || step === "stores") return "place";
+  if (parsed.onboarding.status === "new") return steps[0]?.id || "place";
+  if (step === "place" || step === "zip" || step === "stores" || step === "welcome" || step === "connect") return "place";
   if (steps.some((row) => row.id === step)) return step;
   if (step === "allergies" || step === "diets" || parsed.shopStores?.length) return "receipts";
-  return steps[0]?.id || "welcome";
+  return steps[0]?.id || "place";
 }
 
 function joinLabels(ids) {

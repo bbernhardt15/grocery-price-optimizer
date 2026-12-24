@@ -267,9 +267,22 @@ function categoryFor(name: string, brand: string): { id: string; label: string }
   return null;
 }
 
+/** Variable-load gift cards and similar POS junk, not groceries. */
+export function isGiftCardLine(line: string): boolean {
+  const value = clean(line);
+  if (!value) return false;
+  if (/\b(?:e-?gift\s*cards?|gift\s*cards?)\b/i.test(value)) return true;
+  if (/\b(?:variable[\s-]*load|open[\s-]*loop|closed[\s-]*loop)\b/i.test(value)) return true;
+  const range = /\$?\d+(?:\.\d{2})?\s*[-–]\s*\$?\d+(?:\.\d{2})?/;
+  if (/\bvar(?:iable)?\b/i.test(value) && range.test(value)) return true;
+  if (/\(\s*\$?\d+\s*[-–]\s*\$?\d+\s*\)/.test(value) && /\b(?:var|gift|card|load)\b/i.test(value)) return true;
+  return false;
+}
+
 function isJunkLine(line: string): boolean {
   const value = clean(line).replace(/[.:,]+$/g, "");
   if (!value || value.length > 240) return true;
+  if (isGiftCardLine(value)) return true;
   if (JUNK.test(value)) return true;
   if (PII.some((pattern) => pattern.test(value))) return true;
   if (/^(?:kroger|walmart|target|instacart|amazon|whole foods|aldi)(?:\s*#?\s*\d+)?$/i.test(value)) return true;
@@ -498,9 +511,12 @@ function looksLikeSeparateItem(current: string, next: string): boolean {
   if (/^\d+(?:\.\d+)?\s*(?:oz|fl|lb|ct|pk|pack|gal|ml|l)\b/i.test(incoming)) return false;
   const incomingWords = incoming.split(/\s+/).filter(Boolean);
   const currentWords = have.split(/\s+/).filter(Boolean);
-  if (incomingWords.length < 3 || currentWords.length < 3) return false;
   if (/^(?:grade|size|count|pack|organic|original|family|value|style|sliced|shredded)\b/i.test(incoming)) return false;
-  return /^[A-Z0-9®™]/.test(incoming);
+  if (!/^[A-Z0-9®™]/.test(incoming)) return false;
+  // Abbreviated POS names are often one or two words. Keep those as their own items.
+  if (incomingWords.length >= 1 && currentWords.length >= 1 && incomingWords.length < 3) return true;
+  if (incomingWords.length < 3 || currentWords.length < 3) return false;
+  return true;
 }
 
 function abbreviated(name: string): boolean {
@@ -661,7 +677,7 @@ function asLine(value: unknown, index: number): ReceiptLine | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Partial<ReceiptLine>;
   const name = clean(String(row.name || "")).slice(0, 160);
-  if (!name || isJunkLine(name)) return null;
+  if (!name || isJunkLine(name) || isGiftCardLine(name) || isGiftCardLine(String(row.raw || ""))) return null;
   const brand = clean(String(row.brand || "")).slice(0, 80);
   const sized = pullSize(name);
   const split = brand ? { brand, product: sized.name, store: isReceiptStoreBrand(brand) } : splitBrand(sized.name);
