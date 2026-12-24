@@ -1078,3 +1078,232 @@ describe("final 10 nutritional drink, baby snack, and produce false positives", 
     assert.equal(mapToDepartment(["Seasonal"], "Honey Pineapple Cleaner").departmentId, "other");
   });
 });
+
+describe("PR 134 shaker regression", () => {
+  const FOOD_SHAKERS: Array<{ name: string; categories: string[]; departmentId: string }> = [
+    {
+      name: "KG Cilantro Leaves Shaker, 0.49 oz , 2 Pack + Free Reusable Tote Bag",
+      categories: ["Pantry"],
+      departmentId: "produce",
+    },
+    { name: "Kroger® Pure Ground Black Pepper Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Kroger® Onion Powder Shaker", categories: ["Pantry"], departmentId: "produce" },
+    { name: "Kroger® Cream of Tartar Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Simple Truth Organic® Minced Onion Shaker", categories: ["Pantry"], departmentId: "produce" },
+    { name: "Simple Truth Organic® Italian Seasoning Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Simple Truth Organic® Ground Black Pepper Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Simple Truth Organic® Whole Fennel Seeds Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    {
+      name: "Private Selection Cilantro Lime Seasoning Shaker 6.13 oz 2 PK + Bonus",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Private Selection® Jalapeno Everything Bagel Seasoning Blend Shaker",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Private Selection Asiago Everything Bagel Seasoning Blend Shaker 2.4 oz , 2 Pack + Bonus",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    { name: "Simple Truth Organic® Curry Powder Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    {
+      name: "Private Selection® Roasted California Garlic Powder Shaker",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Simple Truth Organic® Everything Bagel Seasoning Blend Shaker",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    { name: "Simple Truth Organic® Ground Onion Powder Shaker", categories: ["Pantry"], departmentId: "produce" },
+    { name: "Kroger® Celery Seed Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Kroger® Sugar and Cinnamon Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    { name: "Kroger® Minced Onion Shaker", categories: ["Pantry"], departmentId: "produce" },
+    { name: "McCormick Gourmet Red Curry Powder 1.65 oz. Shaker", categories: ["Pantry"], departmentId: "pantry" },
+    {
+      name: "Kosmos Q Honey BBQ Wing Dust Seasoning, 5.5 oz Shaker",
+      categories: ["Pantry"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Kroger® Grated Parmesan Cheese and Red Pepper Flakes Shaker",
+      categories: ["Dairy"],
+      departmentId: "dairy-eggs",
+    },
+    {
+      name: "Kraft 100% Grated Three Cheese Blend Shaker, 8 oz Jar",
+      categories: ["Dairy"],
+      departmentId: "dairy-eggs",
+    },
+    {
+      name: "Kraft Natural Grated Parmesan Cheese Shaker, 8 oz Bottle",
+      categories: ["Dairy"],
+      departmentId: "dairy-eggs",
+    },
+    {
+      name: "(4 pack) Kraft Natural Grated Parmesan Cheese Shaker, 8 oz Bottle",
+      categories: ["Dairy"],
+      departmentId: "dairy-eggs",
+    },
+    {
+      name: "KG Salt Free Steak Seasoning Blend Shaker, 5.8 oz , 2 Pack + Bonus",
+      categories: ["Meat & Seafood"],
+      departmentId: "meat-seafood",
+    },
+    {
+      name: "OLD BAY Kosher Shaker Bottle Seafood Seasoning, 2.62 oz Bottle",
+      categories: ["Meat & Seafood"],
+      departmentId: "meat-seafood",
+    },
+    {
+      name: "Kraft Shake 'n Bake: Seasoned Coating Mix Parmesan Crusted 2 Pk w/Shaker Bag, 5.75 Oz",
+      categories: ["Produce"],
+      departmentId: "produce",
+    },
+    {
+      name: "Kraft Shake 'n Bake Seasoned Coating Mix Ranch & Herb Crusted 2 Pk w/Shaker Bag, 5.75 Oz",
+      categories: ["Produce"],
+      departmentId: "produce",
+    },
+    {
+      name: "Cookies n' Cream Flavor Herbal life: Formula 1 Instant Nutritional Shake Mix 750g with Shaker Bottle",
+      categories: ["Beverages"],
+      departmentId: "beverages",
+    },
+    {
+      name: "Optimum Nutrition Gold Standard Whey Protein Powder 2 lb with Shaker Bottle",
+      categories: ["Beverages"],
+      departmentId: "beverages",
+    },
+    {
+      name: "Batiste Dry Shampoo Powder Shaker",
+      categories: ["Personal Care"],
+      departmentId: "personal-care",
+    },
+  ];
+
+  it("keeps spice, cheese, coating, and shake-mix shakers in grocery aisles", () => {
+    for (const row of FOOD_SHAKERS) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(
+        outside,
+        false,
+        `${row.categories.join("/")} ${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+      assert.equal(
+        mapped.departmentId,
+        row.departmentId,
+        `${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+      assert.notEqual(mapped.reason, "name:feeding-gear→other", row.name);
+      const named = mapToDepartment(undefined, row.name);
+      assert.notEqual(named.reason, "name:feeding-gear→other", `${row.name} name-only`);
+      assert.notEqual(named.signal, "excluded", `${row.name} name-only excluded`);
+    }
+    assert.equal(
+      mapToDepartment(undefined, "Kraft Natural Grated Parmesan Cheese Shaker, 8 oz Bottle").departmentId,
+      "dairy-eggs"
+    );
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "Cookies n' Cream Flavor Herbal life: Formula 1 Instant Nutritional Shake Mix 750g with Shaker Bottle"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(undefined, "OLD BAY Kosher Shaker Bottle Seafood Seasoning, 2.62 oz Bottle").departmentId,
+      "pantry"
+    );
+  });
+
+  it("keeps standalone shaker bottles, cups, cocktail shakers, and baby bottles out of scope", () => {
+    const gear = [
+      "BlenderBottle Shaker Bottle",
+      "Stainless Steel Protein Shaker Cup",
+      "Cocktail Shaker",
+      "Baby Bottle",
+      "PediaSure Reusable Water Bottle",
+      "PediaSure Shaker Bottle",
+      "PediaSure water bottle",
+      "PediaSure flask",
+      "PediaSure tumbler",
+      "Enfagrow Sippy Cup",
+      "Enfagrow Tumbler",
+      "Enfagrow Flask",
+      "Atkins Shaker Bottle",
+      "Keto Shake Shaker Bottle",
+      "Keto Shake Blender Bottle",
+      "Empty Spice Shaker Bottle",
+    ];
+    for (const name of gear) {
+      for (const categories of [undefined, ["Baby"], ["Beverages"], ["Pantry"]] as Array<string[] | undefined>) {
+        const mapped = mapToDepartment(categories, name);
+        const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+        assert.equal(
+          outside,
+          true,
+          `${categories?.join("/") ?? ""} ${name} → ${mapped.departmentId} ${mapped.reason}`
+        );
+      }
+    }
+    assert.equal(
+      mapToDepartment(["Dairy"], "Social Butterfly Disposable Crawfish Plastic Bibs, 10 pack").departmentId,
+      "other"
+    );
+    assert.equal(
+      mapToDepartment(undefined, "Social Butterfly Disposable Crawfish Plastic Bibs, 10 pack").departmentId,
+      "other"
+    );
+  });
+
+  it("still rescues the PR 134 nutritional drinks, baby snacks, and Honey Pineapple", () => {
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "PediaSure SideKicks Kids Nutritional Shake, Protein & Fiber Vanilla, 8 oz Bottle, 4 Count"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "PediaSure Grow & Gain with Immune Support, 7g Protein, Vanilla, 8-fl-oz Bottle, Pack of 6"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(["Baby"], "PediaSure Peptide 1.5 Cal, Peptide-Based Formula, Vanilla, 8-fl-oz Bottle, Pack of 24")
+        .departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(["Baby"], "(20 pack) (4 Pack) Plum Organics Teensy Fruits Peach, 1.75oz").departmentId,
+      "baby"
+    );
+    assert.equal(
+      mapToDepartment(["Produce"], "(20 pack) (4 Pack) Plum Organics Teensy Fruits Berry, 1.75oz").departmentId,
+      "baby"
+    );
+    assert.equal(mapToDepartment(["Seasonal"], "Honey Pineapple").departmentId, "produce");
+    assert.equal(mapToDepartment(undefined, "Enfagrow Plush").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "PediaSure Cooler").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Plum Organics Teensy Fruits Peach Pouch Carrier").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Honey Pineapple gummies").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "Honey Pineapple dish soap").departmentId, "household");
+    assert.equal(mapToDepartment(undefined, "Honey Pineapple Vape").departmentId, "other");
+    assert.equal(mapToDepartment(undefined, "$25 Walmart eGift Card").departmentId, "other");
+  });
+});
