@@ -889,11 +889,17 @@ const COFFEE_CONSUMABLE =
 export function isCoffeeAccessoryName(name: string): boolean {
   const text = name.trim();
   if (!text) return false;
-  if (/\b(?:pod holders?|k-?cup holders?|filter holders?|carousels?)\b/i.test(text)) return true;
+  if (/\b(?:pod holders?|k-?cup holders?|filter holders?)\b/i.test(text)) return true;
+  if (
+    /\bcarousels?\b/i.test(text) &&
+    /\b(?:k-?cups?|k\s+cups?|pods?|coffee|nespresso|keurig|holder)\b/i.test(text)
+  ) {
+    return true;
+  }
   if (/\breusable\b/i.test(text) && /\b(?:k-?cups?|k\s+cups?|pods?|capsules?|filters?|coffee)\b/i.test(text)) {
     return true;
   }
-  if (/\bcleaning\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?|k\s+cups?)\b/i.test(text)) return true;
+  if (/\b(?:cleaning|rinse)\b/i.test(text) && /\b(?:pods?|capsules?|k-?cups?|k\s+cups?)\b/i.test(text)) return true;
   return false;
 }
 

@@ -247,7 +247,9 @@ export function mountMatchSheet(deps) {
         const price = row.price ? `<span class="muted">${escapeText(row.price)}</span>` : "";
         const store = escapeText(row.store || "");
         const starred = row.starred ? "true" : "false";
-        return `<article class="match-card"><button type="button" class="fav-star match-star" data-match-favorite="${escapeText(id)}" data-match-store="${store}" aria-pressed="${starred}" aria-label="${row.starred ? "Unfavorite" : "Favorite"} ${escapeText(label)}">★</button><button type="button" class="ghost match-pick" data-match-pick="${escapeText(id)}" data-match-store="${store}"><span>${escapeText(label)}</span>${price}</button></article>`;
+        const card = `<article class="match-card"><button type="button" class="fav-star match-star" data-match-favorite="${escapeText(id)}" data-match-store="${store}" aria-pressed="${starred}" aria-label="${row.starred ? "Unfavorite" : "Favorite"} ${escapeText(label)}">★</button><button type="button" class="ghost match-pick" data-match-pick="${escapeText(id)}" data-match-store="${store}"><span>${escapeText(label)}</span>${price}</button><button type="button" class="text-btn match-wrong" data-match-wrong="${escapeText(id)}" data-match-store="${store}">Wrong product</button></article>`;
+        const flagged = flagTarget && String(flagTarget.id) === id && String(flagTarget.store || "") === String(row.store || "");
+        return flagged ? `${card}${flagPanelHtml()}` : card;
       })
       .join("");
   }
@@ -262,7 +264,71 @@ export function mountMatchSheet(deps) {
       host.innerHTML = `<p class="muted" role="status">${escapeText(UNAVAILABLE_MATCH)}</p>`;
       return;
     }
-    host.innerHTML = `${list}${note}${again}`;
+    const status = !flagTarget && flagStatus ? `<p class="muted match-wrong-status" role="status">${escapeText(flagStatus)}</p>` : "";
+    host.innerHTML = `${status}${list}${note}${again}`;
+    const panel = dialog.querySelector("#match-wrong-panel");
+    if (panel instanceof HTMLElement) panel.scrollIntoView({ block: "nearest" });
+  }
+
+  let flagTarget = null;
+  let flagStatus = "";
+
+  function flagPanelHtml() {
+    if (!flagTarget) return "";
+    const label = escapeText(flagTarget.label || "this match");
+    return `<div class="match-wrong-panel" id="match-wrong-panel">
+      <p class="muted">Flag ${label} as the wrong product. A short note is optional.</p>
+      <label class="match-wrong-note">Note
+        <input id="match-flag-note" name="note" maxlength="140" autocomplete="off" placeholder="Optional, 140 characters">
+      </label>
+      <div class="match-wrong-actions">
+        <button type="button" class="ghost" data-match-flag-send>Send flag</button>
+        <button type="button" class="text-btn" data-match-flag-cancel>Cancel</button>
+      </div>
+    </div>`;
+  }
+
+  function savedZip() {
+    try {
+      return localStorage.getItem("gg-zip") || "";
+    } catch {
+      return "";
+    }
+  }
+
+  async function sendWrongProduct(note) {
+    if (!flagTarget) return;
+    const product = products.get(flagTarget.id);
+    const apiUrl = deps.apiUrl || ((path) => path);
+    const payload = {
+      query,
+      productName: String(product?.name || flagTarget.label || ""),
+      upc: String(product?.upc || ""),
+      productId: String(product?.id || flagTarget.id || ""),
+      store: String(flagTarget.store || storeName || ""),
+      note: String(note || "").slice(0, 140),
+      zip: savedZip(),
+    };
+    flagStatus = "Sending…";
+    paint(shown, "");
+    try {
+      const response = await fetch(apiUrl("/api/catalog/wrong-product"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (response.status === 429) {
+        flagStatus = "Too many flags just now. Try again in a little while.";
+      } else if (!response.ok) {
+        flagStatus = "Could not send that flag. Try again.";
+      } else {
+        flagStatus = "Thanks. We'll review this match.";
+        flagTarget = null;
+      }
+    } catch {
+      flagStatus = "Could not send that flag. Try again.";
+    }
+    paint(shown, "");
   }
 
   function offerFor(item, store) {
@@ -405,6 +471,8 @@ export function mountMatchSheet(deps) {
       if (ticks++ < 10) requestAnimationFrame(pin);
     };
     pin();
+    flagTarget = null;
+    flagStatus = "";
     if (query) void search(query);
     else paint([], "Type isn't needed. Close this and try the item again.");
   }
@@ -415,6 +483,38 @@ export function mountMatchSheet(deps) {
     if (retry) {
       event.preventDefault();
       if (query) void search(query);
+      return;
+    }
+    const sendFlag = event.target instanceof Element ? event.target.closest("[data-match-flag-send]") : null;
+    if (sendFlag) {
+      event.preventDefault();
+      const note = dialog.querySelector("#match-flag-note");
+      const value = note instanceof HTMLInputElement ? note.value : "";
+      void sendWrongProduct(value);
+      return;
+    }
+    const cancelFlag = event.target instanceof Element ? event.target.closest("[data-match-flag-cancel]") : null;
+    if (cancelFlag) {
+      event.preventDefault();
+      flagTarget = null;
+      flagStatus = "";
+      paint(shown, "");
+      return;
+    }
+    const wrong = event.target instanceof Element ? event.target.closest("[data-match-wrong]") : null;
+    if (wrong) {
+      event.preventDefault();
+      const id = wrong.getAttribute("data-match-wrong") || "";
+      const row = shown.find((item) => String(item.id) === id && String(item.store || "") === String(wrong.getAttribute("data-match-store") || ""));
+      flagTarget = {
+        id,
+        store: wrong.getAttribute("data-match-store") || storeName,
+        label: row?.label || products.get(id)?.name || "this match",
+      };
+      flagStatus = "";
+      paint(shown, "");
+      const note = dialog.querySelector("#match-flag-note");
+      if (note instanceof HTMLElement) note.focus({ preventScroll: true });
       return;
     }
     const favorite = event.target instanceof Element ? event.target.closest("[data-match-favorite]") : null;
@@ -438,6 +538,8 @@ export function mountMatchSheet(deps) {
   dialog.addEventListener("close", () => {
     products.clear();
     shown = [];
+    flagTarget = null;
+    flagStatus = "";
     const pin = () => {
       if (dialog.open) return;
       holdPageScroll();

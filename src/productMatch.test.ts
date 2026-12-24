@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { compareProductOffers, flavorOverlap, matchRole, requiresOwnHead } from "./productMatch";
+import {
+  compareProductOffers,
+  flavorOverlap,
+  matchRole,
+  pricesWithinTinyMargin,
+  requiresOwnHead,
+} from "./productMatch";
 
 describe("matchRole", () => {
   it("treats honey as the product only when the name ends in honey", () => {
@@ -57,5 +63,58 @@ describe("matchRole", () => {
         { ...offer, name: "Mini Red Velvet Brownies with Cream Cheese Frosting", price: 2 }
       ) < 0
     );
+  });
+});
+
+describe("price-age tiebreaker", () => {
+  const now = new Date("2026-12-24T12:00:00.000Z");
+  const fresh = new Date("2026-12-24T06:00:00.000Z");
+  const stale = new Date("2026-12-22T12:00:00.000Z");
+
+  it("treats a 2% or nickel gap as close, and a larger unit-price gap as not close", () => {
+    assert.equal(pricesWithinTinyMargin(4.0, 4.04), true);
+    assert.equal(pricesWithinTinyMargin(3.99, 4.02), true);
+    assert.equal(pricesWithinTinyMargin(10, 10.2), true);
+    assert.equal(pricesWithinTinyMargin(0.1, 0.14), false);
+    assert.equal(pricesWithinTinyMargin(1.0, 1.2), false);
+    assert.equal(pricesWithinTinyMargin(2.5, 3.1), false);
+  });
+
+  it("prefers the fresher offer when unit prices are within a tiny margin", () => {
+    const staleCheap = {
+      name: "Whole Milk",
+      price: 3.99,
+      storeName: "Kroger",
+      size: "1 gal",
+      lastUpdated: stale,
+    };
+    const freshClose = {
+      name: "Whole Milk",
+      price: 4.02,
+      storeName: "Walmart",
+      size: "1 gal",
+      lastUpdated: fresh,
+    };
+    assert.ok(compareProductOffers("milk", staleCheap, freshClose, now) > 0);
+    assert.ok(compareProductOffers("milk", freshClose, staleCheap, now) < 0);
+  });
+
+  it("still prefers the cheaper offer when the price gap is large", () => {
+    const staleCheap = {
+      name: "Whole Milk",
+      price: 2.5,
+      storeName: "Kroger",
+      size: "1 gal",
+      lastUpdated: stale,
+    };
+    const freshDear = {
+      name: "Whole Milk",
+      price: 3.49,
+      storeName: "Walmart",
+      size: "1 gal",
+      lastUpdated: fresh,
+    };
+    assert.ok(compareProductOffers("milk", staleCheap, freshDear, now) < 0);
+    assert.ok(compareProductOffers("milk", freshDear, staleCheap, now) > 0);
   });
 });

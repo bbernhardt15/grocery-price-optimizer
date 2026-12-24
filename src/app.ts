@@ -14,6 +14,7 @@ import krogerCartRouter from "./routes/krogerCart";
 import instacartShoppingListRouter from "./routes/instacartShoppingList";
 import browseCatalogRouter from "./routes/browseCatalog";
 import adminCatalogRouter from "./routes/adminCatalog";
+import wrongProductRouter from "./routes/wrongProduct";
 import priceAlertsRouter from "./routes/priceAlerts";
 import sharedListsRouter from "./routes/sharedLists";
 import geoZipRouter from "./routes/geoZip";
@@ -98,8 +99,10 @@ app.get("/api", (_req, res) => {
         'Starts a background remap from stored category paths and returns a jobId immediately. Body { "confirm": "recategorize-catalog" }. Progress is on the status route (`clearedExclusions` and `setExclusions`). A grocery department clears refresh exclusion. Other sets it, including auto, tire, and RV rows that had been filed as household. Nothing is deleted.',
       "GET /api/admin/catalog/other-breakdown":
         "Top stored category paths in Other, with counts, three example names, and how many Other products have a Kroger id. Same admin token as status.",
+      "POST /api/catalog/wrong-product":
+        "Shopper flag that a catalog match is the wrong product. Stores the query, chosen product, optional short note, and ZIP region only. Rate limited. No account, device, or full ZIP.",
       "GET /api/admin/catalog/match-queue":
-        "Dry run of the next cross-store lookup batch. Does not call Walmart or Kroger and does not mark masters. Same admin token as status.",
+        "Dry run of the next cross-store lookup batch, plus recent shopper wrong-product flags. Does not call Walmart or Kroger and does not mark masters. Same admin token as status.",
       "GET /api/admin/catalog/remerge":
         "Dry run. Counts masters that would move onto one GTIN key, and how many of those keys would merge. Writes nothing and does not run on deploy.",
       "POST /api/admin/catalog/remerge":
@@ -253,6 +256,7 @@ app.use("/api", billingRouter);
 app.use("/api", catalogRouter);
 app.use("/api", browseCatalogRouter);
 app.use("/api", adminCatalogRouter);
+app.use("/api", wrongProductRouter);
 app.use("/api", optimizeListRouter);
 app.use("/api", shopperConfigRouter);
 app.use("/api", krogerCartRouter);
