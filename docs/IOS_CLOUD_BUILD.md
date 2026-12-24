@@ -38,7 +38,7 @@ The workflow lives in `codemagic.yaml` at the root of this repo. The iOS workflo
    - Back in Codemagic, open the iOS provisioning profiles tab and fetch that App Store profile (or upload the `.mobileprovision` file). The iOS workflow asks for `distribution_type: app_store` and `bundle_identifier: app.grocerygitter`. The build can sign only when that certificate and that profile are in Code signing identities.
 
 8. **Create the environment group `grocery_gitter`.** In the Codemagic app, open Environment variables (or Team settings, then Global variables and secrets). Create a group named exactly `grocery_gitter`. Add:
-   - `CAPACITOR_API_URL` = `https://grocery-price-optimizer-production.up.railway.app`
+   - `CAPACITOR_API_URL` = `https://grocery-price-optimizer-production.up.railway.app` while Kroger’s callback stays on that host. The public site is `https://www.grocerygitter.org`.
    - `APP_STORE_APPLE_ID` = the numeric Apple ID from step 3
    - Leave both of those as plain variables. Do not put the Issuer ID, the Key ID, or the .p8 in this group. Those stay in the `app_store_connect` integration from step 7.
    - The iOS workflow reads this group before it syncs the app, so the phone build calls that Railway URL.

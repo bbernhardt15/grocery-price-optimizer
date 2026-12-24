@@ -40,7 +40,7 @@ GitHub Actions runs `npm test` and `npm run e2e` on every pull request. A failur
 ## After a deploy
 
 ```bash
-npm run smoke -- https://grocery-price-optimizer-production.up.railway.app YOUR_CODE
+npm run smoke -- https://www.grocerygitter.org YOUR_CODE
 ```
 
 The script checks the invite gate, health, a two-item plan with a non-zero Kroger or Walmart price, and that the plan includes store rows for In-store. It exits non-zero on any failure. It prints statuses only. It does not print the invite code or any secret.

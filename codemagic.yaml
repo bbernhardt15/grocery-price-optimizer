@@ -5,7 +5,10 @@
 #
 # Environment group "grocery_gitter" (create it in the Codemagic UI):
 #   CAPACITOR_API_URL
-#     https://grocery-price-optimizer-production.up.railway.app
+#     Public site: https://www.grocerygitter.org
+#     Native API bake can stay https://grocery-price-optimizer-production.up.railway.app
+#     until Kroger's registered callback moves. That callback stays
+#     https://grocery-price-optimizer-production.up.railway.app/api/kroger/oauth/callback
 #   APP_STORE_APPLE_ID
 #     Numeric Apple ID from App Store Connect > App Information.
 #   Android signing (base64 keystore, not the file itself):
@@ -77,14 +80,14 @@ workflows:
             https://*)
               ;;
             *)
-              echo "Set CAPACITOR_API_URL in the grocery_gitter environment group to an https origin, for example https://grocery-price-optimizer-production.up.railway.app"
+              echo "Set CAPACITOR_API_URL in the grocery_gitter environment group to an https origin, for example https://www.grocerygitter.org (Railway fallback: https://grocery-price-optimizer-production.up.railway.app)"
               exit 1
               ;;
           esac
           unset CAPACITOR_SERVER_URL
-          # cap:sync:ios bakes CAPACITOR_API_URL, the git sha, and SENTRY_DSN
-          # into the native copy of public/native-config.js. It does not rebuild
-          # public/sentry.js, so the source maps from npm run build still match.
+          # cap:sync:ios rebuilds public/sentry.js and the shopper bundles, then
+          # bakes CAPACITOR_API_URL, the git sha, and SENTRY_DSN into the native
+          # copy of public/native-config.js.
           npm run cap:sync:ios
       - name: Install CocoaPods dependencies
         working_directory: ios/App
@@ -178,12 +181,12 @@ workflows:
             https://*)
               ;;
             *)
-              echo "Set CAPACITOR_API_URL in the grocery_gitter environment group to an https origin, for example https://grocery-price-optimizer-production.up.railway.app"
+              echo "Set CAPACITOR_API_URL in the grocery_gitter environment group to an https origin, for example https://www.grocerygitter.org (Railway fallback: https://grocery-price-optimizer-production.up.railway.app)"
               exit 1
               ;;
           esac
           unset CAPACITOR_SERVER_URL
-          # Same bake as iOS. Does not rebuild public/sentry.js.
+          # Same bake as iOS, including the Sentry client rebuild.
           npm run cap:sync:android
       - name: Decode the upload keystore
         script: |
