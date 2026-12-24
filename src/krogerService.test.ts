@@ -45,7 +45,7 @@ describe("KrogerService.getClosestStoreLocation", () => {
     assert.equal(calls.length, 2);
     assert.match(calls[0].url, /\/v1\/connect\/oauth2\/token$/);
     assert.match(calls[1].url, /filter\.zipCode\.near=45202/);
-    assert.match(calls[1].url, /filter\.limit=8/);
+    assert.match(calls[1].url, /filter\.limit=20/);
     assert.equal(calls[1].authorization, "Bearer test-token");
 
     const again = await service.getClosestStoreLocation("45209");
@@ -89,9 +89,9 @@ describe("KrogerService.getClosestStoreLocation", () => {
       }
       return Response.json({
         data: [
-          { locationId: "01400902" },
-          { locationId: "01400441" },
-          { locationId: "03500529" },
+          { locationId: "01400902", chain: "KROGER", name: "Kroger" },
+          { locationId: "01400441", chain: "KROGER", name: "Kroger" },
+          { locationId: "03500529", chain: "KROGER", name: "Kroger" },
         ],
       });
     });
@@ -100,7 +100,7 @@ describe("KrogerService.getClosestStoreLocation", () => {
     const locationIds = await service.listNearbyStoreLocations("45103", 4);
     assert.deepEqual(locationIds, ["01400902", "01400441", "03500529"]);
     assert.match(calls[1], /filter\.zipCode\.near=45103/);
-    assert.match(calls[1], /filter\.limit=8/);
+    assert.match(calls[1], /filter\.limit=20/);
   });
 
   it("returns the demo locationId when API credentials are not configured", async () => {
@@ -149,7 +149,7 @@ describe("KrogerService.getClosestStoreLocation", () => {
     process.env.KROGER_CLIENT_ID = "client-id";
     process.env.KROGER_CLIENT_SECRET = "client-secret";
     process.env.KROGER_SCOPE = "cart.basic:write";
-    await rememberKrogerStore("45103", "01400999");
+    await rememberKrogerStore("45103", "01400999", "KROGER");
     const scopes: string[] = [];
     let locationCalls = 0;
     mockFetch(async (input, init) => {

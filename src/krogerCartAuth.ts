@@ -239,6 +239,7 @@ export function signCartState(
     ...(cart.purpose === "connect" ? { purpose: "connect" as const } : {}),
     ...(cart.skipped?.length ? { skipped: cart.skipped.slice(0, 8) } : {}),
     ...(typeof cart.requested === "number" ? { requested: cart.requested } : {}),
+    ...(cart.banner ? { banner: String(cart.banner).trim().toLowerCase().replace(/[^a-z0-9]/g, "") } : {}),
   };
   const encodedBody = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encodedBody}.${signPayload(config.clientSecret, encodedBody)}`;

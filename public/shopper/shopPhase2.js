@@ -45,23 +45,35 @@ export function savingsBadgeHtml(product) {
   return `<span class="save-badge">Save ${moneyLabel(spread.save)}</span>`;
 }
 
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export function shopQtyHtml({ id, title, quantity, added }) {
-  const safeTitle = String(title || "item");
+  const safeTitle = escapeHtml(title || "item");
+  const safeId = escapeHtml(id || "");
   if (!added) {
-    return `<button type="button" class="shop-plus" data-quick-add="${id}" data-inc="${id}" aria-label="Add ${safeTitle}">+</button>`;
+    return `<button type="button" class="shop-plus" data-quick-add="${safeId}" data-inc="${safeId}" aria-label="Add ${safeTitle}">+</button>`;
   }
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
   return `<div class="shop-stepper" data-added="1">
-    <button type="button" data-dec="${id}" aria-label="Decrease quantity of ${safeTitle}">−</button>
+    <button type="button" data-dec="${safeId}" aria-label="Decrease quantity of ${safeTitle}">−</button>
     <output>${qty}</output>
-    <button type="button" data-inc="${id}" aria-label="Increase quantity of ${safeTitle}">+</button>
+    <button type="button" data-inc="${safeId}" aria-label="Increase quantity of ${safeTitle}">+</button>
   </div>`;
 }
 
-export function locationPillLabel(zip, storeCount) {
+export function locationPillLabel(zip, storeNames) {
   const code = String(zip || "").replace(/\D/g, "").slice(0, 5);
-  const count = Math.max(0, Math.floor(Number(storeCount) || 0));
   if (!/^\d{5}$/.test(code)) return "Add ZIP ▾";
-  const stores = count === 1 ? "1 store" : `${count} stores`;
-  return `${code} · ${stores} ▾`;
+  const names = (Array.isArray(storeNames) ? storeNames : [])
+    .map((name) => String(name || "").trim())
+    .filter(Boolean);
+  const unique = [...new Set(names)];
+  if (!unique.length) return `${code} · stores ▾`;
+  return `${code} · ${unique.join(" + ")} ▾`;
 }

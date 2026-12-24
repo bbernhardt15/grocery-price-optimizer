@@ -146,6 +146,7 @@ import { bottomChrome, planBarCopy, pricesAreIn, readFlowStep, shouldAskToSignIn
 import { nextTrapTarget, swipeClosesDrawer } from "./shopper/drawer.js";
 import { zipPlaceLabel } from "./shopper/zipPlace.js";
 import {
+  allowedKrogerCartUrl,
   bannerForZip,
   displayKrogerBannerName,
   locationBanner,
@@ -322,6 +323,27 @@ const alertsEmptyEl = $("alerts-empty");
 const alertsToggle = $("alerts-toggle");
 const toastEl = $("toast");
 const productDialog = $("product-dialog");
+productDialog?.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeProductDetail(false);
+});
+productDialog?.addEventListener("click", (event) => {
+  if (event.target === productDialog) closeProductDetail(false);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!productDialog?.open) return;
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  if (productDialog.contains(target)) return;
+  if (target instanceof Element && target.closest(".topbar, .bottom-nav, .shop-bar, #list-panel, .list-panel")) return;
+  closeProductDetail(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && productDialog?.open) {
+    event.preventDefault();
+    closeProductDetail(false);
+  }
+});
 const coverageDialog = $("coverage-dialog");
 
 const STEP_KEY = "gg-step";
@@ -779,7 +801,7 @@ function displayStoreName(name) {
 
 function paintBannerChrome() {
   const name = krogerBannerName();
-  const cartUrl = localBanner?.cartUrl || "https://www.kroger.com/cart";
+  const cartUrl = allowedKrogerCartUrl(localBanner?.cartUrl);
   for (const id of ["kroger-cart-link", "settings-kroger-cart", "cart-ready-open"]) {
     const link = $(id);
     if (!link) continue;
@@ -817,7 +839,9 @@ function paintZipPill() {
   if (!pill) return;
   const zip = normalizeZip(zipEl?.value || localStorage.getItem(ZIP_KEY) || "");
   const nearby = /^\d{5}$/.test(zip) ? storesForZip(zip) : { stores: [] };
-  pill.textContent = locationPillLabel(zip, nearby.stores?.length || 0);
+  const hasWalmart = (nearby.stores || []).some((name) => /walmart/i.test(name));
+  const names = /^\d{5}$/.test(zip) ? [krogerBannerName(), hasWalmart || !(nearby.stores || []).length ? "Walmart" : ""].filter(Boolean) : [];
+  pill.textContent = locationPillLabel(zip, names);
 }
 
 async function loadLocalBanner() {
@@ -834,7 +858,7 @@ async function loadLocalBanner() {
       id: body.banner,
       name: body.name || "Kroger",
       oauth: body.oauth,
-      cartUrl: body.cartUrl,
+      cartUrl: allowedKrogerCartUrl(body.cartUrl),
       zip,
     };
     saveBanner(localStorage, localBanner);
@@ -3056,7 +3080,12 @@ function syncCards() {
       host.querySelector(".shop-plus, .shop-stepper")?.remove();
       host.insertAdjacentHTML(
         "beforeend",
-        shopQtyHtml({ id, title, quantity: entry?.quantity ?? card.dataset.qty ?? 1, added: Boolean(entry) })
+        shopQtyHtml({
+          id: id || "",
+          title,
+          quantity: entry?.quantity ?? card.dataset.qty ?? 1,
+          added: Boolean(entry),
+        })
       );
     }
   }
@@ -3327,7 +3356,7 @@ function cardHtml(tile) {
         <button class="card-open" type="button" data-open="${escapeHtml(selected.id)}" aria-label="Details for ${escapeHtml(title)}">
           ${photo}
         </button>
-        ${shopQtyHtml({ id: escapeHtml(selected.id), title: escapeHtml(title), quantity: qty, added: Boolean(entry) })}
+        ${shopQtyHtml({ id: selected.id, title, quantity: qty, added: Boolean(entry) })}
       </div>
       <div class="card-summary">
         <p class="price" data-price>${escapeHtml(priceText(selected))}</p>
@@ -3985,12 +4014,17 @@ function openFilters(open) {
 }
 
 let detailHistory = false;
+let detailReturnFocus = null;
 function closeProductDetail(fromHistory = false) {
   if (!(productDialog instanceof HTMLDialogElement) || !productDialog.open) {
     detailHistory = false;
     return;
   }
   productDialog.close();
+  productDialog.removeAttribute("aria-modal");
+  const restore = detailReturnFocus;
+  detailReturnFocus = null;
+  if (restore instanceof HTMLElement) restore.focus();
   if (!fromHistory && detailHistory) {
     detailHistory = false;
     history.back();
@@ -4055,7 +4089,7 @@ function openProduct(product, choices = []) {
       <button type="button" class="text-btn" id="dialog-back">Back</button>
       <button type="button" class="icon-btn" id="dialog-close" aria-label="Close">×</button>
     </div>
-    ${productPhotoHtml(product.imageUrls?.[0] || "", { className: "hero", resolve: mediaUrl, rest: (product.imageUrls || []).slice(1) })}
+    ${productPhotoHtml(product.imageUrls?.[0] || family.imageUrls?.[0] || "", { className: "hero", resolve: mediaUrl, rest: (product.imageUrls || family.imageUrls || []).slice(1) })}
     <h2 id="dialog-title">${escapeHtml(title)}</h2>
     ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}
     <p class="price">${escapeHtml(priceText(product))}</p>
@@ -4070,9 +4104,13 @@ function openProduct(product, choices = []) {
     <label class="detail-qty">Quantity
       <input id="dialog-qty" inputmode="numeric" value="1" aria-label="Quantity" />
     </label>
-    <button type="button" class="primary" id="dialog-add">Add to my list</button>
+  </div>
+  <div class="detail-cta">
+    <button type="button" class="primary" id="dialog-add">Add to list · ${escapeHtml(priceText(product) || "")}</button>
   </div>`;
+  if (!detailReturnFocus) detailReturnFocus = document.activeElement;
   if (!productDialog.open) productDialog.show();
+  productDialog.setAttribute("aria-modal", "true");
   if (!detailHistory) {
     history.pushState({ ggDetail: 1 }, "");
     detailHistory = true;
@@ -4089,6 +4127,9 @@ function openProduct(product, choices = []) {
       });
       button.setAttribute("aria-pressed", "true");
       button.setAttribute("aria-checked", "true");
+      const next = productsById.get(button.getAttribute("data-detail-size") || button.getAttribute("data-size-id") || "");
+      const add = productDialog.querySelector("#dialog-add");
+      if (add && next) add.textContent = `Add to list · ${priceText(next) || ""}`;
     });
   });
   productDialog.querySelectorAll("[data-value-sort]").forEach((button) => {

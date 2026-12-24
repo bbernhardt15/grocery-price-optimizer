@@ -138,16 +138,37 @@ function tierOf(item, context) {
   if (isSpecialtyBrand(item)) return 2;
   return 1;
 }
+function queryTokens(query) {
+  return String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+function nameWords(item) {
+  return `${item.name || ""} ${item.familyName || ""}`.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word && !/^(?:\d+(?:\.\d+)?|gal|oz|lb|lbs|ct|pk|pack|fl|l|liter|litre|count)$/i.test(word));
+}
+function searchRelevance(item, query) {
+  const tokens = queryTokens(query);
+  if (!tokens.length) return 0;
+  const words = nameWords(item);
+  const last = words.at(-1) || "";
+  let score = 0;
+  for (const token of tokens) {
+    if (words.includes(token)) score += last === token ? 50 : 35;
+    else if (last.startsWith(token)) score += 30;
+    else if (words.some((word) => word.startsWith(token))) score += 15;
+    else if (words.some((word) => word.includes(token))) score += 4;
+  }
+  return score;
+}
 function rankSearchResults(items, context = {}) {
   return (items || []).map((item, index) => ({
     item,
     index,
     tier: tierOf(item, context),
     personal: personalKind(item, context),
+    relevance: searchRelevance(item, context.query),
     price: itemShelfPrice(item),
     store: isCommonStoreBrand(item) ? 0 : 1
   })).sort(
-    (a, b) => a.tier - b.tier || PERSONAL_ORDER[a.personal] - PERSONAL_ORDER[b.personal] || a.price - b.price || a.store - b.store || a.index - b.index
+    (a, b) => a.tier - b.tier || PERSONAL_ORDER[a.personal] - PERSONAL_ORDER[b.personal] || b.relevance - a.relevance || a.price - b.price || a.store - b.store || a.index - b.index
   ).map((row) => row.item);
 }
 export {

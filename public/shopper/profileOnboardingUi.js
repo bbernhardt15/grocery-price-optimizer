@@ -255,7 +255,7 @@ export function mountProfileOnboarding(deps = {}) {
         <button type="button" class="ghost" id="profile-use-location">Use my location</button>
         <p id="profile-store-note" class="muted">Nearby stores show up here.</p>
         <div id="profile-store-list" class="store-choices"></div>
-        <p class="muted">Compare Kroger and Walmart prices in seconds.</p>
+        <p class="muted" id="profile-compare-copy">Compare Kroger-family and Walmart prices in seconds.</p>
         <button type="button" class="primary" id="profile-get-started">Get started</button>`;
     }
     if (step.kind === "connect") {
@@ -614,6 +614,8 @@ export function mountProfileOnboarding(deps = {}) {
       displayName: (name) => displayKrogerBannerName(name, banner.name),
     });
     if (note) note.textContent = nearby.note || "Stores within about 25 miles. Uncheck one to leave it out.";
+    const compare = $("profile-compare-copy");
+    if (compare) compare.textContent = `Compare ${banner.name} and Walmart prices in seconds.`;
     paintStoreConnect(names);
     lockOnboardingScroll();
   }

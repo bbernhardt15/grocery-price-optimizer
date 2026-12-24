@@ -1,6 +1,7 @@
 /**
  * Shopper-facing Kroger-family banner names, OAuth banner ids, and cart hosts.
  * Keep in sync with src/kroger/banners.ts.
+ * Copps carts use Pick 'n Save; Owen's carts use Kroger.
  */
 
 export const KROGER_BANNER_KEY = "gg-kroger-banner";
@@ -26,6 +27,8 @@ const BANNERS = {
   jayc: { id: "jayc", name: "Jay C", oauth: "jaycfoods", cartHost: "www.jaycfoods.com" },
   payless: { id: "payless", name: "Pay Less", oauth: "payless", cartHost: "www.pay-less.com" },
   rulerfoods: { id: "rulerfoods", name: "Ruler Foods", oauth: "rulerfoods", cartHost: "www.rulerfoods.com" },
+  copps: { id: "copps", name: "Copps", oauth: "picknsave", cartHost: "www.picknsave.com" },
+  owens: { id: "owens", name: "Owen's", oauth: "kroger", cartHost: "www.kroger.com" },
 };
 
 const ALIASES = [
@@ -47,14 +50,17 @@ const ALIASES = [
   [/^jay\s*c(?:\s+foods)?$|^jayc(?:foods)?$/i, "jayc"],
   [/^pay\s*-?\s*less(?:\s+super\s+markets?)?$|^payless$/i, "payless"],
   [/^ruler(?:\s+foods)?$/i, "rulerfoods"],
+  [/^copps(?:\s+food(?:\s+center)?)?$/i, "copps"],
+  [/^owen'?s(?:\s+market)?$|^owens$/i, "owens"],
   [/^ralphs$/i, "ralphs"],
   [/^kroger$/i, "kroger"],
 ];
 
 const NON_GROCERY =
-  /\b(?:shell(?:\s+company)?|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?)\b/i;
+  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?|express)\b/i;
 
 export const FALLBACK_BANNER = withCart(BANNERS.kroger);
+export const KROGER_CART_HOSTS = new Set(Object.values(BANNERS).map((row) => row.cartHost));
 
 function withCart(row) {
   return { ...row, cartUrl: `https://${row.cartHost}/cart` };
@@ -67,6 +73,7 @@ export function bannerById(id) {
     .replace(/[^a-z0-9]/g, "");
   if (key === "jaycfoods") return withCart(BANNERS.jayc);
   if (key === "hart") return withCart(BANNERS.harristeeter);
+  if (key === "owens" || key === "owen") return withCart(BANNERS.owens);
   return withCart(BANNERS[key] || BANNERS.kroger);
 }
 
@@ -94,7 +101,16 @@ export function isNonGroceryKrogerChain(chain, name) {
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
-  return folded === "SHELL COMPANY" || folded === "SHELL" || folded === "KROGER FUEL";
+  return (
+    folded === "SHELL COMPANY" ||
+    folded === "SHELL" ||
+    folded === "KROGER FUEL" ||
+    folded === "TURKEY HILL" ||
+    folded === "LOAF N JUG" ||
+    folded === "KWIK SHOP" ||
+    folded === "QUIK STOP" ||
+    folded === "SMITHS EXPRESS"
+  );
 }
 
 export function bannerIdForZip(zip) {
@@ -127,6 +143,18 @@ export function bannerForZip(zip) {
 
 export function cartUrlForBanner(idOrChain) {
   return bannerFromChain(idOrChain).cartUrl;
+}
+
+export function allowedKrogerCartUrl(url) {
+  try {
+    const parsed = new URL(String(url || ""));
+    if (parsed.protocol === "https:" && KROGER_CART_HOSTS.has(parsed.hostname) && parsed.pathname === "/cart") {
+      return `https://${parsed.hostname}/cart`;
+    }
+  } catch {
+    /* fall through */
+  }
+  return FALLBACK_BANNER.cartUrl;
 }
 
 export function locationBanner(zip, saved) {

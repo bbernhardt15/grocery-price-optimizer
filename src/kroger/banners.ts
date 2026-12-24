@@ -1,7 +1,9 @@
 /**
  * Kroger-family grocery banners. Locations API `chain` values map to a
  * shopper-facing name, OAuth `banner` query, and cart host.
- * Fuel and convenience chains such as SHELL COMPANY are not grocery stores.
+ * Fuel, convenience, express, and pharmacy-only stops are not grocery stores.
+ * Copps and Owen's no longer have their own shopping sites, so cart links
+ * use the live successor hosts (Pick 'n Save and Kroger).
  */
 
 export type KrogerBannerId =
@@ -24,7 +26,9 @@ export type KrogerBannerId =
   | "gerbes"
   | "jayc"
   | "payless"
-  | "rulerfoods";
+  | "rulerfoods"
+  | "copps"
+  | "owens";
 
 export type KrogerBanner = {
   id: KrogerBannerId;
@@ -55,6 +59,8 @@ const BANNERS: Record<KrogerBannerId, KrogerBanner> = {
   jayc: banner("jayc", "Jay C", "jaycfoods", "www.jaycfoods.com"),
   payless: banner("payless", "Pay Less", "payless", "www.pay-less.com"),
   rulerfoods: banner("rulerfoods", "Ruler Foods", "rulerfoods", "www.rulerfoods.com"),
+  copps: banner("copps", "Copps", "picknsave", "www.picknsave.com"),
+  owens: banner("owens", "Owen's", "kroger", "www.kroger.com"),
 };
 
 function banner(id: KrogerBannerId, name: string, oauth: string, cartHost: string): KrogerBanner {
@@ -80,14 +86,20 @@ const CHAIN_ALIASES: Array<[RegExp, KrogerBannerId]> = [
   [/^jay\s*c(?:\s+foods)?$|^jayc(?:foods)?$/i, "jayc"],
   [/^pay\s*-?\s*less(?:\s+super\s+markets?)?$|^payless$/i, "payless"],
   [/^ruler(?:\s+foods)?$/i, "rulerfoods"],
+  [/^copps(?:\s+food(?:\s+center)?)?$/i, "copps"],
+  [/^owen'?s(?:\s+market)?$|^owens$/i, "owens"],
   [/^ralphs$/i, "ralphs"],
   [/^kroger$/i, "kroger"],
 ];
 
 const NON_GROCERY =
-  /\b(?:shell(?:\s+company)?|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?)\b/i;
+  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?|express)\b/i;
+
+const GROCERY_DEPT = /\b(?:grocery|produce|deli|bakery|dairy|meat|seafood|floral)\b/i;
 
 export const FALLBACK_BANNER = BANNERS.kroger;
+
+export const KROGER_CART_HOSTS = new Set(Object.values(BANNERS).map((row) => row.cartHost));
 
 export function allKrogerBanners(): KrogerBanner[] {
   return Object.values(BANNERS);
@@ -100,7 +112,25 @@ export function bannerById(id: string | null | undefined): KrogerBanner {
     .replace(/[^a-z0-9]/g, "");
   if (key === "jaycfoods" || key === "jayc") return BANNERS.jayc;
   if (key === "harristeeter" || key === "hart") return BANNERS.harristeeter;
+  if (key === "owens" || key === "owen") return BANNERS.owens;
   return BANNERS[key as KrogerBannerId] || FALLBACK_BANNER;
+}
+
+export function isVerifiedGroceryBannerChain(chain: unknown, name?: unknown): boolean {
+  if (isNonGroceryKrogerChain(chain, name)) return false;
+  const raw = String(chain || name || "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!raw) return false;
+  for (const [pattern] of CHAIN_ALIASES) {
+    if (pattern.test(raw)) return true;
+  }
+  const folded = raw.toLowerCase();
+  return Object.values(BANNERS).some((row) => {
+    const name = row.name.toLowerCase();
+    return folded === name || folded === row.id || folded === row.oauth || folded.startsWith(`${name} `) || folded.startsWith(`${row.id} `);
+  });
 }
 
 export function bannerFromChain(chain: unknown, name?: unknown): KrogerBanner {
@@ -127,7 +157,16 @@ export function isNonGroceryKrogerChain(chain: unknown, name?: unknown): boolean
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
-  return folded === "SHELL COMPANY" || folded === "SHELL" || folded === "KROGER FUEL";
+  return (
+    folded === "SHELL COMPANY" ||
+    folded === "SHELL" ||
+    folded === "KROGER FUEL" ||
+    folded === "TURKEY HILL" ||
+    folded === "LOAF N JUG" ||
+    folded === "KWIK SHOP" ||
+    folded === "QUIK STOP" ||
+    folded === "SMITHS EXPRESS"
+  );
 }
 
 export function isGroceryKrogerLocation(row: {
@@ -137,11 +176,9 @@ export function isGroceryKrogerLocation(row: {
 }): boolean {
   if (isNonGroceryKrogerChain(row?.chain, row?.name)) return false;
   const departments = Array.isArray(row?.departments) ? row.departments : [];
-  if (!departments.length) return true;
+  if (!departments.length) return isVerifiedGroceryBannerChain(row?.chain, row?.name);
   const labels = departments.map((dept) => `${dept?.id || ""} ${dept?.name || ""}`).join(" ");
-  if (NON_GROCERY.test(labels) && !/\b(?:grocery|pharmacy|produce|deli|bakery|dairy)\b/i.test(labels)) {
-    return false;
-  }
+  if (!GROCERY_DEPT.test(labels)) return false;
   return true;
 }
 
@@ -204,6 +241,18 @@ export function cartUrlForBanner(idOrChain: unknown): string {
 
 export function oauthBannerParam(idOrChain: unknown): string {
   return bannerFromChain(idOrChain).oauth;
+}
+
+export function allowedKrogerCartUrl(url: unknown): string {
+  try {
+    const parsed = new URL(String(url || ""));
+    if (parsed.protocol === "https:" && KROGER_CART_HOSTS.has(parsed.hostname) && parsed.pathname === "/cart") {
+      return `https://${parsed.hostname}/cart`;
+    }
+  } catch {
+    /* fall through */
+  }
+  return FALLBACK_BANNER.cartUrl;
 }
 
 export function displayKrogerBannerName(storeName: unknown, bannerName?: unknown): string {

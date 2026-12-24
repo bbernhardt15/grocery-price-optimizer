@@ -99,12 +99,32 @@ router.get("/catalog/placeholder.svg", (req, res) => {
   const departmentId = String(req.query.d ?? "other");
   const title = String(req.query.t ?? "Grocery")
     .replace(/[<>&"]/g, "")
-    .slice(0, 22);
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 42);
   const color = DEPT_COLORS[departmentId] ?? DEPT_COLORS.other;
   const initials = title
     .split(/\s+/)
     .slice(0, 2)
     .map((word) => word.slice(0, 1).toUpperCase())
+    .join("");
+  const words = title.split(" ").filter(Boolean);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > 18 && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  const shown = lines.slice(0, 2);
+  if (lines.length > 2) shown[1] = `${shown[1].replace(/\s+\S*$/, "")}…`;
+  const titleSvg = shown
+    .map((line, index) => `<text x="160" y="${shown.length === 1 ? 186 : 176 + index * 22}" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" fill="#fffdf8">${line}</text>`)
     .join("");
   res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=86400");
@@ -113,7 +133,7 @@ router.get("/catalog/placeholder.svg", (req, res) => {
   <rect width="320" height="240" rx="28" fill="${color}"/>
   <circle cx="160" cy="104" r="48" fill="rgba(255,253,248,0.16)"/>
   <text x="160" y="118" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="36" font-weight="700" fill="#fffdf8">${initials}</text>
-  <text x="160" y="186" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" fill="#fffdf8">${title}</text>
+  ${titleSvg}
 </svg>`);
 });
 

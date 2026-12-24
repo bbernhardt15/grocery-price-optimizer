@@ -16,7 +16,7 @@ const FLOW = [
   {
     id: "place",
     title: "Where do you shop?",
-    hint: "Enter a ZIP to see nearby Kroger and Walmart stores.",
+    hint: "Enter a ZIP to see nearby Kroger-family and Walmart stores.",
     kind: "place",
   },
   {

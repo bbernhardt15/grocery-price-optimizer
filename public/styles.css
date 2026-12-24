@@ -165,7 +165,7 @@ html[data-keyboard="1"] .suggestions {
 .suggest-meta { display: block; color: var(--muted); font-size: 0.82rem; }
 .suggest-status { margin: 0; padding: 12px 10px; color: var(--muted); font-size: 0.92rem; }
 .suggestions mark {
-  background: var(--mark); color: inherit; padding: 0 0.12em; border-radius: 4px;
+  background: var(--mark); color: inherit; padding: 0; border-radius: 4px;
 }
 .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; max-width: 100%; min-width: 0; }
 .menu-open { display: inline-grid; position: relative; place-items: center; flex: none; }
@@ -1307,7 +1307,7 @@ body[data-toast-clear="1"] #gitter-guide {
   /* backdrop-filter would trap the fixed drawer inside the short header. */
   .topbar { flex-wrap: nowrap; align-items: center; backdrop-filter: none; }
   .brand { flex: none; }
-  .search { flex: 1 1 8rem; min-width: 0; }
+  .search { flex: 0 0 auto; min-width: 0; }
 }
 @media (max-width: 799px) {
   .size-option, .choice-chip, .value-toggle button, .card-actions, .stepper button {

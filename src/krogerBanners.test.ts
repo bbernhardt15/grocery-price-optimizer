@@ -39,6 +39,10 @@ describe("Kroger-family banner mapping", () => {
     assert.equal(bannerFromChain("JAY C").oauth, "jaycfoods");
     assert.equal(bannerFromChain("PAY LESS").cartUrl, "https://www.pay-less.com/cart");
     assert.equal(bannerFromChain("RULER FOODS").oauth, "rulerfoods");
+    assert.equal(bannerFromChain("COPPS").name, "Copps");
+    assert.equal(bannerFromChain("COPPS").cartUrl, "https://www.picknsave.com/cart");
+    assert.equal(bannerFromChain("OWENS").name, "Owen's");
+    assert.equal(bannerFromChain("OWENS").cartUrl, "https://www.kroger.com/cart");
     assert.equal(bannerFromChain("UNKNOWN BANNER").name, "Kroger");
     assert.equal(bannerById("jaycfoods").name, "Jay C");
   });
@@ -46,7 +50,22 @@ describe("Kroger-family banner mapping", () => {
   it("filters SHELL COMPANY and fuel-only locations", () => {
     assert.equal(isNonGroceryKrogerChain("SHELL COMPANY"), true);
     assert.equal(isNonGroceryKrogerChain("KROGER FUEL"), true);
+    assert.equal(isNonGroceryKrogerChain("TURKEY HILL"), true);
+    assert.equal(isNonGroceryKrogerChain("LOAF N JUG"), true);
+    assert.equal(isNonGroceryKrogerChain("KWIK SHOP"), true);
+    assert.equal(isNonGroceryKrogerChain("QUIK STOP"), true);
+    assert.equal(isNonGroceryKrogerChain("SMITHS EXPRESS"), true);
     assert.equal(isGroceryKrogerLocation({ chain: "SHELL COMPANY", name: "Shell", locationId: "01400999" }), false);
+    assert.equal(
+      isGroceryKrogerLocation({
+        chain: "KROGER",
+        name: "Kroger Pharmacy",
+        locationId: "01400998",
+        departments: [{ id: "09", name: "Pharmacy" }],
+      }),
+      false
+    );
+    assert.equal(isGroceryKrogerLocation({ chain: "UNKNOWN MART", name: "Corner", locationId: "1" }), false);
     assert.equal(isGroceryKrogerLocation({ chain: "KROGER", name: "Kroger Batavia", locationId: "01400441" }), true);
     const picked = pickGroceryLocation([
       { locationId: "111", chain: "SHELL COMPANY", name: "Shell" },

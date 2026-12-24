@@ -29,7 +29,7 @@ import { krogerSearchUrl } from "../storeHandoff";
 import { blockUnlessFeature } from "../billing/middleware";
 import { cartReadyPageBody, KROGER_BLUE } from "../krogerCartReady";
 import { krogerService } from "../krogerService";
-import { bannerForZip, bannerFromChain } from "../kroger/banners";
+import { allowedKrogerCartUrl, bannerById, bannerForZip, bannerFromChain } from "../kroger/banners";
 import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
@@ -245,10 +245,14 @@ function appendShopperCookie(res: Response, config: KrogerOAuthConfig, token: Sh
   );
 }
 
+function cartUrlForPending(banner?: string): string {
+  return allowedKrogerCartUrl(bannerById(banner).cartUrl);
+}
+
 function pendingFromState(
   config: KrogerOAuthConfig,
   state: string | undefined
-): { items: KrogerCartLine[]; locationId?: string; purpose?: "cart" | "connect"; skipped?: string[]; requested?: number } | undefined {
+): { items: KrogerCartLine[]; locationId?: string; purpose?: "cart" | "connect"; skipped?: string[]; requested?: number; banner?: string } | undefined {
   if (!state) {
     return undefined;
   }
@@ -261,6 +265,7 @@ function pendingFromState(
       purpose: signed.purpose,
       skipped: signed.skipped,
       requested: signed.requested,
+      banner: signed.banner,
     };
   }
   if (!verifyShortCartState(config, state)) {
@@ -274,6 +279,7 @@ function pendingFromState(
       purpose: memory.purpose,
       skipped: memory.skipped,
       requested: memory.requested,
+      banner: memory.banner,
     };
   }
   return undefined;
@@ -692,7 +698,7 @@ router.get("/kroger/oauth/callback", async (req: Request, res: Response) => {
       htmlPage(
         "Kroger connected",
         `<p class="status">Kroger connected. Nothing was added yet. Send items from your plan, or open the cart on Kroger.</p>
-       <p><a href="${KROGER_CART_PAGE}" rel="noopener">Open Kroger cart</a></p>`,
+       <p><a href="${cartUrlForPending(pending.banner)}" rel="noopener">Open ${escapeHtml(bannerById(pending.banner).name)} cart</a></p>`,
         back
       )
     );
@@ -731,7 +737,7 @@ router.get("/kroger/oauth/callback", async (req: Request, res: Response) => {
         skipped: skippedNames,
         backHref: back,
         checkedOutHref: checkedOut,
-        cartHref: KROGER_CART_PAGE,
+        cartHref: cartUrlForPending(pending.banner),
       }),
       back,
       false
