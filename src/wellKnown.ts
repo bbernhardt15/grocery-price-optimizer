@@ -59,14 +59,18 @@ export function appleAppSiteAssociation(): AppleAppSiteAssociation | null {
   };
 }
 
+const ANDROID_SHA256_FINGERPRINT = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}$/;
+
 export function androidCertFingerprints(): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const part of trimmed("ANDROID_SHA256_CERT_FINGERPRINTS").split(",")) {
     const item = part.trim();
-    if (!item || seen.has(item)) continue;
-    seen.add(item);
-    out.push(item);
+    if (!ANDROID_SHA256_FINGERPRINT.test(item)) continue;
+    const normalized = item.toUpperCase();
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
   }
   return out;
 }

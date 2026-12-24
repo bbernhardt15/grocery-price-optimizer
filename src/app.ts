@@ -268,6 +268,14 @@ app.get(["/privacy", "/privacy/", "/terms", "/terms/"], (req, res) => {
   res.sendFile(path.join(publicDir, file));
 });
 
+function sendWellKnownMissing(res: express.Response): void {
+  res.writeHead(404, {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Content-Type": "text/plain",
+  });
+  res.end("Not found");
+}
+
 function sendWellKnownJson(res: express.Response, body: unknown): void {
   res.writeHead(200, {
     "Cache-Control": "no-cache",
@@ -276,19 +284,21 @@ function sendWellKnownJson(res: express.Response, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-app.get("/.well-known/apple-app-site-association", (_req, res) => {
+function sendAppleAppSiteAssociation(_req: express.Request, res: express.Response): void {
   const body = appleAppSiteAssociation();
   if (!body) {
-    res.status(404).type("text/plain").send("Not found");
+    sendWellKnownMissing(res);
     return;
   }
   sendWellKnownJson(res, body);
-});
+}
+
+app.get(["/.well-known/apple-app-site-association", "/apple-app-site-association"], sendAppleAppSiteAssociation);
 
 app.get("/.well-known/assetlinks.json", (_req, res) => {
   const body = androidAssetLinks();
   if (!body) {
-    res.status(404).type("text/plain").send("Not found");
+    sendWellKnownMissing(res);
     return;
   }
   sendWellKnownJson(res, body);
