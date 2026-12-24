@@ -35,13 +35,13 @@ export function freeLimits(): PlanLimits {
     savedLists: intEnv("PLAN_FREE_SAVED_LISTS", 1),
     sharedLists: intEnv("PLAN_FREE_SHARED_LISTS", 1),
     priceAlerts: boolEnv("PLAN_FREE_PRICE_ALERTS", false),
-    multiStore: boolEnv("PLAN_FREE_MULTI_STORE", false),
-    cartHandoffs: boolEnv("PLAN_FREE_CART_HANDOFFS", false),
+    multiStore: boolEnv("PLAN_FREE_MULTI_STORE", true),
+    cartHandoffs: boolEnv("PLAN_FREE_CART_HANDOFFS", true),
     ownCoupons: boolEnv("PLAN_FREE_OWN_COUPONS", false),
   };
 }
 
-/** Grocery Gitter Pro. Price alerts, the multi-store split, and cart handoffs stay on. */
+/** Grocery Gitter Pro. Price alerts, extra saved lists, and typed coupons stay on. */
 export function proLimits(): PlanLimits {
   return {
     savedLists: intEnv("PLAN_PRO_SAVED_LISTS", 0),

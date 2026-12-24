@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { SHELL_CACHE, feedbackBody, feedbackContext, rememberInvite, readInvite } from "../../public/shopper/betaContext.js";
+import {
+  CLIENT_EVENTS,
+  PRODUCT_EVENTS,
+  SHELL_CACHE,
+  feedbackBody,
+  feedbackContext,
+  fireProductEvent,
+  rememberInvite,
+  readInvite,
+} from "../../public/shopper/betaContext.js";
 import {
   dialogAllowedDuringGate,
   errorToastModel,
@@ -154,8 +163,33 @@ describe("beta client", () => {
     assert.match(app, /betaEvent\("walmart_opened"\)/);
     assert.match(app, /betaEvent\("trip_completed"\)/);
     assert.match(app, /betaEvent\("receipt_imported"\)/);
+    assert.match(app, /betaEvent\("zip_accepted"\)/);
+    assert.match(app, /betaEvent\("zip_rejected"\)/);
+    assert.match(app, /first_item_added/);
+    assert.match(app, /betaEvent\("plan_failed"\)/);
+    assert.match(app, /betaEvent\("match_changed"\)/);
+    assert.match(app, /betaEvent\("handoff_returned"\)/);
     const onboarding = fs.readFileSync(path.join(root, "public/shopper/onboardingUi.js"), "utf8");
+    const profile = fs.readFileSync(path.join(root, "public/shopper/profileOnboardingUi.js"), "utf8");
     assert.match(onboarding, /onboarding_completed/);
+    assert.match(onboarding, /zip_rejected/);
+    assert.match(profile, /zip_rejected/);
+    assert.match(beta, /CLIENT_EVENTS/);
+    assert.match(beta, /postJson\("\/api\/beta\/events"/);
+    assert.match(beta, /\.catch\(\(\) => \{\}\)/);
+    for (const name of [
+      "zip_accepted",
+      "zip_rejected",
+      "first_item_added",
+      "plan_failed",
+      "match_changed",
+      "handoff_returned",
+      "wrong_product_flagged",
+    ]) {
+      assert.equal(PRODUCT_EVENTS.includes(name), true);
+      assert.equal(CLIENT_EVENTS.includes(name), true);
+    }
+    assert.equal(CLIENT_EVENTS.includes("feedback_sent"), false);
     assert.match(inviteScreenHtml(), /Enter your invite code/);
     assert.match(inviteScreenHtml(), /<dialog id="beta-gate"/);
     const boot = app.slice(app.indexOf("async function boot"), app.indexOf("async function bootApp"));
@@ -183,6 +217,14 @@ describe("beta client", () => {
     const storage = memory();
     rememberInvite(storage, " friend ");
     assert.equal(readInvite(storage), "friend");
+  });
+
+  it("fires launch events without throwing when the page cannot send them", () => {
+    assert.doesNotThrow(() => fireProductEvent("zip_accepted"));
+    assert.doesNotThrow(() => fireProductEvent("not_a_real_event"));
+    const packed = JSON.stringify({ name: "zip_accepted" });
+    assert.equal(packed.includes("@"), false);
+    assert.equal(packed.includes("45202"), false);
   });
 
   it("rechecks a stored invite code before onboarding, including a cached shell", async () => {

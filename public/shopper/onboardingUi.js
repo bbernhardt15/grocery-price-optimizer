@@ -9,6 +9,7 @@ import {
   welcomeSteps,
   zipAdvanceError,
 } from "./onboarding.js";
+import { fireProductEvent } from "./betaContext.js";
 
 /**
  * Welcome dialog and Settings. Location is offered only when `isNative()` is true.
@@ -190,6 +191,7 @@ export function mountWelcome(deps) {
         }
         zipInput?.setAttribute("aria-invalid", "true");
         zipInput?.focus();
+        fireProductEvent("zip_rejected");
         return;
       }
       const raw = String(zipInput?.value ?? "").trim();

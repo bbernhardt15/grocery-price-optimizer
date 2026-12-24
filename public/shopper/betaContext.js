@@ -1,6 +1,6 @@
 /** Non-sensitive context for beta feedback. Item names and receipt text stay out. */
 
-export const SHELL_CACHE = "v105";
+export const SHELL_CACHE = "v106";
 export const APP_VERSION = "1.0.0";
 export const INVITE_KEY = "gg-beta-code";
 
@@ -12,7 +12,27 @@ export const PRODUCT_EVENTS = [
   "walmart_opened",
   "trip_completed",
   "feedback_sent",
+  "zip_accepted",
+  "zip_rejected",
+  "first_item_added",
+  "plan_failed",
+  "match_changed",
+  "handoff_returned",
+  "wrong_product_flagged",
 ];
+
+export const CLIENT_EVENTS = PRODUCT_EVENTS.filter((name) => name !== "feedback_sent");
+
+/** Fail-silent. Analytics must never block ZIP, list, plan, or handoff UX. */
+export function fireProductEvent(name) {
+  try {
+    if (!CLIENT_EVENTS.includes(name)) return;
+    if (typeof document === "undefined") return;
+    document.dispatchEvent(new CustomEvent("gg-beta-event", { detail: name }));
+  } catch {
+    /* product counters are optional */
+  }
+}
 
 export function clip(value, max) {
   return String(value ?? "")

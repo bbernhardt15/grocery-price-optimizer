@@ -8,7 +8,15 @@ import app from "../app";
 import { BetaClientError, BetaEvent, BetaFeedback, BetaSignup } from "../beta/models";
 import { resetRateLimits } from "../beta/rateLimit";
 import { betaGateOpen } from "../beta/gate";
-import { FEEDBACK_LIMIT, feedbackTextIssue, pickContext, readyPayload } from "../beta/service";
+import {
+  CLIENT_EVENTS,
+  FEEDBACK_LIMIT,
+  PRODUCT_EVENTS,
+  feedbackTextIssue,
+  pickContext,
+  productEventNameFromBody,
+  readyPayload,
+} from "../beta/service";
 import { sentryIsActive } from "../observability/sentry";
 
 const DEVICE = "device-beta-01";
@@ -381,8 +389,78 @@ describe("beta tester routes", { concurrency: false }, () => {
     assert.equal(counts.kroger_cart_sent, 0);
     assert.equal(counts.trip_completed, 0);
     assert.equal(counts.receipt_imported, 0);
+    assert.equal(counts.zip_accepted, 0);
+    assert.equal(counts.zip_rejected, 0);
+    assert.equal(counts.first_item_added, 0);
+    assert.equal(counts.plan_failed, 0);
+    assert.equal(counts.match_changed, 0);
+    assert.equal(counts.handoff_returned, 0);
+    assert.equal(counts.wrong_product_flagged, 0);
     const packed = JSON.stringify(body);
     assert.equal(packed.includes(DEVICE), false);
+  });
+
+  it("accepts the launch funnel events, rejects unknown names, and stores no personal fields", async () => {
+    const launch = [
+      "zip_accepted",
+      "zip_rejected",
+      "first_item_added",
+      "plan_failed",
+      "match_changed",
+      "handoff_returned",
+      "wrong_product_flagged",
+    ];
+    for (const name of launch) {
+      assert.equal(PRODUCT_EVENTS.includes(name as (typeof PRODUCT_EVENTS)[number]), true);
+      assert.equal(CLIENT_EVENTS.includes(name as (typeof CLIENT_EVENTS)[number]), true);
+      const stored = await post("/api/beta/events", {
+        name,
+        zipCode: "45202",
+        email: "shopper@example.com",
+        address: "123 Main St",
+        token: "Bearer secret-token",
+        deviceId: DEVICE,
+      });
+      assert.equal(stored.status, 202);
+      assert.equal(stored.json.stored, true);
+    }
+    const unknown = await post("/api/beta/events", { name: "checkout_started" });
+    const blank = await post("/api/beta/events", { name: "" });
+    const feedback = await post("/api/beta/events", { name: "feedback_sent" });
+    assert.equal(unknown.status, 400);
+    assert.equal(blank.status, 400);
+    assert.equal(feedback.status, 400);
+    assert.equal(productEventNameFromBody({ name: "zip_accepted", email: "shopper@example.com" }), "zip_accepted");
+
+    const rows = await BetaEvent.find({ name: { $in: launch } }).lean();
+    assert.equal(rows.length, launch.length);
+    for (const row of rows) {
+      const packed = JSON.stringify(row);
+      assert.equal(row.count, 1);
+      assert.equal(packed.includes("45202"), false);
+      assert.equal(packed.includes("example.com"), false);
+      assert.equal(packed.includes("Main St"), false);
+      assert.equal(packed.includes("secret-token"), false);
+      assert.equal(packed.includes(DEVICE), false);
+      assert.equal("email" in row, false);
+      assert.equal("zipCode" in row, false);
+    }
+
+    process.env.GG_ADMIN_TOKEN = "beta-admin";
+    const denied = await fetch(`${origin}/api/admin/beta/events`);
+    assert.equal(denied.status, 401);
+    const response = await fetch(`${origin}/api/admin/beta/events`, {
+      headers: { authorization: "Bearer beta-admin" },
+    });
+    const body = (await response.json()) as { events: Array<{ name: string; count: number }> };
+    assert.equal(response.status, 200);
+    const counts = Object.fromEntries(body.events.map((row) => [row.name, row.count]));
+    for (const name of launch) assert.equal(counts[name], 1);
+    assert.equal(body.events.length, PRODUCT_EVENTS.length);
+    const packed = JSON.stringify(body);
+    assert.equal(packed.includes(DEVICE), false);
+    assert.equal(packed.includes("example.com"), false);
+    assert.equal(packed.includes("45202"), false);
   });
 
   it("records a client error without Sentry when SENTRY_DSN is unset and throttles repeats", async () => {
