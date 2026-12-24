@@ -177,9 +177,30 @@ describe("deactivate out-of-scope catalog", () => {
       headers: { authorization: "Bearer secret-token" },
     });
     assert.equal(dry.status, 200);
-    const dryBody = (await dry.json()) as { dryRun: boolean; apply: boolean; byDepartment: Record<string, { inScope: number }> };
+    const dryBody = (await dry.json()) as {
+      dryRun: boolean;
+      apply: boolean;
+      sample: Array<{ departmentId: string; reason: string }>;
+      byDepartment: Record<string, { inScope: number }>;
+    };
     assert.equal(dryBody.dryRun, true);
     assert.equal(dryBody.apply, false);
+    assert.ok(dryBody.sample.length <= 20);
+    const filtered = await fetch(
+      `${origin}/api/admin/catalog/deactivate-out-of-scope?department=deli&reason=appliance-delivery&sampleLimit=5`,
+      { headers: { authorization: "Bearer secret-token" } }
+    );
+    assert.equal(filtered.status, 200);
+    const filteredBody = (await filtered.json()) as {
+      dryRun: boolean;
+      examined: number;
+      sample: Array<{ key: string; departmentId: string; reason: string }>;
+    };
+    assert.equal(filteredBody.dryRun, true);
+    assert.ok(filteredBody.sample.length <= 5);
+    assert.ok(filteredBody.sample.every((row) => row.departmentId === "deli"));
+    assert.ok(filteredBody.sample.every((row) => /appliance-delivery/.test(row.reason)));
+    assert.ok(filteredBody.sample.some((row) => row.key === "scope-delivery"));
     const before = (await CatalogMaster.findOne({ key: "scope-milk" }))?.status;
     const posted = await fetch(`${origin}/api/admin/catalog/deactivate-out-of-scope`, {
       method: "POST",

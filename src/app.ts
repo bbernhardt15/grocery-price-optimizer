@@ -113,7 +113,7 @@ app.get("/api", (_req, res) => {
       "POST /api/admin/catalog/match-cooldowns":
         'Dry run unless the body is { "apply": true, "confirm": "clear-match-cooldowns", "store": "kroger" }. One apply at a time, throttled, 409 if one is already running. Does not run on deploy.',
       "GET /api/admin/catalog/deactivate-out-of-scope":
-        "Dry run. Counts products outside grocery-store scope by the department they are stored in, plus a sample and how the Kroger lookup queue would be re-prioritized. Writes nothing.",
+        "Dry run. Counts products outside grocery-store scope by the department they are stored in, plus a sample and how the Kroger lookup queue would be re-prioritized. Optional ?reason=, ?department=, and ?sampleLimit= (default 20, max 100) filter the sample only. Writes nothing.",
       "POST /api/admin/catalog/deactivate-out-of-scope":
         'Dry run unless the body is { "apply": true }. Apply sets outOfScope and discontinues those masters and offers (search, plans, and counts skip them) and retires ineligible Kroger lookups. Nothing is hard-deleted.',
       "POST /api/admin/catalog/exclude-nongrocery-refresh":
