@@ -75,6 +75,7 @@ describe("versioned shopper bundles", () => {
       "/bundles/missing.v103.js",
       "/bundles/app.v100.js",
       "/bundles/app.v101.js",
+      "/bundles/app.v102.js",
       "/bundles/app.v103.js.map",
       "/bundles/",
     ]) {

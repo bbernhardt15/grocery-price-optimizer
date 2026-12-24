@@ -221,10 +221,11 @@ import {
   viewportInsets,
   writeHandoffResult,
 } from "./shopper/chromeIos.js";
-import { mergePastTrips, pastTripsEmptyHtml, pastTripsHomeHtml, readPastTrips, receiptCardHtml, reuseLines, savePastTrip, storeEstimateCents, tripReceipt } from "./shopper/pastTrips.js";
+import { mergePastTrips, pastTripsEmptyHtml, pastTripsHomeHtml, readPastTrips, receiptCardHtml, reuseLines, savePastTrip, saveTripProof, storeEstimateCents, tripReceipt } from "./shopper/pastTrips.js";
 import { APPROXIMATE_ZIP_NOTE } from "./shopper/deviceZip.js";
 import { listThumbHtml } from "./shopper/listRowChrome.js";
-import { addLifetimeSavings, totalAtStore, tripValueSummary } from "./shopper/tripValue.js";
+import { addLifetimeSavings, plannedLinesFromTrip, reconcilePaidToPlanned, totalAtStore, tripValueSummary } from "./shopper/tripValue.js";
+import { driveCostHtml, estimateDriveCost, readStopCost, saveStopCost, stopCostFieldHtml } from "./shopper/driveCost.js";
 import { keepAwake, keyboardOverlap, lightTap, moreChips, pullDistance, pullShouldRefresh, pullStatusText } from "./shopper/phone.js";
 import { browseQueue, browseRetryDelay } from "./shopper/browseQueue.js";
 import { fetchWithTimeout, PLAN_PARTIAL_NOTE, PLAN_TIMEOUT_MS, planTimedOut } from "./shopper/planLoad.js";
@@ -1154,6 +1155,44 @@ function paintPastTrips() {
   }
 }
 
+function proveTripFromReceipt(tripId, result) {
+  const lines = Array.isArray(result?.lines) ? result.lines : [];
+  if (!tripId || !lines.length) return false;
+  if (result?.paper) {
+    toast("Use digital order history. Paper receipts are a poor source.");
+    return false;
+  }
+  const trip = readPastTrips(localStorage).find((row) => row.id === tripId);
+  if (!trip) return false;
+  const proof = reconcilePaidToPlanned(plannedLinesFromTrip(trip), lines);
+  saveTripProof(localStorage, tripId, proof);
+  scheduleAccountSync();
+  paintPastTrips();
+  return proof.matchedLines > 0;
+}
+
+function proveLatestTripFromReceipt(result) {
+  const latest = readPastTrips(localStorage).find((row) => !row.proof);
+  if (!latest) return;
+  proveTripFromReceipt(latest.id, result);
+}
+
+async function comparePastTrip(tripId) {
+  const field = document.querySelector(`[data-proof-text="${CSS.escape(tripId)}"]`);
+  const text = field instanceof HTMLTextAreaElement ? field.value.trim() : "";
+  if (!text) {
+    toast("Paste digital order history to compare.");
+    return;
+  }
+  try {
+    const result = await postImport("/api/import/receipt", { text });
+    if (proveTripFromReceipt(tripId, result)) toast("Compared paid prices with this plan.");
+    else if (!result?.paper) toast(result?.error || "No matching priced lines on that order history.");
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "We couldn't read that order history.");
+  }
+}
+
 function openPastTrips() {
   paintPastTrips();
   const dialog = $("past-trips");
@@ -1194,7 +1233,7 @@ function openTripSummary() {
           <button type="button" class="text-btn" data-summary-remove="${escapeHtml(id)}">Remove</button>
         </li>`;
       })
-      .join("")}</ul>${total > 0 ? `<p class="value-paid"><span>Estimated total</span><strong>${escapeHtml(money(total))}</strong></p>` : ""}`;
+      .join("")}</ul>${total > 0 ? `<p class="value-paid"><span>Estimated total <span class="before-tax">before tax</span></span><strong>${escapeHtml(money(total))}</strong></p>` : ""}`;
   }
   if (!dialog.open) dialog.showModal();
 }
@@ -4477,6 +4516,7 @@ function customizeBlock(stores) {
     ${tripEdits.lockedStore ? `<p class="lock-note">${escapeHtml(tripEdits.lockedStore)} is preferred for this trip.</p>` : ""}
     ${locks}
     ${moves}
+    ${stopCostFieldHtml(readStopCost(localStorage), escapeHtml)}
     <label class="check-row"><input id="customize-subs" type="checkbox" ${allowSubsEl.checked ? "checked" : ""} /> Allow a different product when a store is missing it</label>
     ${exportRow("trip")}
   </details>`;
@@ -5041,12 +5081,18 @@ function paintTrip() {
     })
     .join("");
   const savingsLine = !checksOpen && plans?.baseline ? `<p class="plan-savings-line">${escapeHtml(savingsVersusBaseline(plans))}</p>` : "";
-  const nudge = checksOpen || mode === "single" || tripEdits.keepSplit ? null : savingsNudge(plans);
   const missingNames = unmatchedItemNames(lastOptimize);
   const missing = unfoundSectionHtml(missingNames, escapeHtml) || missingAccordionHtml(missingNames);
   const progress = "";
   const singleStores = plans?.single ? presentPlan(plans.single.stores) : [];
   const shown = mode === "custom" ? customStores : mode === "single" ? singleStores : mode === "fewer" ? fewerStores : bestStores;
+  const drive = estimateDriveCost({
+    zip: currentCatalogZip(),
+    stops: shown,
+    baselineStops: singleStores.length ? singleStores : plans?.baseline?.storeName ? [{ storeName: plans.baseline.storeName }] : [],
+    stopCost: readStopCost(localStorage),
+  });
+  const nudge = checksOpen || mode === "single" || tripEdits.keepSplit ? null : savingsNudge(plans, drive);
   const pricedAt = Number(lastOptimize?.pricedAt) || readPlanCache(localStorage)?.savedAt || 0;
   const age = pricesUpdatedLabel(pricedAt, Date.now());
   const reviewHead = `${age ? `<p class="prices-age">${escapeHtml(age)}</p>` : ""}
@@ -5077,6 +5123,7 @@ function paintTrip() {
     <p class="estimate-note">${escapeHtml(ESTIMATE_NOTE)}</p>
     ${choiceHtml}
     ${savingsLine}
+    ${!checksOpen && drive.stops > 1 ? driveCostHtml(drive, escapeHtml) : ""}
     ${nudge ? savingsNudgeHtml(nudge, escapeHtml) : ""}
     ${coverage}
     ${panel("spread", bestStores, mode !== "spread")}
@@ -5120,6 +5167,13 @@ function paintTrip() {
       localStorage.setItem(SUBS_KEY, subs.checked ? "1" : "0");
       renderEstimate();
       void planTrip({ stay: true });
+    };
+  }
+  const stopCost = $("extra-stop-cost");
+  if (stopCost) {
+    stopCost.onchange = () => {
+      saveStopCost(localStorage, stopCost.value);
+      paintTrip();
     };
   }
   void fillMissingSuggestions();
@@ -7720,6 +7774,11 @@ document.addEventListener("click", (event) => {
     toast(count === 1 ? "Added 1 item to your list." : `Added ${count} items to your list.`);
     return;
   }
+  const compare = target.closest("[data-proof-compare]");
+  if (compare) {
+    void comparePastTrip(compare.getAttribute("data-proof-compare") || "");
+    return;
+  }
   const reuse = target.closest("[data-reuse-trip]");
   if (!reuse || reuse.closest("#trip-value")) return;
   const id = reuse.getAttribute("data-reuse-trip");
@@ -9483,12 +9542,12 @@ function paintPlanBar() {
   const phrase = totalPhrase(total, priced);
   const about = phrase.text;
   const savingsLabel = document.querySelector("#savings .savings-label");
-  if (savingsLabel) savingsLabel.textContent = phrase.label || "Estimated total";
+  if (savingsLabel) savingsLabel.innerHTML = `${escapeHtml(phrase.label || "Estimated total")} <span class="before-tax">before tax</span>`;
   const countEl = $("bar-count");
   const totalEl = $("bar-total");
   const primary = $("bar-primary");
   if (countEl) countEl.textContent = copy.countLabel;
-  if (totalEl) totalEl.textContent = about;
+  if (totalEl) totalEl.textContent = about ? `${about} · before tax` : "";
   if (primary) {
     primary.textContent = copy.button;
     primary.disabled = !copy.enabled;
@@ -9498,7 +9557,7 @@ function paintPlanBar() {
   const shopTotal = $("shop-total");
   const shopDone = $("shop-done");
   if (shopCount) shopCount.textContent = copy.countLabel;
-  if (shopTotal) shopTotal.textContent = about;
+  if (shopTotal) shopTotal.textContent = about ? `${about} · before tax` : "";
   if (shopDone) shopDone.disabled = !copy.enabled;
   const visible = document.body.dataset.step || flowStep;
   document.body.dataset.chrome = bottomChrome(visible);
@@ -11017,7 +11076,7 @@ profileUi = mountProfileOnboarding({
     } catch {
       photo = false;
     }
-    return readReceiptBatch(
+    const result = await readReceiptBatch(
       {
         photo,
         onProgress,
@@ -11032,6 +11091,8 @@ profileUi = mountProfileOnboarding({
       },
       { text, files }
     );
+    proveLatestTripFromReceipt(result);
+    return result;
   },
   readLines: (lines) => postImport("/api/import/receipt", { lines }),
   loadStaple: async (search, timeout = 8000) => {

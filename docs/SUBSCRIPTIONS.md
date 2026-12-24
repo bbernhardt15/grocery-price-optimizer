@@ -72,13 +72,13 @@ The account stores `entitlement` (`free` or `pro`), `entitlementExpiresAt`, and 
 
 ## RevenueCat
 
-1. Create a project. Add an iOS app with bundle id `app.grocerygitter` and an Android app with package `app.grocerygitter`.
+1. Use project `proj6629c6e9`. iOS app `app02311cc697` (bundle id `app.grocerygitter`) and Android app `appc33eaf6533` (package `app.grocerygitter`) are already created. Do not use HangAbout.
 2. Create an entitlement with identifier `pro` (or set `REVENUECAT_ENTITLEMENT_ID` to the identifier you chose).
 3. Add the App Store and Play products and attach both to that entitlement.
 4. Add an offering (the current offering) with a package that points at the product. The paywall lists `offerings.current.availablePackages`.
 5. Copy the public SDK keys into `REVENUECAT_IOS_API_KEY` and `REVENUECAT_ANDROID_API_KEY`.
 6. Copy the secret API key into `REVENUECAT_SECRET_API_KEY` if you want Settings to refresh from RevenueCat after a purchase. The webhook is the source of truth either way.
-7. Webhook URL: `https://<your-railway-domain>/api/billing/revenuecat`. Authorization header value: the same string as `REVENUECAT_WEBHOOK_SECRET`. The server accepts `Bearer <secret>` or the raw secret. Set the secret on Railway **before** you send a test event, or the route returns 503 and RevenueCat will retry.
+7. Webhook URL: `https://www.grocerygitter.org/api/billing/revenuecat`. Railway fallback: `https://grocery-price-optimizer-production.up.railway.app/api/billing/revenuecat`. Authorization header value: the same string as `REVENUECAT_WEBHOOK_SECRET`. The server accepts `Bearer <secret>` or the raw secret. Set the secret on Railway **before** you send a test event, or the route returns 503 and RevenueCat will retry.
 8. Send a test event only after an account exists. The app user id must be that account’s id (the id from `GET /api/auth/me`). An unknown id returns `200` and `{ "stored": false }` so RevenueCat does not retry forever.
 
 Events that grant `pro`: `INITIAL_PURCHASE`, `RENEWAL`, `UNCANCELLATION`, `NON_RENEWING_PURCHASE`, `PRODUCT_CHANGE`, `TEMPORARY_ENTITLEMENT_GRANT`, `SUBSCRIPTION_EXTENDED`, `TRANSFER`. `CANCELLATION` keeps Pro until `expiration_at_ms`. `EXPIRATION` sets the account back to free. If the event lists entitlement ids and none of them is `pro`, the account is left alone.
