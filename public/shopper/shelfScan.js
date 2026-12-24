@@ -10,6 +10,7 @@ import { imageBlobs } from "./receiptImages.js";
 import { mapPool } from "./receiptImport.js";
 import { familyLabel } from "./stapleFamilies.js";
 import { catalogZip } from "./serviceArea.js";
+import { saveShelfScan } from "./restockSuggest.js";
 
 export const SHELF_LANES = 4;
 export const SHELF_EMPTY = "We couldn't spot groceries in that photo, try a closer shot of one shelf";
@@ -353,11 +354,21 @@ export function mountShelfScan(deps) {
     results.innerHTML = shelfResultsHtml(rows);
     show("results");
     showProgress("", 1, false);
+    try {
+      saveShelfScan(localStorage, rows);
+    } catch {
+      /* private browsing */
+    }
     if (focusTitle) title?.focus();
   }
 
   function syncChoice(family, choice) {
     rows = withChoice(rows, family, choice);
+    try {
+      saveShelfScan(localStorage, rows);
+    } catch {
+      /* private browsing */
+    }
     const row = dialog.querySelector(`[data-shelf-family="${CSS.escape(family)}"]`);
     row?.querySelectorAll("[data-shelf-choice]").forEach((button) => {
       button.setAttribute("aria-pressed", button.getAttribute("data-shelf-choice") === choice ? "true" : "false");
@@ -474,6 +485,11 @@ export function mountShelfScan(deps) {
       if (!text) {
         toast("Mark what is running low or out.");
         return;
+      }
+      try {
+        saveShelfScan(localStorage, rows);
+      } catch {
+        /* private browsing */
       }
       dialog.close();
       void deps.addNeeds?.(text);

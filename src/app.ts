@@ -83,6 +83,8 @@ app.get("/api", (_req, res) => {
         "Browse the unified catalog by department, search, sort, and filters. Requires zip or zipCode. Missing or malformed is 400. Outside the service area is 422 not_in_service_area. Offers that share a UPC are one product.",
       "GET /api/catalog/suggest":
         "Typeahead with bestPrice and bestStore. Requires the same in-area ZIP as browse. Does not call retailer APIs.",
+      "GET /api/catalog/barcode":
+        "Looks up a UPC, UPC-E, or EAN-13 in the Kroger-family and Walmart catalog. Requires the same in-area ZIP as browse. Missing or malformed ZIP is 400. Outside the service area is 422 not_in_service_area.",
       "GET /api/catalog/departments":
         "Shared department tree.",
       "GET /api/catalog/coverage":
