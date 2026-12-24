@@ -311,12 +311,23 @@ function isNutritionDrinkGearName(name: string): boolean {
   return NUTRITION_DRINK_GEAR.test(name) || BABY_EQUIPMENT.test(name);
 }
 
+/** Brand merch that shares a nutrition-drink name. Bare bottles stay packaging, not this list. */
+const NUTRITION_DRINK_MERCH =
+  /\b(?:plush|stuffed|gift bags?|cooler bags?|coolers?|koozies?|koozys?|onesies?|bodysuits?|t-?shirts?|shirts?|apparel|hoodies?|sweatshirts?)\b/i;
+
+const NUTRITION_DRINK_CUE =
+  /\b(?:ready-to-use|nutritional drinks?|nutritional shakes?|shakes?|drinks?|milk|bottles?|formula|peptide)\b/i;
+
+function isNutritionDrinkMerchName(name: string): boolean {
+  return NUTRITION_DRINK_MERCH.test(name);
+}
+
 /** Ready-to-drink shakes, toddler nutritional drinks, and peptide formulas sold in bottles. */
 function isReadyToDrinkNutritionName(name: string): boolean {
   const text = name.trim();
-  if (!text || isNutritionDrinkGearName(text)) return false;
+  if (!text || isNutritionDrinkGearName(text) || isNutritionDrinkMerchName(text)) return false;
+  if (/\b(?:pediasure|enfagrow)\b/i.test(text)) return NUTRITION_DRINK_CUE.test(text);
   return (
-    /\b(?:pediasure|enfagrow)\b/i.test(text) ||
     /\bready-to-use\b[\s\S]{0,48}\bnutritional drinks?\b/i.test(text) ||
     /\bpeptide-based formula\b/i.test(text) ||
     /\bnutritional shakes?\b/i.test(text)
@@ -565,10 +576,21 @@ const NUTRITION_DRINK =
 
 /** Scent, bath, and topical goods. Bare butter/cream stay off this list so apple butter and ice cream stay food. */
 const NON_FOOD_HOME =
-  /\b(?:diffusers?|candles?|scented|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?|soaps?|wash(?:es)?|body\s+wash|hand\s+wash|face\s+wash|baby\s+wash|cleansers?|scrubs?|bath|lip\s*balms?|lip|balms?|gloss|salves?|ointments?|deodorants?|perfumes?|colognes?|mists?|sprays?|toners?|masks?|polish|conditioners?)\b/i;
+  /\b(?:diffusers?|candles?|scented|scents?|fragrance|wax|melts?|faux|artificial|essential|warming|massage|beards?|hair|skin|body|lotions?|shampoo|serums?|aromas?|soaps?|wash(?:es)?|body\s+wash|hand\s+wash|face\s+wash|baby\s+wash|cleansers?|cleaners?|scrubs?|bath|lip\s*balms?|lip|balms?|gloss|salves?|ointments?|deodorants?|perfumes?|colognes?|mists?|sprays?|toners?|masks?|polish|conditioners?|air\s*fresheners?|fresheners?|planters?|mugs?|pillows?|ornaments?|fabric|vapes?|e-?cigs?|cigarettes?|cigars?|tobacco|nicotine|decor(?:ations?)?)\b/i;
 
 const BABY_NON_FOOD =
   /\b(?:pacifiers?|teethers?|bibs?|silicone|clips?|lotions?|shampoo|conditioners?|body wash|baby wash|wash(?:es)?|bath|bottles?|toys?|strollers?|car\s*seats?|plush|stuffed|dolls?|rattles?|figurines?|puppets?|blocks?|puzzles?|books?|soaps?|cleansers?|creams?|balms?|salves?|ointments?|powders?|oils?)\b/i;
+
+const BABY_SNACK_GEAR =
+  /\b(?:pouch\s+carriers?|carriers?|holders?|cadd(?:y|ies)|organizers?|cases?|containers?|dispensers?|straps?|clips?)\b/i;
+
+function isBabySnackNonFood(name: string): boolean {
+  return BABY_NON_FOOD.test(name) || BABY_SNACK_GEAR.test(name);
+}
+
+function isHoneyPineapplePersonalCare(name: string): boolean {
+  return isTopicalCareName(name) || /\b(?:shampoo|conditioners?|body wash)\b/i.test(name);
+}
 
 const FOOD_GEAR =
   /\b(?:air fryers?|fryers?|ovens?|appliances?|coolers?|koozies?|koozys?|shakers?|blender bottles?|bottles?|resistance bands?|alarm clocks?|candles?|scented|capsules?|tablets?|workout|soaps?)\b/i;
@@ -1172,23 +1194,26 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (
     /\b(?:fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?)\b/i.test(text) &&
-    !BABY_NON_FOOD.test(text)
+    !isBabySnackNonFood(text)
   ) {
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
   }
   if (
     /\blittle fruits?\b/i.test(text) &&
     /\b(?:pineapple|pear|apple|banana|berr(?:y|ies)|oz|snacks?|pouches?|purees?|foods?)\b/i.test(text) &&
-    !BABY_NON_FOOD.test(text)
+    !isBabySnackNonFood(text)
   ) {
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
   }
   if (
     /\bteensy fruits?\b/i.test(text) &&
     /\b(?:peach|pineapple|pear|apple|banana|berr(?:y|ies)|oz|snacks?|pouches?|purees?|foods?)\b/i.test(text) &&
-    !BABY_NON_FOOD.test(text)
+    !isBabySnackNonFood(text)
   ) {
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
+  }
+  if (/\bteensy fruits?\b/i.test(text) && isBabySnackNonFood(text)) {
+    return { mapped: departmentFromName("other", "baby-snack-gear"), blockHealth: true };
   }
   if (
     /\bonce upon a farm\b/i.test(text) &&
@@ -1214,6 +1239,9 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (groceryScopeDenial(undefined, text)) {
     return { blockHealth: true };
+  }
+  if (/\bhoney pineapple\b/i.test(text) && NON_FOOD_HOME.test(text) && !isHoneyPineapplePersonalCare(text)) {
+    return { mapped: departmentFromName("other", "honey-pineapple-nonfood"), blockHealth: true };
   }
   if (
     /\bhoney pineapple\b/i.test(text) &&
@@ -1275,13 +1303,19 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   ) {
     return { mapped: departmentFromName("other", "feeding-gear"), blockHealth: true };
   }
+  if (
+    isNutritionDrinkMerchName(text) &&
+    (NUTRITION_DRINK.test(text) || /\b(?:pediasure|enfagrow|ensure|glucerna)\b/i.test(text))
+  ) {
+    return { mapped: departmentFromName("other", "nutrition-merch"), blockHealth: true };
+  }
   if (isReadyToDrinkNutritionName(text)) {
     if (/\b(?:infant|baby)\s+formula\b/i.test(text)) {
       return { mapped: departmentFromName("baby", "infant-formula", "Baby Food"), blockHealth: true };
     }
     return { mapped: departmentFromName("beverages", "nutrition-drink"), blockHealth: true };
   }
-  if (NUTRITION_DRINK.test(text) && !SHAKE_NON_RTD.test(text)) {
+  if (NUTRITION_DRINK.test(text) && !SHAKE_NON_RTD.test(text) && !isNutritionDrinkMerchName(text)) {
     return { mapped: departmentFromName("beverages", "nutrition-drink"), blockHealth: true };
   }
   const seedFood = /\b(?:crackers?|chips?|cookies?|breads?|bars?|muffins?|oils?|pillows?|masks?)\b/i.test(text);

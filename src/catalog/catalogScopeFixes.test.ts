@@ -923,4 +923,87 @@ describe("final 10 nutritional drink, baby snack, and produce false positives", 
       assert.equal(mapToDepartment(["Seasonal"], name).departmentId, "personal-care", name);
     }
   });
+
+  it("keeps nutrition-brand merch, Teensy Fruits carriers, and Honey Pineapple home goods out of scope", () => {
+    const nutritionMerch: Array<{ name: string; categories: Array<string[] | undefined> }> = [
+      { name: "Enfagrow Plush", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "Enfagrow Gift Bag", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "Enfagrow Cooler Bag", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "Enfagrow Onesie", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "PediaSure Cooler", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "PediaSure Koozie", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "PediaSure Gift Bag", categories: [undefined, ["Baby"], ["Beverages"]] },
+      { name: "PediaSure T-Shirt", categories: [undefined, ["Baby"], ["Beverages"]] },
+    ];
+    for (const row of nutritionMerch) {
+      for (const categories of row.categories) {
+        const mapped = mapToDepartment(categories, row.name);
+        assert.equal(
+          mapped.departmentId,
+          "other",
+          `${categories?.join("/") ?? ""} ${row.name} → ${mapped.departmentId} ${mapped.reason}`
+        );
+      }
+    }
+    assert.equal(
+      mapToDepartment(
+        undefined,
+        "FREE $5 eGift Card with Purchase of 3 Packs of Enfagrow NeuroPro Ready-to-Use Toddler Nutritional Drink, Natural Milk (18 Bottles)"
+      ).departmentId,
+      "beverages"
+    );
+    assert.equal(
+      mapToDepartment(
+        ["Baby"],
+        "PediaSure Grow & Gain Kids Nutritional Shake, with Protein and Vitamins, Vanilla"
+      ).departmentId,
+      "beverages"
+    );
+
+    for (const categories of [undefined, ["Baby"], ["Produce"]] as Array<string[] | undefined>) {
+      const mapped = mapToDepartment(categories, "Plum Organics Teensy Fruits Peach Pouch Carrier");
+      assert.equal(
+        mapped.departmentId,
+        "other",
+        `${categories?.join("/") ?? ""} pouch carrier → ${mapped.departmentId} ${mapped.reason}`
+      );
+    }
+    assert.equal(
+      mapToDepartment(undefined, "(20 pack) (4 Pack) Plum Organics Teensy Fruits Peach, 1.75oz").departmentId,
+      "baby"
+    );
+    assert.equal(
+      mapToDepartment(["Baby"], "(20 pack) (4 Pack) Plum Organics Teensy Fruits Berry, 1.75oz").departmentId,
+      "baby"
+    );
+
+    const pineappleHome = [
+      "Honey Pineapple Air Freshener",
+      "Honey Pineapple Cleaner",
+      "Honey Pineapple Planter",
+      "Honey Pineapple Mug",
+      "Honey Pineapple Pillow",
+      "Honey Pineapple Ornament",
+      "Honey Pineapple Fabric",
+      "Honey Pineapple Vape",
+      "Honey Pineapple Tobacco",
+      "Honey Pineapple Scent",
+      "Honey Pineapple Decor",
+      "Honey Pineapple Vape Pen",
+      "Honey Pineapple Cigarette",
+    ];
+    for (const name of pineappleHome) {
+      for (const categories of [undefined, ["Seasonal"], ["Produce"]] as Array<string[] | undefined>) {
+        const mapped = mapToDepartment(categories, name);
+        assert.equal(
+          mapped.departmentId,
+          "other",
+          `${categories?.join("/") ?? ""} ${name} → ${mapped.departmentId} ${mapped.reason}`
+        );
+      }
+    }
+    assert.equal(mapToDepartment(undefined, "Honey Pineapple").departmentId, "produce");
+    assert.equal(mapToDepartment(["Seasonal"], "Honey Pineapple").departmentId, "produce");
+    assert.equal(mapToDepartment(["Produce"], "Honey Pineapple").departmentId, "produce");
+  });
 });
