@@ -15,7 +15,7 @@ describe("import entry on the phone dock", () => {
     assert.match(html, /id="refine-title"[^>]*>Refine</);
     assert.match(html, /id="start-here"/);
     assert.match(html, /shopper\/import\.css\?v=shelf-1/);
-    assert.match(html, /bundles\/app\.v102\.js/);
+    assert.match(html, /bundles\/app\.v104\.js/);
     assert.match(html, /id="ask-mic"/);
     assert.match(html, /id="add-items"/);
     assert.match(html, /Search the catalog/);
@@ -42,7 +42,7 @@ describe("import entry on the phone dock", () => {
     const accept = parsed.share_target?.params?.files?.[0]?.accept || [];
     assert.ok(accept.includes("image/*"));
     assert.ok(accept.includes("audio/*"));
-    assert.match(sw, /grocery-gitter-shell-v102/);
+    assert.match(sw, /grocery-gitter-shell-v104/);
     assert.match(sw, /pathname === "\/import-share"/);
     assert.match(sw, /gg-import-share/);
   });

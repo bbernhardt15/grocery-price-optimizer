@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { cartCouponCallout, CLIP_HONESTY, KROGER_CLIP_NOTE, WALMART_CLIP_NOTE } from "../../public/shopper/cartCouponNote.js";
-import { applyInStoreScroll, inStoreLayout, inStoreSkeletonHtml, SHOP_ROW_MIN_PX } from "../../public/shopper/inStoreEntry.js";
+import { applyInStoreScroll, entryScrollShouldRepin, inStoreLayout, inStoreSkeletonHtml, SHOP_ROW_MIN_PX } from "../../public/shopper/inStoreEntry.js";
 import { KROGER_SEND_BUSY, KROGER_SEND_CONNECTED, KROGER_SEND_IDLE, krogerSendPatch } from "../../public/shopper/krogerSendProgress.js";
 import { reviewStoreCardHtml } from "../../public/shopper/reviewStoreCard.js";
 import {
@@ -74,8 +74,8 @@ function streamed(total: number) {
 
 describe("twelfth phone test, Review and In-store", () => {
   it("bumps the shell cache to v92", () => {
-    assert.equal(SHELL_CACHE, "v102");
-    assert.match(sw, /grocery-gitter-shell-v102/);
+    assert.equal(SHELL_CACHE, "v104");
+    assert.match(sw, /grocery-gitter-shell-v104/);
   });
 
   it("ends a cold review with a retry instead of an endless checking shell", () => {
@@ -242,6 +242,31 @@ describe("twelfth phone test, Review and In-store", () => {
       [0, 0],
       [0, 0],
     ]);
+    assert.equal(entryScrollShouldRepin(480, 480), true);
+    const partial: number[][] = [];
+    applyInStoreScroll(
+      (x, y) => partial.push([x, y]),
+      (fn) => fn(),
+      () => 300,
+      500
+    );
+    assert.deepEqual(partial, [
+      [0, 0],
+      [0, 0],
+    ]);
+    assert.equal(entryScrollShouldRepin(300, 500), true);
+    const clamped: number[][] = [];
+    applyInStoreScroll(
+      (x, y) => clamped.push([x, y]),
+      (fn) => fn(),
+      () => 200,
+      900
+    );
+    assert.deepEqual(clamped, [
+      [0, 0],
+      [0, 0],
+    ]);
+    assert.equal(entryScrollShouldRepin(200, 900), true);
     const kept: number[][] = [];
     applyInStoreScroll(
       (x, y) => kept.push([x, y]),
@@ -250,6 +275,7 @@ describe("twelfth phone test, Review and In-store", () => {
       0
     );
     assert.deepEqual(kept, [[0, 0]]);
+    assert.equal(entryScrollShouldRepin(640, 0), false);
     assert.match(app, /applyInStoreScroll/);
     assert.match(app, /listShopHtml/);
     assert.doesNotMatch(app, /No trip yet/);
