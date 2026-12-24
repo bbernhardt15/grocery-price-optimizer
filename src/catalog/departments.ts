@@ -1,4 +1,9 @@
-import { groceryScopeDenial, stripPromoTote } from "./groceryScope";
+import {
+  groceryScopeDenial,
+  isSodaMakerConsumableName,
+  isSodaMakerHardwareName,
+  stripPromoTote,
+} from "./groceryScope";
 
 /**
  * Shared grocery department tree.
@@ -133,7 +138,7 @@ const RULES: readonly Rule[] = [
   { test: /laundry|detergent|fabric softener|dryer sheets?/i, departmentId: "household", subcategory: "Laundry" },
   { test: /household|cleaning supplies?|paper\s*(?:&|and)\s*plastic/i, departmentId: "household" },
   { test: /isopropyl alcohol|rubbing alcohol|test strips?|\bteething\b|\b(?:tylenol|advil|ibuprofen|acetaminophen|aspirin)\b/i, departmentId: "personal-care", subcategory: "Health", kind: "health" },
-  { test: /\b(?:ensure|glucerna|pediasure)\b|\bnutrition(?:al)? (?:shakes?|drinks?|powders?)\b|\bmeal replacements?\b|\bprotein (?:shakes?|powders?)\b/i, departmentId: "beverages" },
+  { test: /\b(?:ensure|glucerna|pediasure)\b|\bnutrition(?:al)? (?:shakes?|drinks?|powders?)\b|\bmeal replacements?\b|\bprotein (?:shakes?|powders?)\b|\bketo shakes?\b|\b(?:zoneperfect|atkins)\b[^.]{0,48}\bshakes?\b/i, departmentId: "beverages" },
   { test: /\bswiffer\b|\bdusters?\b|\bdegreasers?\b/i, departmentId: "household", subcategory: "Cleaning" },
   { test: /\bdixie\b|\bcup lids?\b/i, departmentId: "household", subcategory: "Paper" },
   { test: /\bgift (?:towers?|baskets?|sets?)\b/i, departmentId: "pantry", subcategory: "Gifts" },
@@ -143,6 +148,7 @@ const RULES: readonly Rule[] = [
   { test: /deodorant|body wash|lotion|personal care|\bbeauty\b|hair care|hair oils?/i, departmentId: "personal-care", subcategory: "Hair" },
   { test: /ice cream|frozen dessert|gelato/i, departmentId: "frozen", subcategory: "Ice Cream" },
   { test: /frozen (?:vegetable|pea|corn|meal|pizza|dinner)/i, departmentId: "frozen", subcategory: "Vegetables" },
+  { test: /\btater tots?\b/i, departmentId: "frozen" },
   { test: /\bfrozen\b/i, departmentId: "frozen" },
   { test: /chocolate|cand(?:y|ies)|gummy/i, departmentId: "snacks", subcategory: "Candy" },
   { test: /peanut butter|almond butter/i, departmentId: "pantry", subcategory: "Condiments" },
@@ -160,8 +166,12 @@ const RULES: readonly Rule[] = [
   { test: /\bbreakfast\b/i, departmentId: "breakfast" },
   { test: /orange juice|apple juice|\bjuice\b/i, departmentId: "beverages", subcategory: "Juice" },
   { test: /soda|cola|\bcoke\b|sparkling water|\bwater\b/i, departmentId: "beverages", subcategory: "Soda" },
+  { test: /\bfruit nectars?\b|\bnectar cocktails?\b/i, departmentId: "beverages", subcategory: "Juice" },
+  { test: /\bmilk flavou?ring straws?\b|\bflavou?ring straws?\b/i, departmentId: "beverages" },
+  { test: /\b(?:mike'?s harder|mikes harder|harder fruit punch|flavou?red malt|malt beverages?)\b/i, departmentId: "beverages" },
   { test: /\bbeverages?\b|\bdrinks?\b|\bdrinking\b/i, departmentId: "beverages" },
-  { test: /\b(?:soyjoy|rxbar|kind bars?|clif bars?|protein bars?|fruit(?:\s*(?:&|and)\s*(?:soy|nut))?\s+bars?|soy bars?|snack bars?|nut bars?)\b/i, departmentId: "snacks" },
+  { test: /\b(?:soyjoy|rxbar|kind bars?|clif bars?|protein bars?|fruit(?:\s*(?:&|and)\s*(?:soy|nut))?\s+bars?|soy bars?|snack bars?|nut bars?|breakfast bars?|granola bars?|nutrition bars?|crumble bars?)\b/i, departmentId: "snacks" },
+  { test: /\b(?:atkins|day break)\b/i, departmentId: "breakfast" },
   { test: /\bsnack/i, departmentId: "snacks" },
   { test: /\boatshakes?\b/i, departmentId: "beverages" },
   { test: /bagel|muffin|croissant/i, departmentId: "bakery", subcategory: "Rolls & Bagels" },
@@ -183,7 +193,7 @@ const RULES: readonly Rule[] = [
   { test: /yogurt/i, departmentId: "dairy-eggs", subcategory: "Yogurt" },
   { test: /butter|margarine/i, departmentId: "dairy-eggs", subcategory: "Butter" },
   { test: /\b(?:heavy|whipping|sour)\s+creams?\b|\bcream\s+cheese\b|\bcreamers?\b|\bhalf\s*(?:&|and)\s*half\b|\bmilk\b|\bdairy\b/i, departmentId: "dairy-eggs", subcategory: "Milk" },
-  { test: /\b(?:olive|vegetable|canola|avocado|coconut)\s+oils?\b(?![^.]{0,24}\b(?:hair|body|skin|lotion|shampoo)\b)|\b(?:apple cider |white |red wine |balsamic )?vinegar\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\b(?:olive|vegetable|canola|avocado|coconut|grape[\s-]*seed)\s+oils?\b(?![^.]{0,24}\b(?:hair|body|skin|lotion|shampoo)\b)|\b(?:apple cider |white |red wine |balsamic )?vinegar\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\b(?:black|pinto|kidney|cannellini|garbanzo|refried|baked)\s+beans?\b(?!\s+bags?)|\bchickpeas?\b|\blentils?\b/i, departmentId: "pantry", subcategory: "Canned" },
   { test: /\b(?:jams?|jelly|jellies|preserves?)\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\b(?:mixed nuts|pistachios?|almonds?|cashews?|walnuts?|pecans?|peanuts?)\b/i, departmentId: "pantry", subcategory: "Nuts & Seeds" },
@@ -198,7 +208,7 @@ const RULES: readonly Rule[] = [
   { test: /\b(?:garlic\s+(?:powder|salt|seasonings?|granules?)|granulated garlic)\b/i, departmentId: "pantry", subcategory: "Condiments" },
   { test: /\bgarlic\b(?!\s+(?:press(?:es)?|crushers?|peelers?|slicers?|keepers?|graters?|mincers?|mashers?|powder|salt|seasonings?))/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\btomato(?:es)?\b(?!\s+(?:cages?|seeds?|stakes?|supports?|planters?|trellis(?:es)?))/i, departmentId: "produce", subcategory: "Vegetables" },
-  { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b/i, departmentId: "produce", subcategory: "Fruit" },
+  { test: /\b(?:bananas?|avocados?|grapes?|applesauce|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies))\b|\bapples\b|\bfresh\s+fruit\b|\bberries\b|\b(?:apple|fruit)\s+bites?\b/i, departmentId: "produce", subcategory: "Fruit" },
   { test: /\bcarrots?\b/i, departmentId: "produce", subcategory: "Vegetables" },
   { test: /\bsoups?\b/i, departmentId: "pantry" },
   { test: /\bcilantro\b|\bparsley\b|\b(?:fresh\s+)?(?:basil|mint|dill)\b/i, departmentId: "produce", subcategory: "Fresh Herbs" },
@@ -286,7 +296,7 @@ const BABY_EQUIPMENT =
   /\b(?:wipe warmers?|breast pumps?|nursing covers?|sippy cups?|toddler plates?|sleep shorts?|food makers?|baby food makers?|bottle brushes?|bottle feed(?:ing|ers?)?|baby bottles?|pacifiers?|teethers?|strollers?|car\s*seats?|cribs?|crib sheets?|bassinets?|high\s*chairs?|playards?|play\s*yards?|baby\s*swings?|nursing pillows?|diaper\s*bags?|onesies|bodysuits?|baby monitors?|door\s*knob covers?|tableware)\b/i;
 
 const BABY_CONSUMABLE =
-  /\b(?:diapers?(?!\s+pins?\b)|diapering|training pants|pull-?ups|youth pants|bedwetting|baby wipes?|infant formula|baby formula|baby foods?(?!\s*makers?\b)|food pouches?|fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?)\b/i;
+  /\b(?:diapers?(?!\s+pins?\b)|diapering|training pants|pull-?ups|youth pants|bedwetting|baby wipes?|infant formula|baby formula|baby foods?(?!\s*makers?\b)|food pouches?|fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?|little fruits?|toddler bars?)\b/i;
 
 const NOT_GROCERY =
   /\b(?:video games?|xbox|playstation|nintendo)\b|\b(?:cabinets?|bookcases?|dressers?|nightstands?|bathroom storage)\b/i;
@@ -517,7 +527,7 @@ const PILL_GEAR =
   /\b(?:pill|vitamin|supplement|medicine|medication)s?\s+(?:organizers?|planners?|boxes|cases|holders?|dispensers?|splitters?|cutters?|crushers?)\b/i;
 
 const NUTRITION_DRINK =
-  /\b(?:ensure|glucerna|pediasure)\b|\bnutrition(?:al)? (?:shakes?|drinks?|powders?)\b|\bmeal replacements?\b|\bboost\s+glucose\b|\bprotein\b[^.]{0,40}\b(?:shakes?|powders?)\b|\b(?:shakes?|powders?)\b[^.]{0,40}\bprotein\b/i;
+  /\b(?:ensure|glucerna|pediasure)\b|\bnutrition(?:al)? (?:shakes?|drinks?|powders?)\b|\bmeal replacements?\b|\bboost\s+glucose\b|\bprotein\b[^.]{0,40}\b(?:shakes?|powders?)\b|\b(?:shakes?|powders?)\b[^.]{0,40}\bprotein\b|\bketo shakes?\b|\b(?:zoneperfect|atkins)\b[^.]{0,48}\bshakes?\b/i;
 
 const TOPICAL_CARE = /\b(?:lip\s*care|lip\s*balms?|cocoa butter|lotions?|body butters?|moisturizers?|soaps?)\b/i;
 
@@ -1094,8 +1104,32 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (/\bwarming oils?\b/i.test(text)) {
     return { mapped: departmentFromName("other", "warming-oil"), blockHealth: true };
   }
-  if (/\b(?:fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?)\b/i.test(text)) {
+  if (isSodaMakerHardwareName(text)) {
+    return { mapped: departmentFromName("other", "appliances"), blockHealth: true };
+  }
+  if (isSodaMakerConsumableName(text)) {
+    return { mapped: departmentFromName("beverages", "soda-mix", "Soda"), blockHealth: true };
+  }
+  if (/\bmilk flavou?ring straws?\b|\b(?:milk|dairy)\b[^.]{0,40}\bflavou?ring straws?\b/i.test(text)) {
+    return { mapped: departmentFromName("beverages", "milk-flavoring"), blockHealth: true };
+  }
+  if (/\b(?:fruit crisps?|yogurt melts?|baby puffs?|toddler snacks?|baby snacks?|little fruits?)\b/i.test(text)) {
     return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
+  }
+  if (/\bonce upon a farm\b/i.test(text) && /\b(?:bars?|pouches?|snacks?|purees?|oat bars?)\b/i.test(text)) {
+    return { mapped: departmentFromName("baby", "baby-snack", "Baby Food"), blockHealth: true };
+  }
+  if (/\b(?:apple|fruit)\s+bites?\b/i.test(text) && !/\b(?:horse|dog|cat|pet|hamster|bird)\b/i.test(text)) {
+    return { mapped: departmentFromName("produce", "fruit-bites", "Fruit"), blockHealth: true };
+  }
+  if (
+    /\bgrape[\s-]*seed oils?\b/i.test(text) &&
+    !/\b(?:hair|body|skin|lotion|shampoo|massage)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("pantry", "grapeseed-oil", "Condiments"), blockHealth: true };
+  }
+  if (/\bfruit nectars?\b|\bnectar cocktails?\b/i.test(text)) {
+    return { mapped: departmentFromName("beverages", "fruit-nectar", "Juice"), blockHealth: true };
   }
   if (/\b(?:bouillon|broth cubes?|sweetener tablets?|sweet\s*'?n\s*low)\b/i.test(text)) {
     return { mapped: departmentFromName("pantry", "seasoning", "Condiments"), blockHealth: true };

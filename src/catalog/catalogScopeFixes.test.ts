@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isCoffeeConsumableName, isCoffeeHardwareName, mapToDepartment } from "./departments";
-import { groceryScopeDenial } from "./groceryScope";
+import { groceryScopeDenial, isSodaMakerConsumableName, isSodaMakerHardwareName } from "./groceryScope";
 
 const KEEP_PODS = [
   "Gloria Jeans Coffee, Butter Toffee, K-Cup Portion Pack For Keurig K-Cup Brewers (Pack Of 24)",
@@ -431,5 +431,172 @@ describe("live dry-run food, baby, pet, and OTC false positives", () => {
       mapToDepartment(undefined, "Hershey's Mini Kisses Mug Cake Mix, 3 oz , with 10 oz Ceramic Mug").departmentId,
       "pantry"
     );
+  });
+});
+
+describe("final live food and beverage false positives", () => {
+  const KEEP: Array<{ name: string; categories?: string[]; departmentId: string | string[] }> = [
+    {
+      name: "Milk Magic Strawberry Milk Flavoring Straws 4 Count",
+      categories: ["Party & Occasions"],
+      departmentId: "beverages",
+    },
+    {
+      name: "Milk Magic Strawberry Milk Flavoring Straws 4 Count",
+      categories: ["Home/Party & Occasions"],
+      departmentId: "beverages",
+    },
+    { name: "Milk Magic Strawberry Milk Flavoring Straws 4 Count", departmentId: "beverages" },
+    {
+      name: "SodaStream USA 238131 440 ml Cola Soda Mix",
+      categories: ["Appliances"],
+      departmentId: "beverages",
+    },
+    {
+      name: "SodaStream USA 238131 440 ml Cola Soda Mix",
+      categories: ["Home/Appliances"],
+      departmentId: "beverages",
+    },
+    { name: "SodaStream USA 238131 440 ml Cola Soda Mix", departmentId: "beverages" },
+    {
+      name: "Tonnelli 100% Pure Kosher Grapeseed Oil, 33.8oz Bottle, Gourmet Quality, Product of Spain, Non GMO Verified, Certified Kosher, Perfect for High Heat Frying and Cooking",
+      categories: ["Seasonal"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Tonnelli 100% Pure Kosher Grapeseed Oil, 33.8oz Bottle, Gourmet Quality, Product of Spain, Non GMO Verified, Certified Kosher, Perfect for High Heat Frying and Cooking",
+      categories: ["Food/Seasonal"],
+      departmentId: "pantry",
+    },
+    {
+      name: "Shahia Premium Fruit Nectar Cocktail, 33.8 Fl Oz",
+      categories: ["Seasonal"],
+      departmentId: "beverages",
+    },
+    {
+      name: "Shahia Premium Fruit Nectar Cocktail, 33.8 Fl Oz",
+      categories: ["Food/Seasonal"],
+      departmentId: "beverages",
+    },
+    { name: "Chiquita: Red Apple Bites, 12 oz", categories: ["Baby"], departmentId: "produce" },
+    { name: "Chiquita: Red Apple Bites, 12 oz", categories: ["Food/Baby"], departmentId: "produce" },
+    { name: "Chiquita: Red Apple Bites, 12 oz", departmentId: "produce" },
+    {
+      name: "Parent's Choice: Pineapple-Pear Little Fruits, 1 oz",
+      categories: ["Baby"],
+      departmentId: "baby",
+    },
+    {
+      name: "Parent's Choice: Pineapple-Pear Little Fruits, 1 oz",
+      categories: ["Food/Baby"],
+      departmentId: "baby",
+    },
+    {
+      name: "Once Upon a Farm™ Organic Smart Wheels Pineapple & Greens Bars",
+      categories: ["Baby"],
+      departmentId: "baby",
+    },
+    {
+      name: "Once Upon a Farm™ Organic Smart Wheels Pineapple & Greens Bars",
+      categories: ["Food/Baby"],
+      departmentId: "baby",
+    },
+    { name: "Roots Farm Fresh World Famous Tater Tots", departmentId: "frozen" },
+    { name: "Microbreweries Mikes Harder Fruit Punch 1/24c", departmentId: "beverages" },
+    { name: "Atkins Day Break: 5 Fruit Crumble Bars, 6 Oz", departmentId: ["breakfast", "snacks"] },
+    {
+      name: "ZonePerfect Keto Shake, Pineapple Coconut, True Keto Macros To Burn Body Fat, Made With MCTs",
+      departmentId: "beverages",
+    },
+  ];
+
+  const REJECT = [
+    "Soda Stream 6093976 30 oz Fizz & Go Carbonator Bottle - Pink",
+    "SodaStream Terra Sparkling Water Maker",
+    "SodaStream CO2 Carbonator Cylinder",
+    "SodaStream 1L Carbonating Bottles Twin Pack",
+    "Summer Infant - Secure Comfort Foam Booster, Rasberry",
+    "Little Remedies Gas Relief Drops, Natural Berry Flavor, Safe for Newborns, Children's Health 1 fl oz",
+    "Parent's Choice Bottle",
+    "Parent's Choice Pacifier",
+    "Parent's Choice Sippy Cup",
+    "Parent's Choice Stroller",
+    "Parent's Choice High Chair",
+    "Vibrant Life Apple Flavored Horse Treat Nuggets, 4 lb",
+    "Kaytee Alfalfa Nibblers -- Berry 5 oz",
+    "Supreme Tiny Friends Farm Harry Hamster Fruity Nutty Mix",
+    "Akasha Faux Orange Fruit",
+    "Organic Potted Cilantro Green Live Plant, 1 Each",
+    "Apple iPhone 5 32gb",
+    "Applecare+ for iPhone",
+    "Onn Apple 30pin Sync & Charge Cbl",
+    "Cafe Brew Reusable Single Serve Coffee Filter System",
+    "Keurig My K-Cup Reusable Coffee Filter",
+    "Manna™ Studded Tumbler",
+    "Thermos ICON Series Insulated Tumbler",
+    "ripple Passion Fruit 0% Nicotine Diffuser",
+    "Harmless Cigarette,Mixed Berry & Tropical Fusion,Quit Smoking Aid",
+    "Blistex Superfruit Soother Lip Protectant",
+    "Orajel Oj Toddler Trng Tp Fruit",
+    "Party Straws 50 Count",
+  ];
+
+  it("rescues the 11 live grocery and beverage titles from Other", () => {
+    for (const row of KEEP) {
+      const mapped = mapToDepartment(row.categories, row.name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(
+        outside,
+        false,
+        `${row.categories?.join("/") ?? ""} ${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+      assert.notEqual(mapped.reason, "none", row.name);
+      const allowed = Array.isArray(row.departmentId) ? row.departmentId : [row.departmentId];
+      assert.equal(
+        allowed.includes(mapped.departmentId),
+        true,
+        `${row.name} → ${mapped.departmentId} ${mapped.reason}`
+      );
+    }
+    assert.equal(isSodaMakerConsumableName("SodaStream USA 238131 440 ml Cola Soda Mix"), true);
+    assert.equal(isSodaMakerHardwareName("SodaStream USA 238131 440 ml Cola Soda Mix"), false);
+    assert.equal(groceryScopeDenial(["Home/Appliances"], "SodaStream USA 238131 440 ml Cola Soda Mix"), null);
+    assert.equal(
+      mapToDepartment(["Party & Occasions"], "Milk Magic Strawberry Milk Flavoring Straws 4 Count").reason?.includes(
+        "party"
+      ),
+      false
+    );
+  });
+
+  it("keeps soda-maker hardware, baby gear, pet feed, electronics, and personal-care false friends out of scope", () => {
+    for (const name of REJECT) {
+      const mapped = mapToDepartment(undefined, name);
+      const outside = mapped.signal === "excluded" || mapped.departmentId === "other";
+      assert.equal(outside, true, `${name} → ${mapped.departmentId} ${mapped.reason}`);
+    }
+    assert.equal(isSodaMakerHardwareName("Soda Stream 6093976 30 oz Fizz & Go Carbonator Bottle - Pink"), true);
+    assert.equal(groceryScopeDenial(undefined, "Soda Stream 6093976 30 oz Fizz & Go Carbonator Bottle - Pink"), "appliances");
+    assert.equal(
+      mapToDepartment(["Home/Appliances"], "Soda Stream 6093976 30 oz Fizz & Go Carbonator Bottle - Pink").departmentId,
+      "other"
+    );
+    assert.equal(mapToDepartment(["Baby"], "Parent's Choice Pacifier").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Parent's Choice Sippy Cup").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Parent's Choice Stroller").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Parent's Choice High Chair").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Parent's Choice Bottle").departmentId, "other");
+    assert.equal(mapToDepartment(["Baby"], "Summer Infant - Secure Comfort Foam Booster, Rasberry").departmentId, "other");
+    assert.equal(
+      mapToDepartment(["Baby"], "Little Remedies Gas Relief Drops, Natural Berry Flavor, Safe for Newborns, Children's Health 1 fl oz")
+        .departmentId,
+      "other"
+    );
+    assert.equal(mapToDepartment(["Baby"], "Orajel Oj Toddler Trng Tp Fruit").departmentId, "other");
+    assert.equal(mapToDepartment(["Party & Occasions"], "Party Straws 50 Count").departmentId, "other");
+    assert.equal(groceryScopeDenial(undefined, "Akasha Faux Orange Fruit"), "faux-fruit");
+    assert.equal(groceryScopeDenial(undefined, "Organic Potted Cilantro Green Live Plant, 1 Each"), "live-plant");
+    assert.equal(groceryScopeDenial(undefined, "Apple iPhone 5 32gb"), "electronics");
+    assert.notEqual(mapToDepartment(undefined, "Grapeseed Oil Hair Serum").departmentId, "pantry");
   });
 });

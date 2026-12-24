@@ -108,6 +108,33 @@ export function isMicrowaveFoodName(name: string): boolean {
   return /\b(?:cups?|mac(?:aroni)?|rice|chili|dumplings|pasta|pouches?|ready|meals?|popcorn|oatmeal|soups?)\b/i.test(text);
 }
 
+const SODA_MAKER_BRAND = /\b(?:soda[\s-]*streams?|sodastreams?)\b/i;
+const SODA_MAKER_HARDWARE =
+  /\b(?:carbonators?|carbonating bottles?|carbonator bottles?|co2|cylinders?|cartridges?|sparkling water makers?|soda makers?|soda machines?)\b/i;
+const SODA_MAKER_CONSUMABLE =
+  /\b(?:soda mix(?:es)?|drink mix(?:es)?|syrups?|flavou?r(?:s|ings?)?(?:\s+packs?)?|drops)\b/i;
+
+/** SodaStream syrup, soda mix, and flavor packs are grocery drinks. */
+export function isSodaMakerConsumableName(name: string): boolean {
+  const text = name.trim();
+  if (!text || !SODA_MAKER_CONSUMABLE.test(text)) return false;
+  if (SODA_MAKER_HARDWARE.test(text) && !/\b(?:mix(?:es)?|syrups?|flavou?rs?)\b/i.test(text)) return false;
+  return SODA_MAKER_BRAND.test(text) || /\bsoda mix(?:es)?\b/i.test(text);
+}
+
+/** Carbonator bottles, machines, and CO2 cylinders stay out of the grocery catalog. */
+export function isSodaMakerHardwareName(name: string): boolean {
+  const text = name.trim();
+  if (!text || isSodaMakerConsumableName(text)) return false;
+  if (/\bcarbonator bottles?\b|\bcarbonating bottles?\b/i.test(text)) return true;
+  if (!SODA_MAKER_BRAND.test(text) && !/\bcarbonators?\b/i.test(text)) return false;
+  return (
+    SODA_MAKER_HARDWARE.test(text) ||
+    /\b(?:bottles?|machines?|makers?|kits?|refills?)\b/i.test(text) ||
+    SODA_MAKER_BRAND.test(text)
+  );
+}
+
 /** Durable-good titles. Checked only when the name is not a consumable above. */
 export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   { id: "appliance-delivery", test: /\bappliance delivery\b|\b(?:furniture|mattress|appliance)\s+delivery\b/i },
@@ -171,7 +198,7 @@ function keepDespiteGearName(title: string, ruleId: string): boolean {
     return /\bwith toys?\b/i.test(title) && /\b(?:cand(?:y|ies)|chocolates?|snacks?|easter baskets?)\b/i.test(title);
   }
   if (ruleId === "appliances") {
-    return isMicrowaveFoodName(title);
+    return isMicrowaveFoodName(title) || isSodaMakerConsumableName(title);
   }
   return false;
 }
@@ -216,6 +243,9 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
   if (title && GROCERY_CONSUMABLE_NAME.test(title)) {
     return null;
   }
+  if (title && isSodaMakerHardwareName(title)) {
+    return "appliances";
+  }
   if (title) {
     for (const rule of WALMART_NAME_DENY) {
       if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
@@ -226,7 +256,9 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
     if (categoryAllowed(segment)) continue;
     if (GROCERY_CONSUMABLE_NAME.test(segment)) continue;
     for (const rule of WALMART_CATEGORY_DENY) {
-      if (rule.test.test(segment)) deny = rule.id;
+      if (!rule.test.test(segment)) continue;
+      if (rule.id === "appliances" && title && isSodaMakerConsumableName(title)) continue;
+      deny = rule.id;
     }
   }
   return deny;
