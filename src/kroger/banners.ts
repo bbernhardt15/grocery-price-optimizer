@@ -93,7 +93,7 @@ const CHAIN_ALIASES: Array<[RegExp, KrogerBannerId]> = [
 ];
 
 const NON_GROCERY =
-  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?|express)\b/i;
+  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?)\b/i;
 
 const GROCERY_DEPT = /\b(?:grocery|produce|deli|bakery|dairy|meat|seafood|floral)\b/i;
 

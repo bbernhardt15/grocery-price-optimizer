@@ -35,9 +35,11 @@ describe("Phase 2 Shop experience", () => {
     assert.equal(locationPillLabel("45103", ["Kroger", "Walmart"]), "45103 · Kroger + Walmart ▾");
     assert.equal(locationPillLabel("90012", ["Ralphs", "Walmart"]), "90012 · Ralphs + Walmart ▾");
     assert.match(shopQtyHtml({ id: "milk", title: `Milk "sale" <b>`, quantity: 1, added: false }), /Milk &quot;sale&quot; &lt;b&gt;/);
-    assert.match(app, /aria-modal/);
+    assert.match(app, /productDialog\.showModal\(\)/);
     assert.match(app, /event\.key === "Escape"/);
     assert.match(css, /\.detail-cta/);
+    assert.match(css, /#product-dialog \.price/);
+    assert.match(css, /scroll-padding-bottom/);
     assert.match(app, /host\.hidden = items\.length === 0/);
   });
 

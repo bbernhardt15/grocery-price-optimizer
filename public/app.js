@@ -4109,8 +4109,7 @@ function openProduct(product, choices = []) {
     <button type="button" class="primary" id="dialog-add">Add to list · ${escapeHtml(priceText(product) || "")}</button>
   </div>`;
   if (!detailReturnFocus) detailReturnFocus = document.activeElement;
-  if (!productDialog.open) productDialog.show();
-  productDialog.setAttribute("aria-modal", "true");
+  if (!productDialog.open) productDialog.showModal();
   if (!detailHistory) {
     history.pushState({ ggDetail: 1 }, "");
     detailHistory = true;

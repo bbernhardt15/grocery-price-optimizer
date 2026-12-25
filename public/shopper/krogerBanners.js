@@ -57,7 +57,7 @@ const ALIASES = [
 ];
 
 const NON_GROCERY =
-  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?|express)\b/i;
+  /\b(?:shell(?:\s+company)?|turkey\s*hill|loaf\s*'?n\s*jug|kwik\s*shop|quik\s*stop|smith'?s?\s+express|fuel(?:\s+center)?|gas(?:\s+station)?|convenience|c-?store|kroger\s+fuel|turbo\s+tanks?)\b/i;
 
 export const FALLBACK_BANNER = withCart(BANNERS.kroger);
 export const KROGER_CART_HOSTS = new Set(Object.values(BANNERS).map((row) => row.cartHost));

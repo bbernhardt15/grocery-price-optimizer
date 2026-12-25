@@ -78,7 +78,7 @@ for (const size of [
     await expect(detail).toBeHidden();
   });
 
-  test(`G, Home, and More stay tappable with the detail sheet open at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`detail sheet closes on backdrop tap and tabs stay usable at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.route("**/api/catalog/browse**", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [milk], total: 1, facets: { brands: [] } }) });
@@ -92,15 +92,18 @@ for (const size of [
     await page.locator("button.card-open").first().click();
     const detail = page.locator("#product-dialog");
     await expect(detail).toBeVisible();
+    await expect(detail).toHaveJSProperty("open", true);
     await expect(page.locator("#chip-hint")).toBeHidden();
     await expect(page.locator(".dept-chips")).toBeVisible();
-    await page.locator("#brand-home").click();
+    await page.mouse.click(24, 24);
     await expect(detail).toBeHidden();
     await page.locator("button.card-open").first().click();
     await expect(detail).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await page.locator('#step-bar [data-tab="account"]').click();
     await page.locator('#step-bar [data-tab="shop"]').click();
-    await expect(detail).toBeHidden();
+    await expect(page.locator("#search")).toBeVisible();
   });
 
   test(`clear trip stays empty after refresh at ${size.width}x${size.height}`, async ({ page }) => {

@@ -67,6 +67,19 @@ describe("Kroger-family banner mapping", () => {
     );
     assert.equal(isGroceryKrogerLocation({ chain: "UNKNOWN MART", name: "Corner", locationId: "1" }), false);
     assert.equal(isGroceryKrogerLocation({ chain: "KROGER", name: "Kroger Batavia", locationId: "01400441" }), true);
+    assert.equal(isNonGroceryKrogerChain("HART", "Harris Teeter Express"), false);
+    assert.equal(
+      isGroceryKrogerLocation({
+        chain: "HART",
+        name: "Harris Teeter Express",
+        locationId: "09700123",
+        departments: [
+          { id: "01", name: "Grocery" },
+          { id: "09", name: "Pharmacy" },
+        ],
+      }),
+      true
+    );
     const picked = pickGroceryLocation([
       { locationId: "111", chain: "SHELL COMPANY", name: "Shell" },
       { locationId: "01400441", chain: "KROGER", name: "Kroger" },
@@ -110,5 +123,6 @@ describe("Kroger-family banner mapping", () => {
     assert.equal(clientBannerFromChain("RALPHS").name, "Ralphs");
     assert.equal(clientCartUrl("harristeeter"), "https://www.harristeeter.com/cart");
     assert.equal(clientNonGrocery("SHELL COMPANY"), true);
+    assert.equal(clientNonGrocery("HART", "Harris Teeter Express"), false);
   });
 });
