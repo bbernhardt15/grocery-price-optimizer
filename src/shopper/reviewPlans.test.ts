@@ -326,7 +326,8 @@ describe("review store cards", () => {
     const detailsEnd = html.indexOf("</details>");
     const button = html.indexOf("Send to Kroger cart");
     assert.ok(detailsEnd > 0);
-    assert.ok(button > detailsEnd);
+    assert.ok(button > 0);
+    assert.ok(button < detailsEnd);
     assert.match(html, /16 items/);
     assert.match(html, /\$40\.00/);
     assert.match(html, /before tax/);

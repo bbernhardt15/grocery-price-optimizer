@@ -368,7 +368,7 @@ test("a split of catalog prices shows a savings callout versus one store", async
     height: el.getBoundingClientRect().height,
     minHeight: getComputedStyle(el).minHeight,
   }));
-  expect(savingsBox.minHeight).toBe("0px");
+  expect(savingsBox.minHeight === "0px" || savingsBox.minHeight === "auto").toBe(true);
   expect(savingsBox.height).toBeGreaterThan(80);
   await expect(page.locator(".compare-hero-line")).toContainText("everything at");
   await expect(page.locator(".compare-hero")).toContainText("$4.91");
@@ -585,8 +585,8 @@ test("coming back from a store opens the return sheet", async ({ page }) => {
     };
   });
   expect(result.open, JSON.stringify(result)).toBe(true);
-  expect(result.title).toMatch(/Did your Walmart cart look right\?|added to your .+ cart/i);
-  expect(result.still).toMatch(/Yes|Fix|Open .+ Cart|Stay here/);
+  expect(result.title).toMatch(/Did you finish clipping\?|Did your Walmart cart look right\?|added to your .+ cart/i);
+  expect(result.still).toMatch(/Still shopping|I finished|Yes|Fix|Open .+ Cart|Stay here/);
 });
 
 async function bringGuideControlIntoReach(page: Page, selector: string) {

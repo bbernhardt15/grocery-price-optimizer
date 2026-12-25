@@ -139,7 +139,7 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
 
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("#trip")).toContainText("$5.70");
-  await expect(page.locator(".savings-card")).not.toContainText("$0.00");
+  await expect(page.locator(".compare-hero")).not.toContainText("$0.00");
   await expect(page.locator("[data-flow='plan']")).not.toHaveAttribute("aria-busy", "true");
   await expect(page.locator("[data-review-stable='loading']")).toHaveCount(0);
   const kroger = page.locator("[data-store='Kroger'] .review-store-head");

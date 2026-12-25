@@ -65,6 +65,7 @@ export function reviewStoreCardHtml(card) {
       <p class="review-store-meta"><span>${escapeText(card.countLabel)}</span>${distance}${total}</p>
     </header>
     ${card.extraHtml || ""}
+    <div class="shop-actions review-checkout">${card.actionHtml || ""}</div>
     <div class="review-store-main">
       <details class="store-fold">
         <summary>Items in this cart</summary>
@@ -73,7 +74,6 @@ export function reviewStoreCardHtml(card) {
         <ul class="review-lines">${card.itemsHtml || ""}</ul>
         ${card.swapsHtml || ""}
       </details>
-      <div class="shop-actions review-checkout">${card.actionHtml || ""}</div>
     </div>
     ${card.couponsHtml || ""}
   </article>`;

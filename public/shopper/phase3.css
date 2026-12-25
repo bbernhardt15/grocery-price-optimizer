@@ -475,11 +475,23 @@ body:not([data-tab="list"]) .list-footer {
 }
 
 .compare-hero {
-  margin: 0 0 14px;
-  padding: 14px 16px;
+  margin: 0 0 10px;
+  padding: 10px 14px;
   border-radius: 16px;
   background: var(--savings-soft);
   color: var(--ink);
+  min-height: 0;
+}
+
+.compare-hero h2 {
+  font-size: 1.05rem;
+}
+
+.compare-hero .muted,
+.compare-hero-line,
+.compare-hero .savings-callout {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
 }
 
 .compare-hero h2 {
@@ -585,12 +597,31 @@ body:not([data-tab="list"]) .list-footer {
 .review-store .handoff-btn {
   width: 100%;
   min-height: 48px;
-  margin-top: 10px;
+  margin-top: 8px;
   border: 0;
   border-radius: 14px;
   background: var(--accent);
   color: #fff;
   font-weight: 800;
+}
+
+.review-store .cart-coupon-callout {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+}
+
+.review-store .cart-coupon-callout p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.review-store .cart-coupon-honest {
+  display: none;
+}
+
+body[data-step="plan"] .plan-choice,
+body[data-step="plan"] .plan-choice-single {
+  display: none !important;
 }
 
 .review-line {
