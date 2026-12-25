@@ -64,7 +64,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await expect(page.locator("button.card-open").first()).toBeVisible();
     await page.locator("button.card-open").first().evaluate((node) => (node as HTMLButtonElement).click());
     const detail = page.locator("#product-dialog");
@@ -78,7 +78,7 @@ for (const size of [
     await expect(detail).toBeHidden();
   });
 
-  test(`G, Home, and More stay tappable with the detail sheet open at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`detail sheet closes on backdrop tap and tabs stay usable at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.route("**/api/catalog/browse**", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [milk], total: 1, facets: { brands: [] } }) });
@@ -88,19 +88,22 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await page.locator("button.card-open").first().click();
     const detail = page.locator("#product-dialog");
     await expect(detail).toBeVisible();
+    await expect(detail).toHaveJSProperty("open", true);
     await expect(page.locator("#chip-hint")).toBeHidden();
     await expect(page.locator(".dept-chips")).toBeVisible();
-    await page.locator("#brand-home").click();
+    await page.mouse.click(24, 24);
     await expect(detail).toBeHidden();
     await page.locator("button.card-open").first().click();
     await expect(detail).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await page.locator('#step-bar [data-tab="account"]').click();
     await page.locator('#step-bar [data-tab="shop"]').click();
-    await expect(detail).toBeHidden();
+    await expect(page.locator("#search")).toBeVisible();
   });
 
   test(`clear trip stays empty after refresh at ${size.width}x${size.height}`, async ({ page }) => {
@@ -341,7 +344,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await expect(page.locator("#grid .card").first()).toBeVisible();
     const afterOpen = browses;
     await page.locator("#filters-open").evaluate((node) => (node as HTMLButtonElement).click());
@@ -555,7 +558,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await page.locator("#ask-import").click();
     await page.locator("#import-paste").fill("Whole Milk");
     await page.locator("#import-find").click();
@@ -569,7 +572,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     await page.locator("#search").fill("Kroger® Parmesan");
     await page.locator("#search").press("Enter");
     await expect(page.locator("#grid").getByText(/Parmesan/i).first()).toBeVisible();
@@ -583,7 +586,7 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").evaluate((node) => (node as HTMLButtonElement).click());
+    await page.locator("#search").waitFor();
     const started = Date.now();
     await page.locator("[data-dept='dairy-eggs']").first().evaluate((node) => (node as HTMLButtonElement).click());
     await expect(page.locator("#grid .card").nth(7)).toBeVisible();
@@ -597,16 +600,20 @@ for (const size of [
       localStorage.setItem("gg-zip", "45103");
     });
     await unlock(page);
-    await page.locator("#browse-toggle").click();
+    await page.locator("#search").waitFor();
     await page.locator("#search").fill("coke 12");
     await page.locator("#search").press("Enter");
-    const card = page.locator("#grid .card").filter({ has: page.locator("[data-flavor='diet']") }).first();
+    const card = page.locator("#grid .card").filter({ hasText: /coca-?cola|coke/i }).first();
     await expect(card).toBeVisible();
-    await expect(card.locator("[data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
-    const diet = card.getByRole("radio", { name: "Diet" });
+    await expect(card).toContainText(/12\s*pk/i);
+    await card.locator("[data-open]").click();
+    const sheet = page.locator("#product-dialog");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator("[data-detail-size][aria-pressed='true'], [data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
+    const diet = sheet.getByRole("radio", { name: "Diet" });
     await diet.click();
     await expect(diet).toHaveAttribute("aria-checked", "true");
-    await expect(card.locator("[data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
+    await expect(sheet.locator("[data-detail-size][aria-pressed='true'], [data-size-id][aria-checked='true'], .size-current")).toContainText(/12\s*pk/i);
   });
 
   test(`the menu shows the shell version and commit at ${size.width}x${size.height}`, async ({ page }) => {

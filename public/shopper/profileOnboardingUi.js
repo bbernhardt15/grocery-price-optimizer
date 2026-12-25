@@ -52,6 +52,7 @@ import { PROFILE_CONNECT_KEY, storeConnectCopy } from "./storeConnect.js";
 import { suggestZipChoices } from "./zipSuggest.js";
 import { fieldZip, ZIP_PLACEHOLDER } from "./zipField.js";
 import { installChainColors } from "./chainColors.js";
+import { bannerForZip, displayKrogerBannerName, readSavedBanner } from "./krogerBanners.js";
 import { jumpHidden, tripAddStatus, tripSelectFromScroll } from "./tripAdd.js";
 
 function escapeText(value) {
@@ -254,7 +255,7 @@ export function mountProfileOnboarding(deps = {}) {
         <button type="button" class="ghost" id="profile-use-location">Use my location</button>
         <p id="profile-store-note" class="muted">Nearby stores show up here.</p>
         <div id="profile-store-list" class="store-choices"></div>
-        <p class="muted">Compare Kroger and Walmart prices in seconds.</p>
+        <p class="muted" id="profile-compare-copy">Compare Kroger-family and Walmart prices in seconds.</p>
         <button type="button" class="primary" id="profile-get-started">Get started</button>`;
     }
     if (step.kind === "connect") {
@@ -605,8 +606,16 @@ export function mountProfileOnboarding(deps = {}) {
     placeStoresState = names.length ? "ready" : "empty";
     const selected = new Set(draft.shopStores || []);
     const open = !draft.shopStores?.length;
-    host.innerHTML = storeChoiceHtml(names, { selected, open });
+    const savedBanner = readSavedBanner(typeof localStorage !== "undefined" ? localStorage : null);
+    const banner = savedBanner?.name ? savedBanner : bannerForZip(zip);
+    host.innerHTML = storeChoiceHtml(names, {
+      selected,
+      open,
+      displayName: (name) => displayKrogerBannerName(name, banner.name),
+    });
     if (note) note.textContent = nearby.note || "Stores within about 25 miles. Uncheck one to leave it out.";
+    const compare = $("profile-compare-copy");
+    if (compare) compare.textContent = `Compare ${banner.name} and Walmart prices in seconds.`;
     paintStoreConnect(names);
     lockOnboardingScroll();
   }
@@ -666,7 +675,12 @@ export function mountProfileOnboarding(deps = {}) {
       /* private browsing */
     }
     try {
-      const response = await fetch("/api/kroger/connect", { method: "POST", headers: { Accept: "application/json" } });
+      const zip = normalizeZipInput(currentZipRaw());
+      const response = await fetch("/api/kroger/connect", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ zip }),
+      });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.authorizeUrl) {
         try {
@@ -704,6 +718,8 @@ export function mountProfileOnboarding(deps = {}) {
     const blocked = Boolean(five && outOfAreaMessage(five));
     const ready = Boolean(five) && !blocked && document.activeElement !== field;
     next.hidden = !ready;
+    const start = $("profile-get-started");
+    if (start) start.hidden = Boolean(five) && !blocked;
     const chip = $("profile-zip-done");
     if (chip) chip.classList.toggle("is-set", Boolean(five) && !blocked);
   }

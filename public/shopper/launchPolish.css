@@ -290,8 +290,8 @@ a.handoff-btn:active,
 #import-accept:disabled,
 #import-find:disabled {
   opacity: 1;
-  background: var(--bg-accent);
-  color: var(--muted);
+  background: #e5e7eb;
+  color: #111827;
   border: 1px solid var(--line);
   transform: none;
 }
@@ -594,8 +594,8 @@ details[open] > :not(summary) {
 :root[data-resolved="dark"] #learned-add-trip-top:disabled,
 :root[data-resolved="dark"] #import-accept:disabled,
 :root[data-resolved="dark"] #import-find:disabled {
-  background: var(--bg-accent);
-  color: var(--muted);
+  background: #1e2430;
+  color: #f3f4f6;
   border-color: var(--line);
 }
 

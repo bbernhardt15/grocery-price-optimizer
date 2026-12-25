@@ -174,9 +174,15 @@ function stripFillers(name: string): string {
   return next;
 }
 
+function keepsVariableWeightRange(name: string, index: number): boolean {
+  if (/\bvariable\s+(?:weight|wt)\b/i.test(name) && /\d+(?:\.\d+)?\s*[-–]\s*\d+/.test(name)) return true;
+  return /\d(?:\.\d+)?\s*[-–]\s*$/.test(name.slice(0, index));
+}
+
 function pullSize(name: string): { name: string; size?: string } {
   const match = name.match(SIZE_PHRASE);
   if (!match || match.index === undefined) return { name };
+  if (keepsVariableWeightRange(name, match.index)) return { name: clean(name) };
   const size = clean(match[0]);
   const rest = clean(`${name.slice(0, match.index)} ${name.slice(match.index + match[0].length)}`);
   if (!/[a-z]/i.test(rest)) return { name: clean(name) };

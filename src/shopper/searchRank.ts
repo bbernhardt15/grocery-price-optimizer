@@ -199,7 +199,37 @@ function tierOf(item: RankItem, context: RankContext): number {
   return 1;
 }
 
-/** Stable order: personal, then price and store brands, then specialty and the rest. */
+function queryTokens(query: unknown): string[] {
+  return String(query || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function nameWords(item: RankItem): string[] {
+  return `${item.name || ""} ${item.familyName || ""}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word && !/^(?:\d+(?:\.\d+)?|gal|oz|lb|lbs|ct|pk|pack|fl|l|liter|litre|count)$/i.test(word));
+}
+
+/** Higher is a closer word match. Last-word hits beat modifier hits; mid-word hits stay last. */
+export function searchRelevance(item: RankItem, query: unknown): number {
+  const tokens = queryTokens(query);
+  if (!tokens.length) return 0;
+  const words = nameWords(item);
+  const last = words.at(-1) || "";
+  let score = 0;
+  for (const token of tokens) {
+    if (words.includes(token)) score += last === token ? 50 : 35;
+    else if (last.startsWith(token)) score += 30;
+    else if (words.some((word) => word.startsWith(token))) score += 15;
+    else if (words.some((word) => word.includes(token))) score += 4;
+  }
+  return score;
+}
+
+/** Stable order: personal, then word relevance, then price and store brands. */
 export function rankSearchResults<T extends RankItem>(items: T[] | null | undefined, context: RankContext = {}): T[] {
   return (items || [])
     .map((item, index) => ({
@@ -207,6 +237,7 @@ export function rankSearchResults<T extends RankItem>(items: T[] | null | undefi
       index,
       tier: tierOf(item, context),
       personal: personalKind(item, context),
+      relevance: searchRelevance(item, context.query),
       price: itemShelfPrice(item),
       store: isCommonStoreBrand(item) ? 0 : 1,
     }))
@@ -214,6 +245,7 @@ export function rankSearchResults<T extends RankItem>(items: T[] | null | undefi
       (a, b) =>
         a.tier - b.tier ||
         PERSONAL_ORDER[a.personal] - PERSONAL_ORDER[b.personal] ||
+        b.relevance - a.relevance ||
         a.price - b.price ||
         a.store - b.store ||
         a.index - b.index

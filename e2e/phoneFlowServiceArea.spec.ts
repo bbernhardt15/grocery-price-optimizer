@@ -35,7 +35,7 @@ test("an in-area ZIP completes the normal path and a plan", async ({ page }) => 
   await page.locator("#profile-skip").click();
   await expect(page.locator("#profile-onboard")).toBeHidden();
 
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   const details = page.getByRole("button", { name: /Details for/ }).first();
   await expect(details).toBeVisible();
   await details.click();
@@ -59,9 +59,9 @@ test("an in-area ZIP completes the normal path and a plan", async ({ page }) => 
   await expect(productDialog.locator(".price")).toContainText(/\$\d+\.\d{2}/);
   await productDialog.locator("#dialog-close").click();
 
-  const add = page.locator("#grid input[data-check]").first();
+  const add = page.locator("#grid [data-quick-add], #grid [data-inc]").first();
   await expect(add).toBeVisible();
-  await add.check();
+  await add.click();
   const preference = page.locator("#profile-onboard");
   const opened = await preference.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false);
   if (opened) {

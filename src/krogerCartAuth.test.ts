@@ -139,6 +139,8 @@ describe("signed OAuth cart state", () => {
     assert.equal(verified.locationId, "01400441");
     assert.deepEqual(verified.items, cart.items);
     assert.equal(verified.exp, now + 15 * 60 * 1000);
+    const withBanner = signCartState(config, { ...cart, banner: "ralphs" }, now);
+    assert.equal(verifyCartState(config, withBanner, now + 1_000)?.banner, "ralphs");
   });
 
   it("rejects tampered state and expired state", () => {

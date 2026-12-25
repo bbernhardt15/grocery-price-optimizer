@@ -33,6 +33,7 @@ const KROGER_BANNERS = [
   "jayc",
   "owens",
   "owen s",
+  "copps",
   "ruler",
   "ruler foods",
 ];

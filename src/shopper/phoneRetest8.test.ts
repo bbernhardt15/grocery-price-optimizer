@@ -61,7 +61,7 @@ describe("eighth phone test", () => {
     assert.match(header, /id="menu-open"/);
     assert.doesNotMatch(header, /What do you need\?/);
     assert.match(html, /placeholder="Search the catalog"/);
-    assert.match(html, /Browse the catalog by aisle/);
+    assert.match(html, /id="shop-zip-pill"/);
     assert.match(html, /Scan fridge or pantry/);
     assert.match(html, /id="menu-home"/);
     assert.match(html, /id="menu-redo"/);

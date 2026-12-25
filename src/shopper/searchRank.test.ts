@@ -54,6 +54,18 @@ describe("item search ranking", () => {
     assert.ok(usual.findIndex((item) => item.id === "gv") < usual.findIndex((item) => item.id === "fairlife"));
   });
 
+  it("ranks word-start milk above chocolate bars and mild salsa", () => {
+    const ranked = rankSearchResults(
+      [
+        { id: "bar", name: "Milk Chocolate Bar", brand: "Hershey's", bestOffer: { price: 1.28 } },
+        { id: "salsa", name: "Mild Salsa", brand: "Pace", bestOffer: { price: 2.68 } },
+        { id: "milk", name: "Whole Milk 1 gal", brand: "Kroger", bestOffer: { price: 2.89 } },
+      ],
+      { query: "mil" }
+    );
+    assert.equal(ranked[0]?.id, "milk");
+  });
+
   it("ranks a store-brand preference and the cheaper store brand before specialty milk", () => {
     const kroger = milk("kroger", "Kroger", 2.79, { name: "2% Milk", storeBrand: true });
     const ranked = rankSearchResults([fairlife, great, kroger], {

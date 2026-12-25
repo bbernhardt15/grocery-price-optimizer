@@ -341,7 +341,7 @@ test("a long aisle and in-store list keep a scroll target while work is in fligh
     );
   });
   await unlock(page);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await expect(page.locator("#grid .card").nth(10)).toBeVisible();
   const shelfTall = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(shelfTall).toBeGreaterThan(600);
@@ -474,7 +474,7 @@ test("Refine budget stays reachable when the viewport is short", async ({ page }
   });
   await unlock(page);
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#filters-open").click();
   const filters = page.locator("#filters");
   await filters.evaluate((el) => {
@@ -911,7 +911,7 @@ test("Refine checkboxes stay clickable while the guide is up", async ({ page }) 
     localStorage.setItem("gg-list", JSON.stringify([{ id: "custom:milk", itemId: "custom:milk", name: "Milk", quantity: 1 }]));
   });
   await unlock(page);
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#filters-open").click();
   await expect(page.locator("#gitter-guide")).toBeHidden();
   await page.locator("#filter-mine").check();

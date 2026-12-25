@@ -176,7 +176,7 @@ test("onboarding, prices, review, in-store, share, and import", async ({ page })
       body: JSON.stringify({ items: [] }),
     })
   );
-  await page.locator("#browse-toggle").click();
+  await page.locator("#search").waitFor();
   await page.locator("#ask-import").click();
   await expect(page.locator("#import-photo")).toBeVisible();
   await expect(page.locator("#import-photo-note")).toContainText("isn't set up");

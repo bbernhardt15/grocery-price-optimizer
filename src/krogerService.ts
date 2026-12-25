@@ -2,7 +2,15 @@ import { krogerAisleLabel } from "./catalog/krogerAisle";
 import { krogerProductIdForLookup, krogerRequestId } from "./catalog/normalize";
 import { krogerProductIdList } from "./ingest/krogerBatch";
 import { krogerStartParam } from "./ingest/krogerTerms";
-import { readKrogerStore, rememberKrogerStore } from "./krogerLocationCache";
+import { readKrogerStore, readKrogerStoreRecord, rememberKrogerStore } from "./krogerLocationCache";
+import {
+  bannerForZip,
+  bannerFromChain,
+  groceryLocations,
+  isGroceryKrogerLocation,
+  pickGroceryLocation,
+  type KrogerBanner,
+} from "./kroger/banners";
 import { buildKrogerSearchTerm, shorterKrogerSearchTerm } from "./krogerSearchTerm";
 import type { CatalogProduct } from "./optimizeGroceryList";
 import { krogerSale } from "./pricing/saleFacts";
@@ -59,6 +67,9 @@ type TokenResponse = {
 
 type KrogerLocation = {
   locationId?: string;
+  chain?: string;
+  name?: string;
+  departments?: Array<{ departmentId?: string; name?: string }>;
 };
 
 type LocationsResponse = {
@@ -306,11 +317,18 @@ export class KrogerService {
   private searchCache = new Map<string, { expiresAt: number; products: CatalogProduct[] }>();
   private searchInflight = new Map<string, Promise<CatalogProduct[]>>();
   lastLocationResult: KrogerLocationResult | null = null;
+  private bannersByZip = new Map<string, { expiresAt: number; banner: KrogerBanner; locationId: string | null; chain: string; source: "live" | "cached" | "zip" | "demo" }>();
+  locationsCalls = 0;
 
   /** Test helper. Drops cached shopper searches. */
   clearSearchCache(): void {
     this.searchCache.clear();
     this.searchInflight.clear();
+  }
+
+  clearBannerCache(): void {
+    this.bannersByZip.clear();
+    this.locationsCalls = 0;
   }
 
   async getAccessToken(force = false): Promise<string> {
@@ -372,9 +390,11 @@ export class KrogerService {
     }
 
     const token = await this.getAccessToken(attempt > 0);
+    const fetchLimit = Math.max(limit, 20);
+    this.locationsCalls += 1;
     const query = new URLSearchParams({
       "filter.zipCode.near": zip,
-      "filter.limit": String(limit),
+      "filter.limit": String(fetchLimit),
     });
 
     const response = await fetch(`${LOCATIONS_ENDPOINT}?${query.toString()}`, {
@@ -406,14 +426,29 @@ export class KrogerService {
     }
 
     const payload = (await response.json()) as LocationsResponse;
-    const locationIds = (payload.data ?? [])
+    const grocery = groceryLocations(
+      (payload.data ?? []).map((row) => ({
+        ...row,
+        departments: (row.departments || []).map((dept) => ({ id: dept.departmentId, name: dept.name })),
+      }))
+    );
+    const locationIds = grocery
       .map((row) => row.locationId?.trim() || "")
-      .filter((id) => id.length > 0);
-    const locationId = locationIds[0];
+      .filter((id) => id.length > 0)
+      .slice(0, Math.max(1, limit));
+    const closest = pickGroceryLocation(grocery);
+    const locationId = closest?.locationId?.trim() || locationIds[0];
     if (!locationId) {
       throw new Error(`No Kroger store found near ZIP ${zip}`);
     }
-    await rememberKrogerStore(zip, locationId);
+    await rememberKrogerStore(zip, locationId, closest?.chain || grocery[0]?.chain);
+    this.bannersByZip.set(zip, {
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      banner: bannerFromChain(closest?.chain || grocery[0]?.chain, closest?.name || grocery[0]?.name),
+      locationId,
+      chain: String(closest?.chain || grocery[0]?.chain || ""),
+      source: "live",
+    });
     return locationIds;
   }
 
@@ -455,13 +490,17 @@ export class KrogerService {
       }
       const noStore = /No Kroger store found/i.test(message);
       if (!noStore) {
-        const cached = await readKrogerStore(zip);
+        const cached = await readKrogerStoreRecord(zip);
         const demo = demoLocationId();
-        if (cached && cached !== demo) {
+        if (
+          cached?.locationId &&
+          cached.locationId !== demo &&
+          isGroceryKrogerLocation({ locationId: cached.locationId, chain: cached.chain, name: cached.chain })
+        ) {
           console.warn(
-            `Kroger Locations API unavailable (${message}); using last store ${cached} for ZIP ${zip}`
+            `Kroger Locations API unavailable (${message}); using last store ${cached.locationId} for ZIP ${zip}`
           );
-          const result: KrogerLocationResult = { locationId: cached, source: "cached", zip, lookupFailed: true };
+          const result: KrogerLocationResult = { locationId: cached.locationId, source: "cached", zip, lookupFailed: true };
           this.lastLocationResult = result;
           return result;
         }
@@ -498,6 +537,63 @@ export class KrogerService {
    * Nearby stores for a product-id miss. The crawl still prices at the closest
    * store first. A locations outage returns the last saved store instead of failing the lookup.
    */
+  /**
+   * Grocery banner near this ZIP. Fuel and convenience chains are skipped.
+   * Demo and missing-credential lookups fall back to the ZIP map, then Kroger.
+   */
+  async resolveBannerForZip(zipCode: string): Promise<{
+    zip: string;
+    locationId: string | null;
+    chain: string;
+    banner: KrogerBanner;
+    source: "live" | "cached" | "zip" | "demo";
+  }> {
+    const zip = normalizeZip(zipCode);
+    const hit = this.bannersByZip.get(zip);
+    if (hit && hit.expiresAt > Date.now()) {
+      return { zip, locationId: hit.locationId, chain: hit.chain, banner: hit.banner, source: hit.source };
+    }
+    try {
+      await this.lookupStoreLocations(zip, 1);
+      const cached = await readKrogerStoreRecord(zip);
+      const stored = this.bannersByZip.get(zip);
+      const banner = stored?.banner || bannerFromChain(cached?.chain) || bannerForZip(zip);
+      const result = {
+        zip,
+        locationId: cached?.locationId || stored?.locationId || this.lastLocationResult?.locationId || null,
+        chain: cached?.chain || banner.name,
+        banner,
+        source: "live" as const,
+      };
+      this.bannersByZip.set(zip, { ...result, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/Invalid ZIP code/.test(message)) throw error;
+      const cached = await readKrogerStoreRecord(zip);
+      if (cached?.chain && isGroceryKrogerLocation({ locationId: cached.locationId, chain: cached.chain, name: cached.chain })) {
+        const banner = bannerFromChain(cached.chain);
+        const result = { zip, locationId: cached.locationId, chain: cached.chain, banner, source: "cached" as const };
+        this.bannersByZip.set(zip, { ...result, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+        return result;
+      }
+      const unconfigured = error instanceof KrogerPricingError && error.code === "missing_credentials";
+      const banner = bannerForZip(zip);
+      const result = {
+        zip,
+        locationId: cached?.locationId || null,
+        chain: banner.name,
+        banner,
+        source: (unconfigured ? "demo" : "zip") as "demo" | "zip",
+      };
+      this.bannersByZip.set(zip, {
+        ...result,
+        expiresAt: Date.now() + (unconfigured ? 24 * 60 * 60 * 1000 : 15 * 60 * 1000),
+      });
+      return result;
+    }
+  }
+
   async listNearbyStoreLocations(zipCode: string, limit = 4): Promise<string[]> {
     const cap = Math.max(1, Math.min(8, Math.floor(limit)));
     try {

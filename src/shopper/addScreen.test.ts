@@ -15,8 +15,9 @@ describe("calm add screen", () => {
     assert.match(html, /id="ask-import"/);
     assert.match(html, /id="starter-lists"/);
     assert.match(html, /Your favorites/);
-    assert.match(html, /id="browse-panel" hidden/);
-    assert.match(html, /Browse the catalog by aisle/);
+    assert.match(html, /id="browse-panel"/);
+    assert.doesNotMatch(html, /id="browse-panel" hidden/);
+    assert.match(html, /id="shop-zip-pill"/);
     assert.match(html, /id="refine-count"/);
     assert.match(app, /askIntent/);
     assert.match(app, /importer\?\.find/);

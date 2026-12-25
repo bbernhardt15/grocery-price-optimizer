@@ -245,6 +245,12 @@ function titleCase(value: string): string {
 function pullSize(name: string): { name: string; size: string } {
   const match = name.match(SIZE_PHRASE);
   if (!match || match.index === undefined) return { name: clean(name), size: "" };
+  if (
+    (/\bvariable\s+(?:weight|wt)\b/i.test(name) && /\d+(?:\.\d+)?\s*[-–]\s*\d+/.test(name)) ||
+    /\d(?:\.\d+)?\s*[-–]\s*$/.test(name.slice(0, match.index))
+  ) {
+    return { name: clean(name), size: "" };
+  }
   const size = clean(match[0]);
   const rest = clean(`${name.slice(0, match.index)} ${name.slice(match.index + match[0].length)}`).replace(/^[,.-]+|[,.-]+$/g, "");
   if (!/[a-z]/i.test(rest)) return { name: clean(name), size: "" };
