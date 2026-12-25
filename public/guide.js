@@ -416,6 +416,13 @@ export function mountGuide(deps = {}) {
       }
       const previousMoment = current?.moment || "";
       session = result.session;
+      if (result.defer && result.hidden) {
+        // A focused field or open dialog covers the card. Keep `current` so the
+        // same prompt can return after blur; welcome is already marked shown.
+        host.hidden = true;
+        lockPage(false);
+        return;
+      }
       if (result.defer && !result.hidden) {
         if (!current) hidePrompt(false);
         return;

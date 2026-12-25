@@ -361,9 +361,8 @@ test("a split of catalog prices shows a savings callout versus one store", async
   });
   await unlock(page);
   await page.locator('[data-flow="plan"]').click();
-  const callout = page.locator(".compare-hero .savings-callout");
-  await expect(callout).toContainText("You saved $0.08 using Grocery Gitter");
-  await expect(page.locator(".compare-hero h2")).toContainText(/Save \$0\.08|already cheapest/);
+  await expect(page.locator(".compare-hero h2")).toContainText("Save $0.08 by splitting stores");
+  await expect(page.locator(".compare-hero")).not.toContainText("You saved $0.08 using Grocery Gitter");
   const savingsBox = await page.locator(".compare-hero").evaluate((el) => ({
     height: el.getBoundingClientRect().height,
     minHeight: getComputedStyle(el).minHeight,
@@ -412,6 +411,9 @@ test("a tailgate bun brand is kept and adds the catalog bun", async ({ page }) =
   if (await dismiss.isVisible()) await dismiss.click();
   await page.locator('#step-bar [data-tab="list"]').click();
   await expect(page.locator("#list-panel")).toHaveClass(/open/);
+  await page.locator("#list-trip-extras").evaluate((node) => {
+    (node as HTMLDetailsElement).open = true;
+  });
   await page.locator("#list-summary-open").click();
   const summary = page.locator("#trip-summary");
   await expect(summary).toContainText("Sesame Burger Buns");
@@ -424,6 +426,20 @@ test("a tailgate bun brand is kept and adds the catalog bun", async ({ page }) =
   expect(bun?.brand).toBe("Martin's");
   expect(bun?.id).toBe("upc:99999600116");
   await page.screenshot({ path: "/opt/cursor/artifacts/tailgate-buns.png" });
+});
+
+test("Account Share link opens the list extras and reveals Share", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("gg-onboarding-done", "1");
+    localStorage.setItem("gg-zip", "45103");
+    localStorage.setItem("gg-list", JSON.stringify([{ id: "milk", itemId: "milk", name: "Whole Milk", quantity: 1 }]));
+  });
+  await unlock(page);
+  await page.locator('#step-bar [data-tab="account"]').click();
+  await page.locator("#account-share-list").click();
+  await expect(page.locator("#list-panel")).toHaveClass(/open/);
+  await expect(page.locator("#list-trip-extras")).toHaveJSProperty("open", true);
+  await expect(page.locator("#share-btn")).toBeVisible();
 });
 
 test("a second guide does not replace the one already on screen", async ({ page }) => {
@@ -439,8 +455,9 @@ test("a second guide does not replace the one already on screen", async ({ page 
   await page.locator("#search").waitFor();
   await page.locator("#search").fill("milk");
   await page.locator("#search").blur();
-  await page.waitForTimeout(1500);
+  await expect(line).toBeVisible();
   await expect(line).toHaveText(first);
+  await expect(page.locator("#gitter-guide")).toHaveAttribute("data-moment", "welcome");
 });
 
 test("a Walmart coupon is not applied on the Kroger form", async ({ page }) => {
@@ -585,8 +602,10 @@ test("coming back from a store opens the return sheet", async ({ page }) => {
     };
   });
   expect(result.open, JSON.stringify(result)).toBe(true);
-  expect(result.title).toMatch(/Did you finish clipping\?|Did your Walmart cart look right\?|added to your .+ cart/i);
-  expect(result.still).toMatch(/Still shopping|I finished|Yes|Fix|Open .+ Cart|Stay here/);
+  expect(result.title).toBe("Did you finish clipping?");
+  expect(result.still).toContain("Clipping stays on Walmart.");
+  expect(result.still).toContain("Still shopping");
+  expect(result.still).toContain("I finished");
 });
 
 async function bringGuideControlIntoReach(page: Page, selector: string) {

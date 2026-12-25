@@ -483,10 +483,6 @@ body:not([data-tab="list"]) .list-footer {
   min-height: 0;
 }
 
-.compare-hero h2 {
-  font-size: 1.05rem;
-}
-
 .compare-hero .muted,
 .compare-hero-line,
 .compare-hero .savings-callout {
@@ -683,12 +679,6 @@ body[data-step="plan"] .compare-instore .shop-instore-btn {
   background: var(--surface);
   color: var(--ink);
   font-weight: 700;
-}
-
-body[data-step="shop"] .topbar,
-body[data-step="shop"] .bottom-dock,
-body[data-step="shop"] #step-bar {
-  /* Keep the tab bar; hide leftover Compare chrome on the checklist. */
 }
 
 body[data-step="shop"] #shop-bar,

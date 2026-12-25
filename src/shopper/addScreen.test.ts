@@ -35,7 +35,8 @@ describe("calm add screen", () => {
     const drawer = html.slice(html.indexOf('id="app-drawer"'), html.indexOf('id="drawer-scrim"'));
     assert.match(drawer, /id="zip"/);
     assert.match(drawer, /id="alerts-toggle"/);
-    assert.match(drawer, /id="theme-btn"/);
+    assert.match(drawer, /id="theme-seg"/);
+    assert.doesNotMatch(drawer, /id="theme-btn"/);
     assert.match(drawer, /id="settings-open"/);
     assert.match(drawer, /id="refresh-prices"/);
     assert.equal(drawer.includes('id="list-toggle"'), false);

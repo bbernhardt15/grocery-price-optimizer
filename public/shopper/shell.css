@@ -163,8 +163,6 @@ dialog.profile-onboard #profile-get-started {
 dialog.profile-onboard[data-step="place"] #profile-get-started {
   position: sticky;
   bottom: 0;
-  position: sticky;
-  bottom: 0;
   margin-top: auto;
   background: var(--accent);
   color: #fff;

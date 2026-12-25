@@ -1,0 +1,172 @@
+/* Phase 4: Account settings, list extras, In-Store bar, and banner coupon copy. */
+
+body[data-tab="account"] #app-drawer {
+  background: var(--bg);
+  padding: 12px 16px calc(28px + var(--safe-bottom));
+}
+
+body[data-tab="account"] .drawer-head h2 {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+body[data-tab="account"] .menu-sheet {
+  gap: 18px;
+}
+
+body[data-tab="account"] .account-card,
+body[data-tab="account"] .menu-group.account-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px 12px 8px;
+  gap: 0;
+}
+
+body[data-tab="account"] .menu-kicker {
+  margin: 10px 4px 6px;
+}
+
+body[data-tab="account"] .menu-row,
+body[data-tab="account"] .account-toggle {
+  min-height: 48px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-tab="account"] .menu-group .menu-row:last-of-type,
+body[data-tab="account"] .account-card > .menu-row:last-child {
+  border-bottom: 0;
+}
+
+body[data-tab="account"] .menu-icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+body[data-tab="account"] .zip input,
+body[data-tab="account"] #zip {
+  min-height: 44px;
+}
+
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.theme-seg button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.theme-seg button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-toggle input {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+}
+
+.account-legal {
+  margin: 8px 4px 10px;
+}
+
+#account-kroger-status,
+#account-plan-status {
+  margin: 0 4px 8px;
+}
+
+#list-trip-extras {
+  margin: 20px 0 28px;
+  padding: 4px 0 8px;
+}
+
+#list-trip-extras > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+#list-panel.is-empty #list-trip-extras {
+  display: none !important;
+}
+
+#list-panel .list-items,
+#list-panel .list-rows {
+  padding-bottom: 24px;
+}
+
+.shop-instore-btn,
+#list-instore,
+.compare-instore .shop-instore-btn {
+  letter-spacing: 0;
+  word-spacing: 0;
+  font-kerning: none;
+}
+
+body[data-step="shop"] #shop-bar,
+body[data-step="shop"] .shop-bar {
+  gap: 8px;
+}
+
+body[data-step="shop"] .shop-bar-copy {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0;
+  overflow: visible;
+}
+
+body[data-step="shop"] .shop-bar-copy span,
+body[data-step="shop"] #shop-count,
+body[data-step="shop"] #shop-total {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+body[data-step="shop"] #shop-total:not(:empty)::before {
+  content: " · ";
+}
+
+body[data-step="shop"] #shop-done {
+  flex: none;
+  padding: 0 12px;
+}
+
+body[data-step="shop"] #shop,
+body[data-step="shop"] .instore-head {
+  padding-top: 12px;
+}
+
+body[data-tab="account"] .appearance-label {
+  border-bottom: 0;
+  min-height: 36px;
+  padding-bottom: 0;
+  font-weight: 750;
+}
