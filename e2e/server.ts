@@ -45,6 +45,12 @@ const bundled = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/b
 if (bundled.status !== 0) {
   throw new Error("Frontend bundle failed");
 }
+const webBuilt = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/build-web.mjs", import.meta.url))], {
+  stdio: "inherit",
+});
+if (webBuilt.status !== 0) {
+  throw new Error("Web frontend build failed");
+}
 if (features) {
   const webpush = await import("web-push");
   const api = webpush.default ?? webpush;

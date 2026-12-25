@@ -25,7 +25,7 @@ const serverUrl = devServerUrl();
 const config: CapacitorConfig = {
   appId: "app.grocerygitter",
   appName: "Grocery Gitter",
-  webDir: "public",
+  webDir: "web/dist",
   server: {
     androidScheme: "https",
     hostname: "localhost",

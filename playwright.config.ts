@@ -24,12 +24,12 @@ export default defineConfig({
   projects: [
     {
       name: "phone",
-      testIgnore: /features\.spec\.ts/,
+      testMatch: /newApp\.spec\.ts/,
       use: { ...sharedUse, baseURL: `http://127.0.0.1:${phonePort}` },
     },
     {
       name: "phone-webkit",
-      testMatch: /phoneFlow.*\.spec\.ts/,
+      testMatch: /newApp\.spec\.ts/,
       use: {
         browserName: "webkit",
         viewport: { width: 390, height: 844 },
@@ -44,7 +44,7 @@ export default defineConfig({
     },
     {
       name: "features",
-      testMatch: /features\.spec\.ts/,
+      testMatch: /newAppFeatures\.spec\.ts/,
       use: {
         ...sharedUse,
         baseURL: `http://127.0.0.1:${featuresPort}`,
