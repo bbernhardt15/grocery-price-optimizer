@@ -737,7 +737,7 @@ function stubProduct(master: CatalogMasterDoc): BrowseProduct {
     id: master.key,
     masterKey: master.key,
     ...(master.upc ? { upc: master.upc } : {}),
-    name: master.name,
+    name: stripPromoTags(master.name) || master.name,
     brand: stripPromoTags(master.brand.trim()) || master.brand,
     imageUrls: [],
     departmentId,
@@ -833,8 +833,9 @@ function catalogKeyAliases(value: string | undefined): string[] {
     aliases.add(`upc:${stripped.replace(/^0+/, "") || stripped}`);
   }
   const digits = stripped.replace(/\D/g, "");
-  if (digits.length >= 8 && digits.length <= 14) {
+  if (digits.length >= 4 && digits.length <= 14) {
     aliases.add(digits);
+    aliases.add(`upc:${digits}`);
     const body = digits.replace(/^0+/, "");
     if (body) {
       aliases.add(body);
@@ -894,6 +895,32 @@ export function setBrowseHydrationScrambleForTests(enabled: boolean): void {
   scrambleHydrationKeysForTests = enabled;
 }
 
+/** Test hook. Names matching this pattern are treated as restrictReleaseTile drops. */
+let dropReleaseNameForTests: RegExp | null = null;
+export function setBrowseHydrationDropReleaseNameForTests(pattern: RegExp | null): void {
+  dropReleaseNameForTests = pattern;
+}
+
+function droppedByReleaseHook(tile: BrowseTile): boolean {
+  if (!dropReleaseNameForTests) return false;
+  return dropReleaseNameForTests.test(`${tile.catalogName ?? ""} ${tile.name}`);
+}
+
+function sliceLookupKeys(slice: BrowseTile[]): string[] {
+  return [
+    ...new Set(
+      slice.flatMap((item) => [
+        item.masterKey,
+        item.id,
+        item.upc,
+        item.defaultVariantId,
+        ...item.variants.flatMap((variant) => [variant.masterKey, variant.id, variant.upc]),
+        ...browseTileKeys(item),
+      ]).filter((value): value is string => Boolean(value && String(value).trim()))
+    ),
+  ];
+}
+
 async function hydrateBrowseSlice(
   slice: BrowseTile[],
   request: BrowseQuery,
@@ -907,9 +934,11 @@ async function hydrateBrowseSlice(
     ...(request.zipCode ? { zipCode: request.zipCode } : {}),
     ...(locationId ? { locationId } : {}),
   };
-  let stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), lookup);
-  if (stored.records.length === 0) {
-    stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), lookup);
+  const keysSent = sliceLookupKeys(slice);
+  let stored = await readOffersForMasterKeys(keysSent, lookup);
+  for (let attempt = 0; attempt < 3 && stored.records.length === 0; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 25 * attempt));
+    stored = await readOffersForMasterKeys(keysSent, attempt === 2 ? {} : lookup);
   }
   const records = scrambleHydrationKeysForTests
     ? stored.records.map((record) => {
@@ -924,25 +953,36 @@ async function hydrateBrowseSlice(
   const seenIds = new Set<string>();
   const items: Array<BrowseTile | null> = [];
   let dropped = 0;
+  let missedKey = 0;
+  let droppedByRelease = 0;
+  let droppedDup = 0;
   for (const item of slice) {
     const real = findHydratedTile(item, byKey);
     if (!real) {
       dropped += 1;
+      missedKey += 1;
       items.push(null);
       continue;
     }
     const kept = restrictReleaseTile(
       withVariantGaps(real, gapsFromVariants ? real.variants : (gapSource as BrowseProduct[]))
     );
-    if (!kept || seenIds.has(kept.id)) {
+    if (!kept || droppedByReleaseHook(real) || droppedByReleaseHook(item)) {
       dropped += 1;
+      droppedByRelease += 1;
+      items.push(null);
+      continue;
+    }
+    if (seenIds.has(kept.id)) {
+      dropped += 1;
+      droppedDup += 1;
       items.push(null);
       continue;
     }
     seenIds.add(kept.id);
     items.push(kept);
   }
-  if (items.every((item) => !item) && hydrated.length > 0) {
+  if (items.every((item) => !item) && hydrated.length > 0 && droppedByRelease < slice.length) {
     const fallback: Array<BrowseTile | null> = [];
     const used = new Set<string>();
     for (const tile of hydrated) {
@@ -968,7 +1008,9 @@ async function hydrateBrowseSlice(
     }
   }
   if (dropped > 0) {
-    console.warn(`browse hydration dropped ${dropped} of ${slice.length} ranked rows`);
+    console.warn(
+      `browse hydration dropped ${dropped} of ${slice.length} ranked rows keysSent=${keysSent.length} mastersFound=${stored.mastersFound ?? 0} recordsFound=${stored.records.length} hydratedCount=${hydrated.length} missedKey=${missedKey} droppedByRelease=${droppedByRelease} droppedDup=${droppedDup} warnings=${stored.warnings.length}`
+    );
   }
   return { items: items.filter((item): item is BrowseTile => Boolean(item)), warnings: stored.warnings, dropped, aligned: items };
 }
@@ -1004,9 +1046,10 @@ async function fillHydratedBrowsePage(
       }
       warnings.push(...hydrated.warnings);
       aligned.push(...hydrated.aligned);
-      if (hydrated.items.length === 0 && window.length > 0 && collected.length === 0) {
+      if (hydrated.items.length === 0 && window.length > 0) {
         console.warn(`browse page at cursor ${cursor} hydrated 0 of ${window.length} ranked rows`);
-        break;
+        cursor += window.length;
+        continue;
       }
     }
     let consumed = 0;
@@ -1161,7 +1204,7 @@ async function browseDatabaseCatalog(
   masterScope.warnings.push(...filled.warnings);
   const facets = facetsFor(facetPool);
   facets.stores = ["Kroger", "Walmart"].filter((store) => isReleaseStore(store));
-  if (sorted.length > 0 || filled.items.length > 0) {
+  if (filled.items.length > 0) {
     rankedScopeCache.set(rankedKey, {
       expiresAt: Date.now() + SCOPE_FRESH_MS,
       sorted,
@@ -1355,4 +1398,5 @@ export function resetBrowseMemoryCache(): void {
   masterScopeCache.clear();
   rankedScopeCache.clear();
   scrambleHydrationKeysForTests = false;
+  dropReleaseNameForTests = null;
 }

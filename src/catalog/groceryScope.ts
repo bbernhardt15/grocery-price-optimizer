@@ -108,7 +108,7 @@ export function stripPromoTags(name: string): string {
   return unescaped
     .replace(/\s*[–—-]\s*big deal!+/gi, " ")
     .replace(/\bbig deal!+/gi, " ")
-    .replace(/^[\s"'“”‘’]+/, "")
+    .replace(/^[\s.,:;!?•·\-–—"'“”‘’]+/, "")
     .replace(/[\s"'“”‘’]+$/, "")
     // Brand-edge leftovers such as JIFFY", "JIFFY, or Double "Q". Inch marks like 6" stay.
     .replace(/(^|[\s([{])["“”'‘’]+(?=[A-Za-z0-9])/g, "$1")

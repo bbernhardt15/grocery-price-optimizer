@@ -127,7 +127,18 @@ const STAPLE_AISLES = new Set(["dairy-eggs", "produce", "meat-seafood", "bakery"
 const EVERYDAY_STAPLE =
   /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d|reduced fat)\s+)?milk\b|\bbananas\b|\b(?:large |grade a )?eggs\b|\bchicken breasts?\b|\b(?:sandwich |white |wheat )?bread\b|\bcheddar(?:\s+cheese)?\b|\b(?:salted |unsalted )?butter\b|\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i;
 const EVERYDAY_FALSE_FRIEND =
-  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|banana milk|flavou?red milk|dry milk|powder(?:ed)? milk|milk powder|non[- ]dairy|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|sliced cheese|shredded(?: cheese)?|cream cheese|american cheese|mexican blend|ghee|yogurt starter|deodorant|beauty|lotion|frozen dessert|banana bread|banana chips?|banana muffin|muffin mix|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|chicken of the sea|cat food|dog food|pet treat|cat treats?|chicken feed|scratch feed|waterer|scooper|apple juice|applesauce|apple sauce|fried chicken|chicken wings?|banana boat|sunscreen|spf|dipping chocolate|purina|beyond eggs|ready rice|smoothie|protein shake|crunchy banana|bare fruit|contains milk)\b/i;
+  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|banana milk|flavou?red milk|dry milk|powder(?:ed)? milk|milk powder|non[- ]dairy|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|sliced cheese|shredded(?: cheese)?|cheese shreds?|cream cheese|american cheese|mexican blend|ghee|yogurt starter|deodorant|beauty|lotion|frozen dessert|banana bread|banana chips?|banana muffin|muffin mix|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|cashew butter|sunflower butter|apple butter|pumpkin butter|pear butter|fruit butter|egg noodles?|eggnog|chicken broth|chicken soup|chicken of the sea|cat food|dog food|pet treat|cat treats?|chicken feed|scratch feed|waterer|scooper|apple juice|applesauce|apple sauce|caramel apples?|candy apples?|candied apples?|glazed apples?|chocolate apples?|affy tapple|apple pie|apple crisp|apple fritters?|apple cider|fried chicken|chicken wings?|banana boat|sunscreen|spf|dipping chocolate|purina|beyond eggs|ready rice|smoothie|protein shake|crunchy banana|bare fruit|contains milk|singles|epsom|bath salts?|body wash|shampoo|conditioner|milk protein|adaptable meals?|any'?tizers)\b/i;
+const PREPARED_CHICKEN =
+  /\b(?:bbq|barbecue|buffalo|teriyaki|parmesan|alfredo|fajita|breaded|nuggets?|tenders?|strips?|patt(?:y|ies)|rotisserie|deli|frozen|meals?|kits?|entrees?|seasoned|marinated|adaptable|fully cooked)\b/i;
+const SPECIALTY_BREAD =
+  /\b(?:focaccia|ciabatta|baguettes?|brioche|challah|pita|naan|tortillas?|flatbreads?|garlic bread|cheese bread|cheddar|jalape[nñ]os?|cinnamon|raisin|olive|onion|rosemary|herb)\b/i;
+const SPECIALTY_BANANA = /\b(?:baby bananas?|plantains?|red bananas?|burro bananas?)\b/i;
+const DAIRY_STAPLE_FALSE_FRIEND =
+  /\b(?:singles|american|epsom|bath|soak|milk protein|body wash|shampoo|conditioner|soap|skin)\b/i;
+const EVERYDAY_BRAND =
+  /\b(?:kroger|great value|simple truth|private selection|market pantry|friendly farms|kirkwood|horizon|organic valley|dairy pure|eggland'?s best)\b/i;
+const NICHE_DAIRY_BRAND =
+  /\b(?:alta dena|1836 farms|crystal creamery|broguiere'?s?|alexandre family|glass bottle|creamline)\b/i;
 const BULK_BUNDLE =
   /\b(?:bundle of|case of|multi[-\s]?packs?|value pack of)\b|\b(?:[2-9]\d|\d{3,})\s*(?:ct|count|pk|pack)\b/i;
 const STAPLE_LEAD: Array<{ test: RegExp; order: number }> = [
@@ -164,7 +175,39 @@ export function isEverydayStapleProduct(
   if (/\bmilk\b/i.test(text) && /\b(?:cheese|yogurt|chocolate|candy|cookie|cracker|powder|ghee|starter)\b/i.test(text)) {
     return false;
   }
+  if (/\bmilk\b/i.test(text) && DAIRY_STAPLE_FALSE_FRIEND.test(text)) return false;
+  if (/\bbutter\b/i.test(text) && aisle !== "dairy-eggs") return false;
+  if (/\bbutter\b/i.test(text) && /\b(?:apple|pumpkin|pear|fruit|cashew|sunflower|peanut|almond|cookie)\b/i.test(text)) {
+    return false;
+  }
+  if (/\bapples?\b/i.test(text) && /\b(?:caramel|candy|candied|glazed|chocolate|tapple|pie|crisp|fritter|cider|butter)\b/i.test(text)) {
+    return false;
+  }
+  if (/\bchicken breasts?\b/i.test(text) && PREPARED_CHICKEN.test(text)) return false;
+  if (/\bbread\b/i.test(text) && SPECIALTY_BREAD.test(text)) return false;
   return true;
+}
+
+function stapleEverydayScore(
+  product: Pick<BrowseProduct, "name" | "brand"> & { catalogName?: string; familyName?: string; sizeLabel?: string }
+): number {
+  const name = `${product.catalogName ?? ""} ${product.name}`.trim();
+  const text = `${name} ${product.brand} ${product.sizeLabel ?? ""}`;
+  let score = 0;
+  if (EVERYDAY_BRAND.test(text)) score += 40;
+  if (NICHE_DAIRY_BRAND.test(text)) score -= 30;
+  if (/\b(?:1\s*gal(?:lon)?|128\s*(?:fl\.?\s*)?oz)\b/i.test(text)) score += 12;
+  if (/\b(?:0\.5|1\/2|half)\s*gal(?:lon)?|64\s*(?:fl\.?\s*)?oz\b/i.test(text)) score += 10;
+  if (/\b12\s*(?:ct|count|pk|pack)\b/i.test(text)) score += 10;
+  if (/^(?:fresh\s+)?(?:organic\s+)?bananas$/i.test(product.name.trim()) || /\bfresh bunch\b/i.test(text)) score += 30;
+  if (SPECIALTY_BANANA.test(text)) score -= 40;
+  if (/\b(?:salted|unsalted)\s+butter\b/i.test(text)) score += 16;
+  if (/\b(?:block|sharp)\s+cheddar\b|\bcheddar(?:\s+cheese)?\s+block\b/i.test(text)) score += 12;
+  if (/\b(?:gala|fuji|honeycrisp)\s+apples?\b/i.test(text)) score += 16;
+  if (/\bboneless(?:\s+skinless)?\s+chicken breasts?\b/i.test(text)) score += 20;
+  if (/\b(?:sandwich|white|wheat|honey wheat|whole grain)\s+bread\b/i.test(text)) score += 16;
+  score -= Math.min(18, Math.floor(product.name.length / 14));
+  return score;
 }
 
 function stapleLeadOrder(product: Pick<BrowseProduct, "name"> & { catalogName?: string; familyName?: string }): number {
@@ -184,6 +227,14 @@ function interleaveEverydayStaples<T extends BrowseProduct>(products: T[]): T[] 
     staples.push(product);
     const order = stapleLeadOrder(product);
     if (order >= 0 && order < buckets.length) buckets[order]!.push(product);
+  }
+  for (const bucket of buckets) {
+    bucket.sort(
+      (left, right) =>
+        stapleEverydayScore(right) - stapleEverydayScore(left) ||
+        left.name.localeCompare(right.name) ||
+        left.id.localeCompare(right.id)
+    );
   }
   const lead: T[] = [];
   const seen = new Set<string>();

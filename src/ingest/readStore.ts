@@ -46,15 +46,56 @@ const STAPLE_AISLES = new Set(["dairy-eggs", "produce", "meat-seafood", "bakery"
 const EVERYDAY_STAPLE_NAME =
   /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d|reduced fat)\s+milk|milk|bananas|large eggs|grade a eggs|eggs|chicken breasts?|sandwich bread|bread|cheddar cheese|cheddar|salted butter|unsalted butter|butter|gala apples|apples)\b/i;
 const EVERYDAY_STAPLE_FALSE_FRIEND =
-  /\b(?:banana boat|sunscreen|spf|lotion|deodorant|dipping chocolate|cat treats?|purina|beyond eggs|ready rice|smoothie|protein shake|muffin mix|banana bread|banana chips?|peanut butter|almond butter|egg noodles?|chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|shredded cheese|cream cheese|dry milk|milk powder|ghee|yogurt starter|non[- ]dairy|frozen dessert|contains milk)\b/i;
+  /\b(?:banana boat|sunscreen|spf|lotion|deodorant|dipping chocolate|cat treats?|purina|beyond eggs|ready rice|smoothie|protein shake|muffin mix|banana bread|banana chips?|peanut butter|almond butter|cashew butter|sunflower butter|apple butter|pumpkin butter|pear butter|fruit butter|egg noodles?|chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|shredded cheese|cheese shreds?|cream cheese|dry milk|milk powder|ghee|yogurt starter|non[- ]dairy|frozen dessert|contains milk|caramel apples?|candy apples?|candied apples?|glazed apples?|chocolate apples?|affy tapple|apple pie|apple crisp|apple fritters?|apple cider|singles|epsom|bath salts?|body wash|shampoo|conditioner|milk protein|adaptable meals?|any'?tizers)\b/i;
+const PREPARED_CHICKEN =
+  /\b(?:bbq|barbecue|buffalo|teriyaki|parmesan|alfredo|fajita|breaded|nuggets?|tenders?|strips?|patt(?:y|ies)|rotisserie|deli|frozen|meals?|kits?|entrees?|seasoned|marinated|adaptable|fully cooked)\b/i;
+const SPECIALTY_BREAD =
+  /\b(?:focaccia|ciabatta|baguettes?|brioche|challah|pita|naan|tortillas?|flatbreads?|garlic bread|cheese bread|cheddar|jalape[nñ]os?|cinnamon|raisin|olive|onion|rosemary|herb)\b/i;
+const SPECIALTY_BANANA = /\b(?:baby bananas?|plantains?|red bananas?|burro bananas?)\b/i;
+const DAIRY_STAPLE_FALSE_FRIEND =
+  /\b(?:singles|american|epsom|bath|soak|milk protein|body wash|shampoo|conditioner|soap|skin)\b/i;
+const EVERYDAY_BRAND =
+  /\b(?:kroger|great value|simple truth|private selection|market pantry|friendly farms|kirkwood|horizon|organic valley|dairy pure|eggland'?s best)\b/i;
+const NICHE_DAIRY_BRAND =
+  /\b(?:alta dena|1836 farms|crystal creamery|broguiere'?s?|alexandre family|glass bottle|creamline)\b/i;
 
 function isEverydayStapleMaster(name: string, brand: string, departmentId?: string): boolean {
   const aisle = (departmentId || "").trim().toLowerCase();
   if (aisle && !STAPLE_AISLES.has(aisle)) return false;
   const text = `${name} ${brand}`;
   if (!EVERYDAY_STAPLE_NAME.test(text) || EVERYDAY_STAPLE_FALSE_FRIEND.test(text)) return false;
+  if (/\bmilk\b/i.test(text) && aisle && aisle !== "dairy-eggs") return false;
   if (/\bmilk\b/i.test(text) && /\b(?:cheese|yogurt|chocolate|candy|powder|ghee|starter)\b/i.test(text)) return false;
+  if (/\bmilk\b/i.test(text) && DAIRY_STAPLE_FALSE_FRIEND.test(text)) return false;
+  if (/\bbutter\b/i.test(text) && aisle && aisle !== "dairy-eggs") return false;
+  if (/\bbutter\b/i.test(text) && /\b(?:apple|pumpkin|pear|fruit|cashew|sunflower|peanut|almond|cookie)\b/i.test(text)) {
+    return false;
+  }
+  if (/\bapples?\b/i.test(text) && /\b(?:caramel|candy|candied|glazed|chocolate|tapple|pie|crisp|fritter|cider|butter)\b/i.test(text)) {
+    return false;
+  }
+  if (/\bchicken breasts?\b/i.test(text) && PREPARED_CHICKEN.test(text)) return false;
+  if (/\bbread\b/i.test(text) && SPECIALTY_BREAD.test(text)) return false;
   return true;
+}
+
+function stapleEverydayScore(name: string, brand: string, size?: string): number {
+  const text = `${name} ${brand} ${size ?? ""}`;
+  let score = 0;
+  if (EVERYDAY_BRAND.test(text)) score += 40;
+  if (NICHE_DAIRY_BRAND.test(text)) score -= 30;
+  if (/\b(?:1\s*gal(?:lon)?|128\s*(?:fl\.?\s*)?oz)\b/i.test(text)) score += 12;
+  if (/\b(?:0\.5|1\/2|half)\s*gal(?:lon)?|64\s*(?:fl\.?\s*)?oz\b/i.test(text)) score += 10;
+  if (/\b12\s*(?:ct|count|pk|pack)\b/i.test(text)) score += 10;
+  if (/^(?:fresh\s+)?(?:organic\s+)?bananas$/i.test(name.trim()) || /\bfresh bunch\b/i.test(text)) score += 30;
+  if (SPECIALTY_BANANA.test(text)) score -= 40;
+  if (/\b(?:salted|unsalted)\s+butter\b/i.test(text)) score += 16;
+  if (/\b(?:block|sharp)\s+cheddar\b|\bcheddar(?:\s+cheese)?\s+block\b/i.test(text)) score += 12;
+  if (/\b(?:gala|fuji|honeycrisp)\s+apples?\b/i.test(text)) score += 16;
+  if (/\bboneless(?:\s+skinless)?\s+chicken breasts?\b/i.test(text)) score += 20;
+  if (/\b(?:sandwich|white|wheat|honey wheat|whole grain)\s+bread\b/i.test(text)) score += 16;
+  score -= Math.min(18, Math.floor(name.length / 14));
+  return score;
 }
 
 const STAPLE_LEAD: Array<{ test: RegExp; order: number }> = [
@@ -81,6 +122,14 @@ function interleaveStapleMasters(masters: CatalogMasterDoc[]): CatalogMasterDoc[
     const order = stapleLeadOrder(master.name);
     if (order >= 0 && order < buckets.length) buckets[order]!.push(master);
     else leftover.push(master);
+  }
+  for (const bucket of buckets) {
+    bucket.sort(
+      (left, right) =>
+        stapleEverydayScore(right.name, right.brand, right.size) - stapleEverydayScore(left.name, left.brand, left.size) ||
+        left.name.localeCompare(right.name) ||
+        left.key.localeCompare(right.key)
+    );
   }
   const lead: CatalogMasterDoc[] = [];
   let placed = true;
@@ -120,19 +169,30 @@ async function findOffersForKeys(
   extra: Record<string, unknown>
 ): Promise<CatalogOfferDoc[]> {
   if (keys.length === 0) return [];
-  const batches = await Promise.all(
-    chunkKeys(keys).map((batch) =>
-      CatalogOffer.find({
-        productKey: { $in: batch },
-        status: LIVE_STATUS,
-        outOfScope: IN_SCOPE,
-        ...extra,
-      })
-        .select(OFFER_FIELDS)
-        .lean<CatalogOfferDoc[]>()
-    )
-  );
-  return batches.flat();
+  const found: CatalogOfferDoc[] = [];
+  // Sequential batches keep a cold unindexed Mongo from starving concurrent
+  // browse hydrations the way Promise.all of large $in scans did after deploy.
+  for (const batch of chunkKeys(keys, 40)) {
+    let rows: CatalogOfferDoc[] = [];
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        rows = await CatalogOffer.find({
+          productKey: { $in: batch },
+          status: LIVE_STATUS,
+          outOfScope: IN_SCOPE,
+          ...extra,
+        })
+          .select(OFFER_FIELDS)
+          .lean<CatalogOfferDoc[]>();
+        break;
+      } catch (error) {
+        if (attempt === 2) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 30 * (attempt + 1)));
+      }
+    }
+    found.push(...rows);
+  }
+  return found;
 }
 
 const FOOD_AISLES = new Set([
@@ -238,6 +298,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
       .sort(
         (left, right) =>
           stapleLeadOrder(left.name) - stapleLeadOrder(right.name) ||
+          stapleEverydayScore(right.name, right.brand, right.size) - stapleEverydayScore(left.name, left.brand, left.size) ||
           left.name.localeCompare(right.name) ||
           left.key.localeCompare(right.key)
       )
@@ -250,7 +311,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
 function recordFrom(master: CatalogMasterDoc, offer: CatalogOfferDoc): RawCatalogRecord {
   return {
     masterKey: master.key,
-    name: master.name,
+    name: stripPromoTags(master.name) || master.name,
     brand: stripBrandQuotes(master.brand),
     storeName: offer.storeName,
     price: offer.price,
@@ -478,13 +539,26 @@ export async function readBrowseMasters(scope: {
 
 export async function keysWithLiveOffers(keys: string[]): Promise<Set<string>> {
   if (mongoose.connection.readyState !== 1 || keys.length === 0) return new Set();
-  const found = await CatalogOffer.distinct("productKey", {
-    productKey: { $in: keys },
-    status: LIVE_STATUS,
-    outOfScope: IN_SCOPE,
-    storeName: { $in: ["Kroger", "Walmart"] },
-  });
-  return new Set(found.map(String));
+  const found = new Set<string>();
+  for (const batch of chunkKeys(keys, 400)) {
+    let rows: unknown[] = [];
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        rows = await CatalogOffer.distinct("productKey", {
+          productKey: { $in: batch },
+          status: LIVE_STATUS,
+          outOfScope: IN_SCOPE,
+          storeName: { $in: ["Kroger", "Walmart"] },
+        });
+        break;
+      } catch (error) {
+        if (attempt === 2) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 30 * (attempt + 1)));
+      }
+    }
+    for (const key of rows) found.add(String(key));
+  }
+  return found;
 }
 
 function normalizeMasterLookupKeys(keys: string[]): { keys: string[]; upcs: string[] } {
@@ -509,31 +583,87 @@ function normalizeMasterLookupKeys(keys: string[]): { keys: string[]; upcs: stri
   return { keys: [...keySet], upcs: [...upcSet] };
 }
 
-export async function readOffersForMasterKeys(
-  keys: string[],
-  scope: { zipCode?: string; locationId?: string }
-): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[] }> {
-  if (mongoose.connection.readyState !== 1 || keys.length === 0) {
-    return { records: [], warnings: [], storeNames: [] };
-  }
+/** Test hook. The next N hydration offer reads return empty so retry can be asserted. */
+let emptyOfferReadsForTests = 0;
+export function setBrowseOfferReadsEmptyForTests(count: number): void {
+  emptyOfferReadsForTests = Math.max(0, Math.floor(count));
+}
+
+async function lookupMastersForKeys(keys: string[]): Promise<CatalogMasterDoc[]> {
   const lookup = normalizeMasterLookupKeys(keys);
-  const byKey = await CatalogMaster.find({ key: { $in: lookup.keys }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
-    .select(MASTER_FIELDS)
-    .lean<CatalogMasterDoc[]>();
-  const found = new Set(byKey.map((master) => master.key));
-  const missingUpc = lookup.upcs.filter((upc) => !found.has(upc) && !found.has(upc.replace(/^0+/, "")));
-  const byUpc =
-    missingUpc.length > 0
-      ? await CatalogMaster.find({ upc: { $in: missingUpc }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
+  if (lookup.keys.length === 0 && lookup.upcs.length === 0) return [];
+  const byKey =
+    lookup.keys.length > 0
+      ? await CatalogMaster.find({ key: { $in: lookup.keys }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
           .select(MASTER_FIELDS)
           .lean<CatalogMasterDoc[]>()
       : [];
-  const masters = [...byKey, ...byUpc.filter((master) => !found.has(master.key))];
-  const stored = await offersForMasters(masters, scope);
-  if (stored.records.length === 0 && masters.length > 0) {
-    return offersForMasters(masters, {});
+  const found = new Set(byKey.map((master) => master.key));
+  const missingUpc = lookup.upcs.filter((upc) => !found.has(upc) && !found.has(upc.replace(/^0+/, "")));
+  const paddedUpc = missingUpc.flatMap((upc) => [upc, upc.padStart(12, "0"), upc.padStart(13, "0"), upc.padStart(14, "0")]);
+  const byUpc =
+    paddedUpc.length > 0
+      ? await CatalogMaster.find({ upc: { $in: [...new Set(paddedUpc)] }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
+          .select(MASTER_FIELDS)
+          .lean<CatalogMasterDoc[]>()
+      : [];
+  return [...byKey, ...byUpc.filter((master) => !found.has(master.key))];
+}
+
+async function offersForMastersLoose(masters: CatalogMasterDoc[]): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[] }> {
+  if (masters.length === 0) return { records: [], warnings: [], storeNames: [] };
+  const offers = await findOffersForKeys(
+    masters.map((master) => master.key),
+    { storeName: { $in: ["Kroger", "Walmart"] } }
+  );
+  const byKey = new Map(masters.map((master) => [master.key, master]));
+  const records: RawCatalogRecord[] = [];
+  const storeNames = new Set<string>();
+  for (const offer of offers) {
+    const master = byKey.get(offer.productKey);
+    if (!master) continue;
+    records.push(recordFrom(master, offer));
+    storeNames.add(offer.storeName);
   }
-  return stored;
+  return { records, warnings: [], storeNames: [...storeNames] };
+}
+
+export async function readOffersForMasterKeys(
+  keys: string[],
+  scope: { zipCode?: string; locationId?: string }
+): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[]; mastersFound: number }> {
+  if (mongoose.connection.readyState !== 1 || keys.length === 0) {
+    return { records: [], warnings: [], storeNames: [], mastersFound: 0 };
+  }
+  if (emptyOfferReadsForTests > 0) {
+    emptyOfferReadsForTests -= 1;
+    return { records: [], warnings: [], storeNames: [], mastersFound: 0 };
+  }
+  let masters = await lookupMastersForKeys(keys);
+  if (masters.length === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    masters = await lookupMastersForKeys(keys);
+  }
+  let stored = await offersForMasters(masters, scope);
+  if (stored.records.length === 0 && masters.length > 0) {
+    stored = await offersForMasters(masters, {});
+  }
+  if (stored.records.length === 0 && masters.length > 0) {
+    stored = await offersForMastersLoose(masters);
+  }
+  if (stored.records.length > 0 && stored.records.length < masters.length) {
+    const covered = new Set(stored.records.map((record) => record.masterKey).filter(Boolean));
+    const missing = masters.filter((master) => !covered.has(master.key));
+    if (missing.length > 0) {
+      const extra = await offersForMastersLoose(missing);
+      stored = {
+        records: [...stored.records, ...extra.records],
+        warnings: [...stored.warnings, ...extra.warnings],
+        storeNames: [...new Set([...stored.storeNames, ...extra.storeNames])],
+      };
+    }
+  }
+  return { ...stored, mastersFound: masters.length };
 }
 
 /** True when Mongo already has a live (not seed) offer for this store. */
