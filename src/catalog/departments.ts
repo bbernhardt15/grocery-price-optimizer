@@ -1194,6 +1194,40 @@ function groceryNameFalseFriend(name: string): string | null {
   return null;
 }
 
+/** Lunch and deli meats. Raw thin-sliced chicken breasts and strip steaks stay in Meat. */
+function isDeliMeatName(name: string): boolean {
+  const text = name.trim();
+  if (!text) return false;
+  const rawMeat =
+    /\b(?:uncooked|raw)\b/i.test(text) ||
+    (/\bthin sliced\b/i.test(text) && /\b(?:boneless|skinless|strip steaks?)\b/i.test(text) && !/\b(?:deli|lunch|oven roasted|smoked ham)\b/i.test(text));
+  if (rawMeat && !/\bboar['’]?s head\b/i.test(text)) return false;
+  if (/\bboar['’]?s head\b/i.test(text) && /\b(?:chicken|turkey|ham|roast beef|pastrami|salami|bologna)\b/i.test(text)) {
+    return true;
+  }
+  if (/\b(?:lunch\s*meat|deli meat|sandwich meat|luncheon meat|deli thin sliced)\b/i.test(text)) return true;
+  if (
+    /\b(?:land o'? ?frost|buddig|hillshire farm|applegate)\b/i.test(text) &&
+    /\b(?:turkey|ham|chicken|bologna|roast beef)\b/i.test(text)
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:sandwich|deli|luncheon)\s+(?:meat|turkey|ham|chicken|beef|roast)\b/i.test(text) ||
+    /\b(?:sliced|shaved)\s+(?:turkey|ham|chicken|beef|roast beef|pastrami|salami|bologna)\b/i.test(text)
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:pre[-\s]?sliced|sliced|shaved)\b/i.test(text) &&
+    /\b(?:turkey|ham|bologna|pastrami|salami|roast beef)\b/i.test(text) &&
+    !/\b(?:steaks?|salmon|chicken breasts?)\b/i.test(text)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: boolean } | { mapped?: undefined; blockHealth: boolean } {
   const text = stripPromoTags(name.trim());
   if (!text) {
@@ -1250,6 +1284,32 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (pet) {
     return { mapped: pet, blockHealth: true };
   }
+  if (
+    /\b(?:dog|puppy|cat|kitten|pet)\s+(?:biscuits?|treats?)\b/i.test(text) ||
+    (/\b(?:blue buffalo|old mother hubbard|holiday time)\b/i.test(text) &&
+      /\b(?:biscuits?|treats?|eggs?|bars?)\b/i.test(text))
+  ) {
+    const subcategory = /\b(?:cat|kitten)\b/i.test(text) ? "Cat" : "Dog";
+    return { mapped: departmentFromName("pet", "pet-biscuit", subcategory), blockHealth: true };
+  }
+  if (/\blitter\b/i.test(text) && /\b(?:scoops?|scooper|shovel|sifter)\b/i.test(text)) {
+    return { mapped: departmentFromName("pet", "litter-scoop", "Cat"), blockHealth: true };
+  }
+  if (
+    /\bkids relief\b/i.test(text) ||
+    (/\boral liquid\b/i.test(text) && /\b(?:allergy|banana|medicine|relief)\b/i.test(text))
+  ) {
+    return { mapped: personalCareFromName("Health", allergyMedicine(text) ? "allergy" : "oral-liquid"), blockHealth: false };
+  }
+  if (/\bbanquet\b/i.test(text) && /\b(?:meal kits?|homestyle bakes)\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "banquet-meal-kit"), blockHealth: true };
+  }
+  if (/\b(?:meal kits?|homestyle bakes)\b/i.test(text) && /\b(?:banquet|chicken|biscuits?)\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "meal-kit"), blockHealth: true };
+  }
+  if (/\bbanquet\b/i.test(text) && /\b(?:fried chicken|dinner|meal)\b/i.test(text)) {
+    return { mapped: departmentFromName("frozen", "banquet-meal", "Meals"), blockHealth: true };
+  }
   const hint = suspiciousNonGroceryHint(text);
   if (hint) {
     return { mapped: departmentFromName("other", hint), blockHealth: true };
@@ -1275,11 +1335,10 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (/\btofu\b/i.test(text) && !/\b(?:chips?|jerky|snack)\b/i.test(text)) {
     return { mapped: departmentFromName("deli", "tofu", "Prepared"), blockHealth: true };
   }
-  if (
-    /\b(?:sandwich|deli|luncheon)\s+(?:meat|turkey|ham|chicken|beef|roast)\b/i.test(text) ||
-    /\b(?:sliced|shaved)\s+(?:turkey|ham|chicken|beef|roast beef|pastrami|salami|bologna)\b/i.test(text) ||
-    (/\bhormel\b/i.test(text) && /\b(?:compleats|entree|entrée|meal|tray)\b/i.test(text))
-  ) {
+  if (/\bhormel\b/i.test(text) && /\b(?:compleats|entree|entrée|meal|tray)\b/i.test(text)) {
+    return { mapped: departmentFromName("deli", "sliced-or-prepared", "Prepared"), blockHealth: true };
+  }
+  if (isDeliMeatName(text)) {
     return { mapped: departmentFromName("deli", "sliced-or-prepared", "Sliced Meat"), blockHealth: true };
   }
   if (/\b(?:pasta|spaghetti)\b/i.test(text) && /\bbeauty\b/i.test(text)) {

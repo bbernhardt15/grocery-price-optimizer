@@ -19,6 +19,10 @@ describe("Sentry HTTP client-error filter", () => {
     assert.equal(isNoisyHttpClientError(reset), true);
 
     assert.equal(isNoisyHttpClientError(new Error("request aborted")), true);
+
+    const pipe = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
+    pipe.stack = "Error: write EPIPE\n    at Socket.write (node:net:1:1)";
+    assert.equal(isNoisyHttpClientError(pipe, { transaction: "GET /api/catalog/browse" } as never), true);
   });
 
   it("keeps real server exceptions and outbound store API resets", () => {

@@ -19,12 +19,60 @@ function matchesTokens(name: string, brand: string, tokens: string[]): boolean {
   return tokens.every((token) => haystack.includes(token));
 }
 
+const GROCERY_DEPARTMENTS = [
+  "produce",
+  "dairy-eggs",
+  "meat-seafood",
+  "bakery",
+  "deli",
+  "pantry",
+  "frozen",
+  "snacks",
+  "beverages",
+  "breakfast",
+  "baby",
+  "household",
+  "personal-care",
+  "pet",
+];
+
+const EVERYDAY_STAPLE_SEARCH = "milk bananas eggs chicken bread cheese butter apples";
+
 /** Shopper browse and search omit Other unless that aisle was asked for. */
 function departmentClause(departmentId?: string): Record<string, unknown> {
   if (departmentId && departmentId !== "all") {
     return { departmentId };
   }
-  return { departmentId: { $ne: "other" } };
+  return { departmentId: { $in: GROCERY_DEPARTMENTS } };
+}
+
+function chunkKeys(keys: string[], size = 250): string[][] {
+  const chunks: string[][] = [];
+  for (let index = 0; index < keys.length; index += size) {
+    chunks.push(keys.slice(index, index + size));
+  }
+  return chunks;
+}
+
+async function findOffersForKeys(
+  keys: string[],
+  extra: Record<string, unknown>
+): Promise<CatalogOfferDoc[]> {
+  if (keys.length === 0) return [];
+  const batches = await Promise.all(
+    chunkKeys(keys).map((batch) =>
+      CatalogOffer.find({
+        productKey: { $in: batch },
+        status: LIVE_STATUS,
+        outOfScope: { $ne: true },
+        ...extra,
+      })
+        .select(OFFER_FIELDS)
+        .limit(Math.max(batch.length * 4, 24))
+        .lean<CatalogOfferDoc[]>()
+    )
+  );
+  return batches.flat();
 }
 
 const FOOD_AISLES = new Set([
@@ -45,9 +93,10 @@ const MASTER_FIELDS = "key upc name brand imageUrls departmentId subcategory cat
 /** Live shelf rows. `$in` can use the status indexes; `$ne: discontinued` cannot. */
 const LIVE_STATUS = { $in: ["active", "stale"] as Array<"active" | "stale"> };
 
-function nameGuard(departmentId?: string): Record<string, unknown> {
+function keepBrowseName(name: string, departmentId?: string): boolean {
   const food = !departmentId || departmentId === "all" || FOOD_AISLES.has(departmentId);
-  return { name: { $not: food ? MISFILED_GROCERY_NAME : /^\s*\*+\s*discontinued/i } };
+  if (food) return !MISFILED_GROCERY_NAME.test(name);
+  return !/^\s*\*+\s*discontinued/i.test(name);
 }
 const OFFER_FIELDS = "productKey storeName price priceSource retailerItemId locationId zip size onSale availability productUrl";
 
@@ -55,7 +104,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   const config = ingestConfig();
   const limit = Math.max(24, Math.min(config.browseScan, Math.floor(maxScan ?? config.browseScan)));
   const tokens = tokensOf(scope.query ?? "");
-  const visible = { status: LIVE_STATUS, outOfScope: { $ne: true }, ...nameGuard(scope.departmentId) };
+  const visible = { status: LIVE_STATUS, outOfScope: { $ne: true } };
   const department = departmentClause(scope.departmentId);
   if (tokens.length > 0) {
     try {
@@ -71,7 +120,9 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
         .limit(limit)
         .select(MASTER_FIELDS)
         .lean<CatalogMasterDoc[]>();
-      const narrowed = found.filter((master) => matchesTokens(master.name, master.brand, tokens));
+      const narrowed = found.filter(
+        (master) => keepBrowseName(master.name, scope.departmentId) && matchesTokens(master.name, master.brand, tokens)
+      );
       if (narrowed.length > 0) {
         return narrowed;
       }
@@ -82,7 +133,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
       const pattern = new RegExp(escapeRegex(token), "i");
       return { $or: [{ name: pattern }, { brand: pattern }] };
     });
-    return CatalogMaster.find({
+    const regexHits = await CatalogMaster.find({
       ...visible,
       $and: clauses,
       ...department,
@@ -90,14 +141,48 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
       .limit(limit)
       .select(MASTER_FIELDS)
       .lean<CatalogMasterDoc[]>();
+    return regexHits.filter((master) => keepBrowseName(master.name, scope.departmentId));
   }
-  const dairyFood =
-    scope.departmentId === "dairy-eggs" ? { name: { $not: DAIRY_FALSE_FRIEND } } : {};
-  return CatalogMaster.find({ ...department, ...visible, ...dairyFood })
-    .sort({ name: 1, key: 1 })
-    .limit(limit)
-    .select(MASTER_FIELDS)
-    .lean<CatalogMasterDoc[]>();
+  const scanned = (
+    await CatalogMaster.find({ ...department, ...visible })
+      .sort({ name: 1, key: 1 })
+      .limit(limit)
+      .select(MASTER_FIELDS)
+      .lean<CatalogMasterDoc[]>()
+  ).filter(
+    (master) =>
+      keepBrowseName(master.name, scope.departmentId) &&
+      !(scope.departmentId === "dairy-eggs" && DAIRY_FALSE_FRIEND.test(master.name))
+  );
+  if (scope.departmentId && scope.departmentId !== "all") {
+    return scanned;
+  }
+  try {
+    const staples = await CatalogMaster.find(
+      {
+        $text: { $search: EVERYDAY_STAPLE_SEARCH },
+        ...visible,
+        ...department,
+      },
+      { score: { $meta: "textScore" } }
+    )
+      .sort({ score: { $meta: "textScore" } })
+      .limit(96)
+      .select(MASTER_FIELDS)
+      .lean<CatalogMasterDoc[]>();
+    const keptStaples = staples.filter((master) => keepBrowseName(master.name, scope.departmentId));
+    if (keptStaples.length === 0) return scanned;
+    const seen = new Set(scanned.map((master) => master.key));
+    const merged = [...scanned];
+    for (const master of keptStaples) {
+      if (seen.has(master.key)) continue;
+      merged.push(master);
+      seen.add(master.key);
+    }
+    return merged;
+  } catch {
+    return scanned;
+  }
 }
 
 function recordFrom(master: CatalogMasterDoc, offer: CatalogOfferDoc): RawCatalogRecord {
@@ -196,44 +281,14 @@ export async function readStoredRecords(scope: {
           ],
         }
       : {};
-  const [walmartOffers, krogerOffers, otherOffers] = await Promise.all([
-    CatalogOffer.find({
-      productKey: { $in: keys },
-      storeName: /^walmart$/i,
-      status: LIVE_STATUS,
-      outOfScope: { $ne: true },
-    })
-      .select(OFFER_FIELDS)
-      .lean<CatalogOfferDoc[]>(),
-    CatalogOffer.find({
-      productKey: { $in: keys },
-      storeName: /^kroger$/i,
-      status: LIVE_STATUS,
-      outOfScope: { $ne: true },
-      ...krogerPlace,
-    })
-      .select(OFFER_FIELDS)
-      .lean<CatalogOfferDoc[]>(),
-    CatalogOffer.find({
-      productKey: { $in: keys },
-      storeName: { $not: /^(?:walmart|kroger)$/i },
-      status: LIVE_STATUS,
-      outOfScope: { $ne: true },
-    })
-      .select(OFFER_FIELDS)
-      .lean<CatalogOfferDoc[]>(),
+  const [walmartOffers, krogerOffers] = await Promise.all([
+    findOffersForKeys(keys, { storeName: "Walmart" }),
+    findOffersForKeys(keys, { storeName: "Kroger", ...krogerPlace }),
   ]);
-  let offers = [...walmartOffers, ...krogerOffers, ...otherOffers];
+  let offers = [...walmartOffers, ...krogerOffers];
   if (krogerOffers.length === 0) {
-    const fallbackKroger = await CatalogOffer.find({
-      productKey: { $in: keys },
-      storeName: /^kroger$/i,
-      status: LIVE_STATUS,
-      outOfScope: { $ne: true },
-    })
-      .select(OFFER_FIELDS)
-      .lean<CatalogOfferDoc[]>();
-    offers = [...walmartOffers, ...fallbackKroger, ...otherOffers];
+    const fallbackKroger = await findOffersForKeys(keys, { storeName: "Kroger" });
+    offers = [...walmartOffers, ...fallbackKroger];
   }
   const zip = scope.zipCode?.trim().slice(0, 5) ?? "";
   const locationId = scope.locationId?.trim() ?? "";

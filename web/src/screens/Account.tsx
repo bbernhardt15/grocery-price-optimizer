@@ -17,8 +17,8 @@ export function Account() {
 
   useEffect(() => {
     void api<{ shell?: string; sha?: string }>("/api/version")
-      .then((body) => setVersion(body.sha ? `${body.shell} · ${body.sha}` : body.shell || "v113"))
-      .catch(() => setVersion("v113"));
+      .then((body) => setVersion(body.sha ? `${body.shell} · ${body.sha}` : body.shell || "v114"))
+      .catch(() => setVersion("v114"));
     void api<BillingStatus>("/api/billing/status")
       .then((body) => setBilling(body))
       .catch(() => setBilling(null));

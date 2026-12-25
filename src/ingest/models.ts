@@ -60,6 +60,8 @@ masterSchema.index({ outOfScope: 1, departmentId: 1, status: 1 });
 masterSchema.index({ departmentId: 1, status: 1, outOfScope: 1, name: 1 });
 /** All-aisle browse sorts by lastSeenAt. */
 masterSchema.index({ status: 1, outOfScope: 1, lastSeenAt: -1 });
+/** All-aisle browse: live grocery rows in name/key order. */
+masterSchema.index({ status: 1, outOfScope: 1, departmentId: 1, name: 1, key: 1 });
 /** UPC lookups for list pricing and product pages. */
 masterSchema.index({ upc: 1, status: 1, outOfScope: 1 });
 
@@ -108,6 +110,9 @@ offerSchema.index({ storeName: 1, status: 1, lastSeenAt: 1 });
 offerSchema.index({ outOfScope: 1, status: 1 });
 /** Browse and product-page joins: offers for a page of master keys. */
 offerSchema.index({ productKey: 1, status: 1, outOfScope: 1 });
+/** Per-store browse joins: equality on store, then product keys. */
+offerSchema.index({ storeName: 1, productKey: 1, status: 1, outOfScope: 1 });
+offerSchema.index({ storeName: 1, zip: 1, productKey: 1, status: 1 });
 /** Stored line pricing filters one store, optionally one Kroger location. */
 offerSchema.index({ productKey: 1, storeName: 1, status: 1, locationId: 1 });
 

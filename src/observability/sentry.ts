@@ -36,10 +36,21 @@ export function isNoisyHttpClientError(error: unknown, event?: ErrorEvent): bool
     return true;
   }
   if (/request aborted/i.test(message)) return true;
-  if (!CLIENT_SOCKET_CODES.has(code) && !/\b(?:ECONNRESET|ECONNABORTED|request aborted)\b/i.test(message)) {
+  if (/\bwrite EPIPE\b/i.test(message) || code === "EPIPE") return true;
+  if (!CLIENT_SOCKET_CODES.has(code) && !/\b(?:ECONNRESET|ECONNABORTED|EPIPE|request aborted)\b/i.test(message)) {
     return false;
   }
-  return /socketOnEnd|_http_server|clientError|HTTPParser/i.test(stack) || event?.transaction === "POST /";
+  return /socketOnEnd|_http_server|clientError|HTTPParser|_http_outgoing|Socket\.write/i.test(stack) || event?.transaction === "POST /" || /^GET \//.test(String(event?.transaction ?? ""));
+}
+
+export function isBenignClientDisconnect(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  return CLIENT_SOCKET_CODES.has(code) || /\b(?:EPIPE|ECONNRESET|ECONNABORTED|request aborted)\b/i.test(message);
+}
+
+export function clientGone(req: { aborted?: boolean }, res: { writableEnded?: boolean; destroyed?: boolean }): boolean {
+  return Boolean(req.aborted || res.writableEnded || res.destroyed);
 }
 
 let active = false;

@@ -233,6 +233,19 @@ describe("groupOffersByUpc", () => {
     assert.ok(products.every((product) => product.id.startsWith("local:")));
   });
 
+  it("strips stray quotes and extra spaces from display names", () => {
+    const products = groupOffersByUpc([
+      record({
+        name: '"Butter Toffee Coffee K- 24 | Bundle of 10 "',
+        brand: "Coffee",
+        storeName: "Walmart",
+        price: 163.06,
+        upc: "012345678905",
+      }),
+    ]);
+    assert.equal(products[0]?.name, "Butter Toffee Coffee K- 24 | Bundle of 10");
+  });
+
   it("strips BIG DEAL promo tags from display names", () => {
     const products = groupOffersByUpc([
       record({

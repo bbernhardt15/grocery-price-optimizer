@@ -34,6 +34,34 @@ describe("new shopper list helpers", () => {
     assert.equal(again[0]?.departmentName, "Produce");
   });
 
+  it("merges generic Bananas into a catalog banana bunch and keeps distinct banana foods separate", () => {
+    const bunch = addNamedItem([], "Fresh Bunch of Organic Bananas – 5-7 Bananas", {
+      departmentName: "Produce",
+    });
+    const merged = addNamedItem(bunch, "Bananas", aisleForName("Bananas"));
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0]?.quantity, 2);
+    assert.equal(merged[0]?.name, "Fresh Bunch of Organic Bananas – 5-7 Bananas");
+
+    const plain = addNamedItem(
+      addNamedItem([], "Fresh Bunch of Bananas – 5-7 Bananas", { departmentName: "Produce" }),
+      "Bananas"
+    );
+    assert.equal(plain.length, 1);
+    assert.equal(plain[0]?.quantity, 2);
+
+    const dried = addNamedItem(addNamedItem([], "Freeze-Dried Bananas"), "Bananas");
+    assert.equal(dried.length, 2);
+    const bread = addNamedItem(addNamedItem([], "Banana Bread"), "Bananas");
+    assert.equal(bread.length, 2);
+
+    const chocolate = addNamedItem(addNamedItem([], "Chocolate Milk"), "Milk");
+    assert.equal(chocolate.length, 2);
+    const dairy = addNamedItem(addNamedItem([], "Whole Milk"), "Milk");
+    assert.equal(dairy.length, 1);
+    assert.equal(dairy[0]?.quantity, 2);
+  });
+
   it("parses a pasted list", () => {
     assert.deepEqual(parsePastedList("milk\n- eggs, bread"), ["milk", "eggs", "bread"]);
   });

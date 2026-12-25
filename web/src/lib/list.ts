@@ -27,10 +27,71 @@ export function addBrowseItem(items: ListItem[], product: BrowseItem): ListItem[
   ];
 }
 
+/**
+ * Generic staple quick-add matching.
+ *
+ * Exact lowercase names still merge. A generic staple such as "Bananas" or
+ * "Milk" also merges into a fresh catalog row of that same staple
+ * ("Fresh Bunch of Organic Bananas", "Whole Milk"), including organic vs
+ * conventional. Distinct forms stay separate: freeze-dried bananas, banana
+ * bread, chocolate milk, and egg noodles do not absorb the generic staple.
+ */
+const STAPLE_MERGE: Array<{ staple: RegExp; row: RegExp; blocked: RegExp }> = [
+  {
+    staple: /^bananas?$/i,
+    row: /\bbananas?\b/i,
+    blocked: /\b(?:freeze[-\s]?dried|bread|chips?|pudding|candy|muffin|breads?)\b/i,
+  },
+  {
+    staple: /^milk$/i,
+    row: /\bmilk\b/i,
+    blocked: /\b(?:chocolate|almond|oat|soy|coconut|rice|cashew|evaporated|condensed|buttermilk)\b/i,
+  },
+  {
+    staple: /^eggs?$/i,
+    row: /\beggs?\b/i,
+    blocked: /\b(?:noodles?|nog|rolls?|salad|dye)\b/i,
+  },
+  {
+    staple: /^bread$/i,
+    row: /\bbread\b/i,
+    blocked: /\b(?:banana|pumpkin|zucchini|crumbs?|pudding)\b/i,
+  },
+  {
+    staple: /^butter$/i,
+    row: /\bbutter\b/i,
+    blocked: /\b(?:peanut|almond|cookie|apple)\b/i,
+  },
+  {
+    staple: /^apples?$/i,
+    row: /\bapples?\b/i,
+    blocked: /\b(?:sauce|juice|butter|chips?)\b/i,
+  },
+  {
+    staple: /^cheese$/i,
+    row: /\bcheese\b/i,
+    blocked: /\b(?:sauce|puffs?|crackers?|mac)\b/i,
+  },
+  {
+    staple: /^chicken$/i,
+    row: /\bchicken\b/i,
+    blocked: /\b(?:broth|soup|nuggets?|flavou?r)\b/i,
+  },
+];
+
+function stapleMergeMatch(quickAdd: string, rowName: string): boolean {
+  const rule = STAPLE_MERGE.find((entry) => entry.staple.test(quickAdd));
+  if (!rule) return false;
+  if (rule.blocked.test(rowName)) return false;
+  return rule.row.test(rowName);
+}
+
 export function addNamedItem(items: ListItem[], name: string, extra: Partial<ListItem> = {}): ListItem[] {
   const trimmed = name.trim();
   if (!trimmed) return items;
-  const existing = items.find((item) => item.name.toLowerCase() === trimmed.toLowerCase());
+  const existing = items.find(
+    (item) => item.name.toLowerCase() === trimmed.toLowerCase() || stapleMergeMatch(trimmed, item.name)
+  );
   if (existing) {
     return items.map((item) =>
       item.id === existing.id ? { ...item, quantity: item.quantity + (extra.quantity || 1), checked: false } : item
