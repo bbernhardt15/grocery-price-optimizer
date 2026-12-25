@@ -58,6 +58,10 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
   await list.getByLabel("Quick add an item").fill("Rolled oats");
   await list.getByRole("button", { name: "Add", exact: true }).click();
   await expect(list.getByRole("heading", { name: "Rolled oats", exact: true })).toBeVisible();
+  await list.getByLabel("Quick add an item").fill("Bananas");
+  await list.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(list.getByText("Produce")).toBeVisible();
+  await expect(list.getByRole("heading", { name: "Bananas", exact: true })).toBeVisible();
 
   await page.locator(".tabbar").getByRole("button", { name: "Compare" }).click();
   await expect(page.locator("[data-screen=compare]")).toBeVisible();
@@ -66,7 +70,9 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
 
   await page.locator(".tabbar").getByRole("button", { name: "Account" }).click();
   await expect(page.locator("#app-version")).toBeVisible();
-  await expect(page.locator("#app-version")).toHaveText(/v112 · [0-9a-f]{7}/i);
+  await expect(page.locator("#app-version")).toHaveText(/v113 · [0-9a-f]{7}/i);
+  await expect(page.getByText("Free during beta")).toBeVisible();
+  await expect(page.getByRole("button", { name: "5", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-resolved", "dark");
   await page.getByRole("button", { name: "Start a new trip" }).click();

@@ -203,6 +203,53 @@ export function sortProducts<T extends BrowseProduct>(
   return copy;
 }
 
+function foldBrowseKey(value: string | undefined): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function mergeBrowseOffers(left: BrowseProduct["offers"], right: BrowseProduct["offers"]): BrowseProduct["offers"] {
+  const byStore = new Map<string, BrowseProduct["offers"][number]>();
+  for (const offer of [...left, ...right]) {
+    const key = offer.storeName.trim().toLowerCase();
+    const existing = byStore.get(key);
+    if (!existing || offer.price < existing.price) {
+      byStore.set(key, offer);
+    }
+  }
+  return [...byStore.values()].sort((a, b) => a.price - b.price || a.storeName.localeCompare(b.storeName));
+}
+
+/**
+ * Drop repeated ids, then collapse rows that share a name, brand, and size.
+ * Different brands or pack sizes stay separate so Large Eggs 12 ct and 18 ct
+ * do not become one card.
+ */
+export function collapseNearDuplicateProducts<T extends BrowseProduct>(products: T[]): T[] {
+  const seenIds = new Set<string>();
+  const byKey = new Map<string, T>();
+  const order: string[] = [];
+  for (const product of products) {
+    if (!product?.id || seenIds.has(product.id)) {
+      continue;
+    }
+    seenIds.add(product.id);
+    const key = `${foldBrowseKey(product.name)}|${foldBrowseKey(product.brand)}|${foldBrowseKey(product.sizeLabel)}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, product);
+      order.push(key);
+      continue;
+    }
+    const offers = mergeBrowseOffers(existing.offers, product.offers);
+    const bestOffer = [...offers].sort((a, b) => a.price - b.price || a.storeName.localeCompare(b.storeName))[0] ?? existing.bestOffer;
+    byKey.set(key, { ...existing, offers, bestOffer });
+  }
+  return order.map((key) => byKey.get(key)!);
+}
+
 export function paginateProducts<T>(
   products: T[],
   offset: number,

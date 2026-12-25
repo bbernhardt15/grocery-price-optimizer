@@ -94,7 +94,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   const dairyFood =
     scope.departmentId === "dairy-eggs" ? { name: { $not: DAIRY_FALSE_FRIEND } } : {};
   return CatalogMaster.find({ ...department, ...visible, ...dairyFood })
-    .sort({ lastSeenAt: -1 })
+    .sort({ name: 1, key: 1 })
     .limit(limit)
     .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc[]>();
@@ -183,14 +183,58 @@ export async function readStoredRecords(scope: {
     return { records: [], warnings: [], storeNames: [], capped };
   }
   const keys = masters.map((master) => master.key);
-  const offers = await CatalogOffer.find({
-    productKey: { $in: keys },
-    status: LIVE_STATUS,
-    outOfScope: { $ne: true },
-  })
-    .select(OFFER_FIELDS)
-    .limit(Math.max(keys.length, 1) * 4)
-    .lean<CatalogOfferDoc[]>();
+  const zipHint = scope.zipCode?.trim().slice(0, 5) ?? "";
+  const locationHint = scope.locationId?.trim() ?? "";
+  const seedZip = ingestConfig().seedZips[0] ?? "";
+  const krogerPlace =
+    locationHint || zipHint
+      ? {
+          $or: [
+            ...(locationHint ? [{ locationId: locationHint }] : []),
+            ...(zipHint ? [{ zip: zipHint }] : []),
+            ...(seedZip && zipHint && zipHint.slice(0, 3) === seedZip.slice(0, 3) ? [{ zip: seedZip }] : []),
+          ],
+        }
+      : {};
+  const [walmartOffers, krogerOffers, otherOffers] = await Promise.all([
+    CatalogOffer.find({
+      productKey: { $in: keys },
+      storeName: /^walmart$/i,
+      status: LIVE_STATUS,
+      outOfScope: { $ne: true },
+    })
+      .select(OFFER_FIELDS)
+      .lean<CatalogOfferDoc[]>(),
+    CatalogOffer.find({
+      productKey: { $in: keys },
+      storeName: /^kroger$/i,
+      status: LIVE_STATUS,
+      outOfScope: { $ne: true },
+      ...krogerPlace,
+    })
+      .select(OFFER_FIELDS)
+      .lean<CatalogOfferDoc[]>(),
+    CatalogOffer.find({
+      productKey: { $in: keys },
+      storeName: { $not: /^(?:walmart|kroger)$/i },
+      status: LIVE_STATUS,
+      outOfScope: { $ne: true },
+    })
+      .select(OFFER_FIELDS)
+      .lean<CatalogOfferDoc[]>(),
+  ]);
+  let offers = [...walmartOffers, ...krogerOffers, ...otherOffers];
+  if (krogerOffers.length === 0) {
+    const fallbackKroger = await CatalogOffer.find({
+      productKey: { $in: keys },
+      storeName: /^kroger$/i,
+      status: LIVE_STATUS,
+      outOfScope: { $ne: true },
+    })
+      .select(OFFER_FIELDS)
+      .lean<CatalogOfferDoc[]>();
+    offers = [...walmartOffers, ...fallbackKroger, ...otherOffers];
+  }
   const zip = scope.zipCode?.trim().slice(0, 5) ?? "";
   const locationId = scope.locationId?.trim() ?? "";
   const kroger = offers.filter((offer) => offer.storeName.toLowerCase() === "kroger");
@@ -230,6 +274,18 @@ export async function readStoredRecords(scope: {
     storeNames.add(offer.storeName);
   }
   return { records, warnings, storeNames: [...storeNames], capped };
+}
+
+/** True when Mongo already has a live (not seed) offer for this store. */
+export async function catalogHasLiveStore(storeName: string): Promise<boolean> {
+  if (mongoose.connection.readyState !== 1) return false;
+  const hit = await CatalogOffer.exists({
+    storeName: new RegExp(`^${storeName.trim()}$`, "i"),
+    status: LIVE_STATUS,
+    outOfScope: { $ne: true },
+    priceSource: { $ne: "seed" },
+  });
+  return Boolean(hit);
 }
 
 export async function readStoredById(id: string): Promise<RawCatalogRecord[]> {

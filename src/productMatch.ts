@@ -10,6 +10,7 @@ export type PricedOffer = {
   name: string;
   price: number;
   storeName: string;
+  brand?: string;
   size?: string;
   /** When this shelf price was last seen. Ranking uses it only as a close-price tiebreaker. */
   lastUpdated?: Date | string | null;
@@ -197,6 +198,14 @@ function contentTokens(text: string): string[] {
   return groceryWordTokens(text).map((token) => stemGroceryToken(token));
 }
 
+/** Brand and extra query words beat a cheaper lookalike from another pack. */
+function queryAffinity(query: string, offer: PricedOffer): number {
+  const wanted = contentTokens(query);
+  if (!wanted.length) return 0;
+  const haystack = new Set(contentTokens(`${offer.name} ${offer.brand ?? ""}`));
+  return wanted.filter((token) => haystack.has(token)).length;
+}
+
 function stripTrailingPackaging(tokens: string[]): string[] {
   const copy = [...tokens];
   while (copy.length > 1 && PACKAGING.has(copy[copy.length - 1] ?? "")) {
@@ -288,17 +297,23 @@ export function flavorOverlap(query: string, productName: string): number {
   return wanted.filter((token) => have.has(token)).length;
 }
 
+const VARIABLE_WEIGHT_RANGE = /\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:lbs?|pounds?|oz|ounces?)\b/i;
+
 export function packageSizeOf(
   name: string,
   size?: string
 ): ParsedPackageSize | null {
-  if (size?.trim()) {
-    const fromField = parsePackageSize(size);
-    if (fromField) {
-      return fromField;
-    }
+  const fromName = parsePackageSize(name);
+  const fromField = size?.trim() ? parsePackageSize(size) : null;
+  // Tray ranges such as "1.0 - 3.3 lb" are the shopper-facing pack. A size
+  // field that stored the average ounces as pounds must not win.
+  if (fromName && VARIABLE_WEIGHT_RANGE.test(name) && fromName.dimension === "weight") {
+    return fromName;
   }
-  return parsePackageSize(name);
+  if (fromField && size && VARIABLE_WEIGHT_RANGE.test(size) && fromField.dimension === "weight") {
+    return fromField;
+  }
+  return fromField ?? fromName;
 }
 
 export function unitPriceForProduct(
@@ -407,6 +422,10 @@ export function compareProductOffers(
   const flavorCmp = flavorOverlap(query, b.name) - flavorOverlap(query, a.name);
   if (flavorCmp !== 0) {
     return flavorCmp;
+  }
+  const affinityCmp = queryAffinity(query, b) - queryAffinity(query, a);
+  if (affinityCmp !== 0) {
+    return affinityCmp;
   }
 
   const requested = parsePackageSize(query);

@@ -163,6 +163,30 @@ export function parsePackageSize(text?: string | null): ParsedPackageSize | null
   }
 
   const normalized = normalizeSizeText(text);
+  const range = normalized.match(
+    new RegExp(
+      `(\\d+(?:\\.\\d+)?)\\s*[-–—]\\s*(\\d+(?:\\.\\d+)?)\\s*(${UNIT_ALTERNATION})\\b`,
+      "i"
+    )
+  );
+  if (range?.[1] && range[2] && range[3]) {
+    const low = Number(range[1]);
+    const high = Number(range[2]);
+    if (Number.isFinite(low) && Number.isFinite(high) && low > 0 && high >= low) {
+      const average = (low + high) / 2;
+      const measure = fromUnit(average, range[3]);
+      if (measure) {
+        const unitLabel = measure.label.replace(/^[0-9.]+(?:\s+)?/, "").trim() || range[3];
+        const lowLabel = Number.isInteger(low) ? String(low) : String(rounded(low));
+        const highLabel = Number.isInteger(high) ? String(high) : String(rounded(high));
+        return {
+          ...measure,
+          label: `${lowLabel} - ${highLabel} ${unitLabel}`,
+        };
+      }
+    }
+  }
+
   const multi = normalized.match(
     new RegExp(
       `(\\d+(?:\\.\\d+)?)\\s*[x×]\\s*(\\d+(?:\\.\\d+)?)\\s*(${UNIT_ALTERNATION})\\b`,
@@ -232,6 +256,7 @@ export function stripPackageSizePhrases(text: string): string {
     /\bhalf[\s-]*(?:gallons?|gal)\b/gi,
     /\bhalf[\s-]*dozens?\b/gi,
     new RegExp(`\\b\\d+\\s*\\/\\s*\\d+\\s*(?:${STRIP_UNIT})\\b`, "gi"),
+    new RegExp(`\\b\\d+(?:\\.\\d+)?\\s*[-–—]\\s*\\d+(?:\\.\\d+)?\\s*(?:${STRIP_UNIT})\\b`, "gi"),
     new RegExp(`\\b\\d+(?:\\.\\d+)?\\s*-?\\s*(?:${STRIP_UNIT})\\b`, "gi"),
     /\b(?:gallons?|quarts?|pints?|dozens?)\b/gi,
   ];

@@ -10,15 +10,15 @@ export function Account() {
   const [zipDraft, setZipDraft] = useState(zip);
   const [zipNote, setZipNote] = useState("");
   const [version, setVersion] = useState("…");
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
   const [feedbackNote, setFeedbackNote] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     void api<{ shell?: string; sha?: string }>("/api/version")
-      .then((body) => setVersion(body.sha ? `${body.shell} · ${body.sha}` : body.shell || "v112"))
-      .catch(() => setVersion("v112"));
+      .then((body) => setVersion(body.sha ? `${body.shell} · ${body.sha}` : body.shell || "v113"))
+      .catch(() => setVersion("v113"));
     void api<BillingStatus>("/api/billing/status")
       .then((body) => setBilling(body))
       .catch(() => setBilling(null));
@@ -40,6 +40,10 @@ export function Account() {
   }
 
   async function sendFeedback() {
+    if (rating < 1 || rating > 5) {
+      setFeedbackNote("Choose a rating from 1 to 5.");
+      return;
+    }
     try {
       await api("/api/beta/feedback", {
         method: "POST",
@@ -98,7 +102,11 @@ export function Account() {
         <h2>Plan</h2>
         <p class="note">
           {billing
-            ? `${billing.pro ? "Grocery Gitter Pro" : "Free plan"}${billing.enforced ? "" : " · billing is not enforced"}`
+            ? billing.enforced
+              ? billing.pro
+                ? "Grocery Gitter Pro"
+                : "Free plan"
+              : "Free during beta"
             : "Loading plan…"}
         </p>
         {billing ? (
@@ -141,7 +149,13 @@ export function Account() {
         <h2>Feedback</h2>
         <div class="theme-row" style={{ gridTemplateColumns: "repeat(5, 1fr)" }}>
           {[1, 2, 3, 4, 5].map((value) => (
-            <button key={value} type="button" class={rating === value ? "primary" : "secondary"} onClick={() => setRating(value)}>
+            <button
+              key={value}
+              type="button"
+              class={rating === value ? "primary" : "secondary"}
+              aria-pressed={rating === value}
+              onClick={() => setRating(value)}
+            >
               {value}
             </button>
           ))}

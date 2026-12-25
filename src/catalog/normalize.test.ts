@@ -232,4 +232,29 @@ describe("groupOffersByUpc", () => {
     assert.equal(products.length, 2);
     assert.ok(products.every((product) => product.id.startsWith("local:")));
   });
+
+  it("strips BIG DEAL promo tags from display names", () => {
+    const products = groupOffersByUpc([
+      record({
+        name: "Kroger Salted Butter Sticks BIG DEAL!",
+        brand: "Kroger",
+        storeName: "Kroger",
+        price: 3.49,
+        size: "16 oz",
+        upc: "0001111041700",
+      }),
+      record({
+        name: "Kroger Pink Lady Apples – BIG DEAL!",
+        brand: "Kroger",
+        storeName: "Kroger",
+        price: 4.99,
+        size: "2 lb",
+        upc: "0001111099999",
+      }),
+    ]);
+    assert.equal(products[0]?.name.includes("BIG DEAL"), false);
+    assert.equal(products[1]?.name.includes("BIG DEAL"), false);
+    assert.match(products.find((row) => /butter/i.test(row.name))?.name ?? "", /Salted Butter Sticks$/);
+    assert.match(products.find((row) => /apple/i.test(row.name))?.name ?? "", /Pink Lady Apples$/);
+  });
 });

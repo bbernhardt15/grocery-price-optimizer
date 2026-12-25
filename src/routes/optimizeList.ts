@@ -131,7 +131,7 @@ function parseOptimizeListBody(body: unknown): OptimizeListRequest | null | "inv
     return null;
   }
 
-  const selections = readSelections(rawList);
+  const selections = readSelections(record.items) ?? readSelections(rawList);
   const allowSubstitutes = record.allowSubstitutes === true;
   const extras = {
     ...(allowSubstitutes ? { allowSubstitutes: true } : {}),

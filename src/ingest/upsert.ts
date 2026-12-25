@@ -1,6 +1,7 @@
 import { identifyFamily } from "../catalog/family";
 import { formatUnitPrice, parsePackageSize } from "../packageSize";
 import { mapToDepartment } from "../catalog/departments";
+import { stripPromoTags } from "../catalog/groceryScope";
 import { catalogJoinKey, krogerProductIdForLookup, upcForStorage } from "../catalog/normalize";
 import type { RawCatalogRecord } from "../catalog/types";
 import { ingestConfig } from "./config";
@@ -112,7 +113,7 @@ export async function upsertCatalogRecords(
 
   for (const record of records) {
     const key = productKeyFor(record);
-    const name = record.name.trim();
+    const name = stripPromoTags(record.name);
     const storeName = record.storeName.trim();
     if (!key || !name || !storeName || !Number.isFinite(record.price) || record.price < 0) {
       continue;

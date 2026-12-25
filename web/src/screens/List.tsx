@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { ImportPanel } from "../components/ImportPanel";
-import { groupByAisle } from "../lib/list";
+import { aisleForName } from "../lib/aisle";
+import { addNamedItem, groupByAisle } from "../lib/list";
 import { changeQty, checkItem, replaceList, useAppState } from "../state/store";
 
 export function ListScreen() {
@@ -12,17 +13,7 @@ export function ListScreen() {
   function quickAdd() {
     const name = draft.trim();
     if (!name) return;
-    const next = [
-      ...list,
-      {
-        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        name,
-        quantity: 1,
-        checked: false,
-        departmentName: "Other",
-      },
-    ];
-    replaceList(next);
+    replaceList(addNamedItem(list, name, aisleForName(name)));
     setDraft("");
   }
 

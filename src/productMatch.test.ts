@@ -4,8 +4,10 @@ import {
   compareProductOffers,
   flavorOverlap,
   matchRole,
+  packageSizeOf,
   pricesWithinTinyMargin,
   requiresOwnHead,
+  unitPriceForProduct,
 } from "./productMatch";
 
 describe("matchRole", () => {
@@ -116,5 +118,26 @@ describe("price-age tiebreaker", () => {
     };
     assert.ok(compareProductOffers("milk", staleCheap, freshDear, now) < 0);
     assert.ok(compareProductOffers("milk", freshDear, staleCheap, now) > 0);
+  });
+
+  it("keeps the selected 1 lb chicken breast ahead of a variable-weight tray", () => {
+    const selected = {
+      name: "Just Bare Boneless Chicken Breast",
+      brand: "Just Bare",
+      price: 4.67,
+      storeName: "Walmart",
+      size: "1 lb",
+    };
+    const tray = {
+      name: "Tyson All Natural Boneless, Skinless Chicken Breasts, 1.0 - 3.3 lb Tray",
+      brand: "Tyson",
+      price: 8.6,
+      storeName: "Walmart",
+      size: "1.0 - 3.3 lb Tray",
+    };
+    assert.ok(compareProductOffers("Just Bare Boneless Chicken Breast", selected, tray) < 0);
+    const unit = unitPriceForProduct(8.6, tray.name, tray.size);
+    assert.equal(unit?.unitPriceText, "$4.00/lb");
+    assert.equal(packageSizeOf(tray.name, "34.4")?.label.includes("lb"), true);
   });
 });

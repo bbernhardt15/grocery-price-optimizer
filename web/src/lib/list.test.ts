@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { addNamedItem, groceryListPayload, groupByAisle, parsePastedList } from "./list";
+import { aisleForName } from "./aisle";
+import { addBrowseItem, addNamedItem, groceryListPayload, groupByAisle, parsePastedList } from "./list";
+import type { BrowseItem } from "./types";
 import { compareBreakdown, formatFreshness } from "./compareMath";
 import { fiveDigitZip, formatMoney, savingsAmount } from "./money";
 import type { OptimizePlan } from "./types";
@@ -12,6 +14,24 @@ describe("new shopper list helpers", () => {
     assert.equal(again[0]?.quantity, 2);
     assert.equal(groupByAisle(again)[0]?.aisle, "Dairy & Eggs");
     assert.deepEqual(groceryListPayload(again), ["2x Milk"]);
+  });
+
+  it("categorizes bananas as produce and increments a matching catalog row", () => {
+    assert.equal(aisleForName("Bananas").departmentName, "Produce");
+    const bananas: BrowseItem = {
+      id: "upc:bananas",
+      name: "Bananas",
+      brand: "Fresh",
+      departmentId: "produce",
+      departmentName: "Produce",
+      offers: [{ storeName: "Walmart", price: 0.54 }],
+      bestOffer: { storeName: "Walmart", price: 0.54 },
+    };
+    const fromShop = addBrowseItem([], bananas);
+    const again = addNamedItem(fromShop, "Bananas", aisleForName("Bananas"));
+    assert.equal(again.length, 1);
+    assert.equal(again[0]?.quantity, 2);
+    assert.equal(again[0]?.departmentName, "Produce");
   });
 
   it("parses a pasted list", () => {

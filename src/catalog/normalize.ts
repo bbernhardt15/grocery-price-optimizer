@@ -1,6 +1,7 @@
 import { formatUnitPrice, parsePackageSize } from "../packageSize";
 import { publishSale } from "../pricing/saleFacts";
 import { departmentById, mapToDepartment } from "./departments";
+import { stripPromoTags } from "./groceryScope";
 import {
   canonicalGtin14,
   expandUpcE,
@@ -430,7 +431,7 @@ export function offerFromRecord(record: RawCatalogRecord): {
   storeBrand: boolean;
   imageUrls: string[];
 } | null {
-  const name = record.name.trim();
+  const name = stripPromoTags(record.name);
   const brand = record.brand.trim() || record.storeName.trim();
   const storeName = record.storeName.trim();
   if (!name || !storeName || !Number.isFinite(record.price) || record.price < 0) {
@@ -553,7 +554,7 @@ export function groupOffersByUpc(records: RawCatalogRecord[]): BrowseProduct[] {
     const key = catalogJoinKey(record);
     const id = key
       ? `upc:${key}`
-      : `local:${slug(record.storeName)}:${slug(record.brand)}:${slug(record.name)}:${slug(built.offer.sizeLabel ?? "")}`;
+      : `local:${slug(record.storeName)}:${slug(record.brand)}:${slug(stripPromoTags(record.name))}:${slug(built.offer.sizeLabel ?? "")}`;
     let bucket = groups.get(id);
     if (!bucket) {
       bucket = {
@@ -570,7 +571,7 @@ export function groupOffersByUpc(records: RawCatalogRecord[]): BrowseProduct[] {
       };
       groups.set(id, bucket);
     }
-    bump(bucket.names, record.name.trim());
+    bump(bucket.names, stripPromoTags(record.name));
     bump(bucket.brands, (record.brand.trim() || record.storeName.trim()));
     bump(bucket.departments, built.departmentId);
     if (built.subcategory) {

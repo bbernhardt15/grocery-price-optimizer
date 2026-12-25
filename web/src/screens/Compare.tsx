@@ -1,7 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../lib/api";
 import { compareBreakdown, displayStoreName, formatFreshness, latestPriceSeen } from "../lib/compareMath";
-import { groceryListPayload } from "../lib/list";
 import { formatMoney } from "../lib/money";
 import type { OptimizePlan } from "../lib/types";
 import { setPlan, useAppState } from "../state/store";
@@ -25,10 +24,10 @@ export function Compare() {
         body: JSON.stringify({
           zipCode: zip,
           stores: ["Kroger", "Walmart"],
-          groceryList: groceryListPayload(list),
           items: openItems.map((item) => ({
             name: item.name,
             quantity: item.quantity,
+            ...(item.brand ? { brand: item.brand } : {}),
             ...(item.upc ? { upc: item.upc } : {}),
             ...(item.catalogId ? { catalogId: item.catalogId } : {}),
           })),
@@ -58,14 +57,20 @@ export function Compare() {
     <section class="screen" data-screen="compare">
       <h1>Compare</h1>
       <p class="note">Prices are estimates, before tax.</p>
-      {plan ? <p class="note">{formatFreshness(latestPriceSeen(plan))}</p> : null}
+      <p class="note compare-status">{plan ? formatFreshness(latestPriceSeen(plan)) : "\u00a0"}</p>
       {openItems.length === 0 ? <p class="empty">Add items to your list to compare {bannerName} and Walmart.</p> : null}
-      {busy ? <p class="note">Checking {bannerName} and Walmart…</p> : null}
+      <p class="note compare-status">{busy ? `Checking ${bannerName} and Walmart…` : "\u00a0"}</p>
       {error ? <p class="warn-box">{error}</p> : null}
+      {openItems.length > 0 ? (
+        <button type="button" class="secondary compare-refresh" onClick={() => void refresh()} disabled={busy}>
+          Refresh prices
+        </button>
+      ) : null}
       {shopperNote(plan?.krogerStoreNote) ? <p class="warn-box">{plan?.krogerStoreNote}</p> : null}
       {shopperNote(plan?.pricingWarning) ? <p class="warn-box">{plan?.pricingWarning}</p> : null}
       {multiLocked ? <p class="warn-box">Split trips across stores are part of Grocery Gitter Pro.</p> : null}
 
+      <div class="compare-results" aria-busy={busy}>
       {breakdown && plan ? (
         <>
           <div class="card">
@@ -138,12 +143,14 @@ export function Compare() {
           ))}
           {plan.unavailable?.length ? <p class="note">Not priced: {plan.unavailable.join(", ")}</p> : null}
         </>
+      ) : openItems.length > 0 ? (
+        <div class="card compare-placeholder" aria-hidden="true">
+          <h2>Checking prices</h2>
+          <p class="price" style={{ fontSize: 28 }}>&nbsp;</p>
+          <p class="note">&nbsp;</p>
+        </div>
       ) : null}
-      {openItems.length > 0 ? (
-        <button type="button" class="secondary" onClick={() => void refresh()} disabled={busy}>
-          Refresh prices
-        </button>
-      ) : null}
+      </div>
     </section>
   );
 }
