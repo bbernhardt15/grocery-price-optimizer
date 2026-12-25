@@ -58,7 +58,7 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
 
   await page.locator(".tabbar").getByRole("button", { name: "Account" }).click();
   await expect(page.locator("#app-version")).toBeVisible();
-  await expect(page.locator("#app-version")).toHaveText(/v111/);
+  await expect(page.locator("#app-version")).toHaveText(/v112 · [0-9a-f]{7}/i);
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-resolved", "dark");
   await page.getByRole("button", { name: "Start a new trip" }).click();
