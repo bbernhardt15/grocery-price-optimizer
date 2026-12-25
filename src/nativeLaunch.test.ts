@@ -7,7 +7,7 @@ describe("native launch scripts and docs", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       scripts: Record<string, string>;
     };
-    const sentryThenFrontend = "node scripts/build-sentry-client.mjs && node scripts/build-frontend.mjs";
+    const sentryThenFrontend = "node scripts/build-sentry-client.mjs && node scripts/build-frontend.mjs && node scripts/build-web.mjs";
     assert.equal(pkg.scripts["cap:sync"]?.startsWith(sentryThenFrontend), true);
     assert.equal(pkg.scripts["cap:sync:ios"]?.startsWith(sentryThenFrontend), true);
     assert.equal(pkg.scripts["cap:sync:android"]?.startsWith(sentryThenFrontend), true);

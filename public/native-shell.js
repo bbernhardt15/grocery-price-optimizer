@@ -89,6 +89,7 @@
   function bundledLegalPath(pathname) {
     const path = String(pathname || "");
     if (path === "/privacy" || path === "/privacy/") return "/privacy.html";
+    if (path === "/support" || path === "/support/") return "/support.html";
     if (path === "/terms" || path === "/terms/") return "/terms.html";
     return "";
   }

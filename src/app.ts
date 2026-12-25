@@ -34,6 +34,18 @@ initSentry();
 
 const app = express();
 const publicDir = path.join(__dirname, "..", "public");
+const webDir = path.join(__dirname, "..", "web", "dist");
+
+function newShellReady(): boolean {
+  return fs.existsSync(path.join(webDir, "index.html"));
+}
+
+function sendHtmlFile(res: express.Response, file: string): void {
+  const sha = commitSha();
+  const html = fs.readFileSync(file, "utf8").replace('name="gg-build" content=""', `name="gg-build" content="${sha}"`);
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.type("html").send(html);
+}
 
 app.use(cors());
 app.use(requestTimingLog);
@@ -269,8 +281,8 @@ app.use("/api", sharedListsRouter);
 app.use("/api", deleteMyDataRouter);
 app.use("/api", importListRouter);
 app.use("/api", betaRouter);
-app.get(["/privacy", "/privacy/", "/terms", "/terms/"], (req, res) => {
-  const file = req.path.startsWith("/terms") ? "terms.html" : "privacy.html";
+app.get(["/privacy", "/privacy/", "/terms", "/terms/", "/support", "/support/"], (req, res) => {
+  const file = req.path.startsWith("/terms") ? "terms.html" : req.path.startsWith("/support") ? "support.html" : "privacy.html";
   res.sendFile(path.join(publicDir, file));
 });
 
@@ -311,33 +323,45 @@ app.get("/.well-known/assetlinks.json", (_req, res) => {
 });
 
 app.get(["/", "/index.html"], (_req, res) => {
-  const file = path.join(publicDir, "index.html");
-  const sha = commitSha();
-  const html = fs.readFileSync(file, "utf8").replace('name="gg-build" content=""', `name="gg-build" content="${sha}"`);
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-  res.type("html").send(html);
+  sendHtmlFile(res, path.join(newShellReady() ? webDir : publicDir, "index.html"));
 });
+
+app.get(["/legacy", "/legacy/", "/legacy/index.html"], (_req, res) => {
+  sendHtmlFile(res, path.join(publicDir, "index.html"));
+});
+
+function staticHeaders(res: express.Response, filePath: string): void {
+  if (versionedBundleFile(filePath) || /\/assets\/[^/]+-[A-Za-z0-9_-]+\.(js|css)$/.test(filePath.replace(/\\/g, "/"))) {
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.removeHeader("Pragma");
+    return;
+  }
+  if (/\/bundles\//.test(filePath.replace(/\\/g, "/"))) {
+    res.setHeader("Cache-Control", "no-cache");
+    res.removeHeader("Pragma");
+    return;
+  }
+  const durable = /\/(sw\.js|manifest\.webmanifest|icons\/)/.test(filePath);
+  if (!durable) {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  }
+}
+
+app.use(
+  express.static(webDir, {
+    etag: false,
+    lastModified: false,
+    index: false,
+    setHeaders: staticHeaders,
+  })
+);
 
 app.use(
   express.static(publicDir, {
     etag: false,
     lastModified: false,
-    setHeaders(res, filePath) {
-      if (versionedBundleFile(filePath)) {
-        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-        res.removeHeader("Pragma");
-        return;
-      }
-      if (/\/bundles\//.test(filePath.replace(/\\/g, "/"))) {
-        res.setHeader("Cache-Control", "no-cache");
-        res.removeHeader("Pragma");
-        return;
-      }
-      const durable = /\/(sw\.js|manifest\.webmanifest|icons\/)/.test(filePath);
-      if (!durable) {
-        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-      }
-    },
+    index: false,
+    setHeaders: staticHeaders,
   })
 );
 
@@ -371,7 +395,7 @@ app.use((req, res) => {
     return;
   }
 
-  res.sendFile(path.join(publicDir, "index.html"));
+  sendHtmlFile(res, path.join(newShellReady() ? webDir : publicDir, "index.html"));
 });
 
 setupSentryExpress(app);
