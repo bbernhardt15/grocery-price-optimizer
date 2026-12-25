@@ -11,13 +11,23 @@ import { restrictReleaseBanners, restrictReleaseCoverage } from "../catalog/rele
 import type { BrowseSort, SizeClass } from "../catalog/types";
 import { noteShopperZip } from "../ingest/runner";
 import { flippConsumerEnabled, listWeeklyAdBanners } from "../pricing/flipp/client";
-import { captureServerException } from "../observability/sentry";
+import { captureServerException, clientGone, isBenignClientDisconnect } from "../observability/sentry";
 import { lookupCatalogBarcode } from "../catalog/barcodeLookup";
 import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
-const BROWSE_PAGE_TTL_MS = 20_000;
-const browsePageCache = new Map<string, { expiresAt: number; body: unknown }>();
+const BROWSE_PAGE_FRESH_MS = 5 * 60_000;
+const BROWSE_PAGE_STALE_MS = 20 * 60_000;
+const browsePageCache = new Map<string, { freshUntil: number; staleUntil: number; body: unknown; inflight?: Promise<unknown> }>();
+
+function sendBrowseJson(req: Request, res: Response, body: unknown, status = 200): void {
+  if (clientGone(req, res)) return;
+  try {
+    res.status(status).json(body);
+  } catch (error) {
+    if (!isBenignClientDisconnect(error)) throw error;
+  }
+}
 
 function browseCacheKey(req: Request, zipCode: string): string {
   return [
@@ -262,40 +272,64 @@ router.get("/catalog/browse", async (req, res) => {
   const sizeRaw = String(req.query.size ?? req.query.sizeClass ?? "");
   const cacheKey = browseCacheKey(req, zipCode);
   const cachedPage = browsePageCache.get(cacheKey);
-  if (cachedPage && cachedPage.expiresAt > Date.now()) {
-    res.setHeader("Cache-Control", "private, max-age=15");
-    res.json(cachedPage.body);
-    return;
-  }
-  try {
-    const page = await browseCatalog({
-      ...(req.query.q || req.query.query ? { query: String(req.query.q ?? req.query.query) } : {}),
-      ...(req.query.department ? { departmentId: String(req.query.department) } : {}),
-      ...(req.query.subcategory ? { subcategory: String(req.query.subcategory) } : {}),
-      ...(req.query.store ? { store: String(req.query.store) } : {}),
-      ...(req.query.brand ? { brand: String(req.query.brand) } : {}),
-      ...(flag(req.query.onSale) ? { onSale: true } : {}),
-      ...(flag(req.query.storeBrand) ? { storeBrand: true } : {}),
-      ...(readNumber(req.query.minPrice) !== undefined ? { minPrice: readNumber(req.query.minPrice) } : {}),
-      ...(readNumber(req.query.maxPrice) !== undefined ? { maxPrice: readNumber(req.query.maxPrice) } : {}),
-      ...(SIZE_CLASSES.has(sizeRaw as SizeClass) ? { sizeClass: sizeRaw as SizeClass } : {}),
-      ...(SORTS.has(sortRaw as BrowseSort) ? { sort: sortRaw as BrowseSort } : {}),
-      ...(readNumber(req.query.limit) !== undefined ? { limit: readNumber(req.query.limit) } : {}),
-      ...(req.query.cursor ? { cursor: String(req.query.cursor) } : {}),
-      ...(zipCode ? { zipCode } : {}),
-    });
+  const now = Date.now();
+  const browseRequest = {
+    ...(req.query.q || req.query.query ? { query: String(req.query.q ?? req.query.query) } : {}),
+    ...(req.query.department ? { departmentId: String(req.query.department) } : {}),
+    ...(req.query.subcategory ? { subcategory: String(req.query.subcategory) } : {}),
+    ...(req.query.store ? { store: String(req.query.store) } : {}),
+    ...(req.query.brand ? { brand: String(req.query.brand) } : {}),
+    ...(flag(req.query.onSale) ? { onSale: true } : {}),
+    ...(flag(req.query.storeBrand) ? { storeBrand: true } : {}),
+    ...(readNumber(req.query.minPrice) !== undefined ? { minPrice: readNumber(req.query.minPrice) } : {}),
+    ...(readNumber(req.query.maxPrice) !== undefined ? { maxPrice: readNumber(req.query.maxPrice) } : {}),
+    ...(SIZE_CLASSES.has(sizeRaw as SizeClass) ? { sizeClass: sizeRaw as SizeClass } : {}),
+    ...(SORTS.has(sortRaw as BrowseSort) ? { sort: sortRaw as BrowseSort } : {}),
+    ...(readNumber(req.query.limit) !== undefined ? { limit: readNumber(req.query.limit) } : {}),
+    ...(req.query.cursor ? { cursor: String(req.query.cursor) } : {}),
+    ...(zipCode ? { zipCode } : {}),
+  };
+  const refreshPage = async () => {
+    const page = await browseCatalog(browseRequest);
     const body = capBrowsePage(page);
-    browsePageCache.set(cacheKey, { expiresAt: Date.now() + BROWSE_PAGE_TTL_MS, body });
+    browsePageCache.set(cacheKey, {
+      freshUntil: Date.now() + BROWSE_PAGE_FRESH_MS,
+      staleUntil: Date.now() + BROWSE_PAGE_STALE_MS,
+      body,
+    });
     if (browsePageCache.size > 200) {
       const oldest = browsePageCache.keys().next().value;
       if (oldest) browsePageCache.delete(oldest);
     }
-    res.setHeader("Cache-Control", "private, max-age=15");
-    res.json(body);
+    return body;
+  };
+  if (cachedPage && cachedPage.freshUntil > now) {
+    res.setHeader("Cache-Control", "private, max-age=30");
+    sendBrowseJson(req, res, cachedPage.body);
+    return;
+  }
+  if (cachedPage && cachedPage.staleUntil > now) {
+    if (!cachedPage.inflight) {
+      cachedPage.inflight = refreshPage()
+        .catch(() => cachedPage.body)
+        .finally(() => {
+          const current = browsePageCache.get(cacheKey);
+          if (current) current.inflight = undefined;
+        });
+    }
+    res.setHeader("Cache-Control", "private, max-age=30");
+    sendBrowseJson(req, res, cachedPage.body);
+    return;
+  }
+  try {
+    const body = await refreshPage();
+    res.setHeader("Cache-Control", "private, max-age=30");
+    sendBrowseJson(req, res, body);
   } catch (error) {
+    if (clientGone(req, res) || isBenignClientDisconnect(error)) return;
     captureServerException(error);
     const message = error instanceof Error ? error.message : String(error);
-    res.status(500).json({ error: `Catalog browse failed: ${message}` });
+    sendBrowseJson(req, res, { error: `Catalog browse failed: ${message}` }, 500);
   }
 });
 

@@ -393,10 +393,69 @@ async function firstPageFeed(work: Promise<RawCatalogRecord[]>, warnings: string
   return [];
 }
 
+const SCOPE_FRESH_MS = 5 * 60_000;
+const SCOPE_STALE_MS = 20 * 60_000;
+type ScopeResult = { products: BrowseProduct[]; warnings: string[]; cached: boolean; fromDatabase: boolean; capped?: boolean };
+const scopeCache = new Map<string, { freshUntil: number; staleUntil: number; value: ScopeResult; inflight?: Promise<ScopeResult> }>();
+
+function scopeCacheKey(
+  scope: { departmentId?: string; query?: string; maxScan?: number },
+  zipCode?: string
+): string {
+  return [
+    zipCode ?? "none",
+    scope.departmentId ?? "all",
+    (scope.query ?? "").trim().toLowerCase(),
+    String(scope.maxScan ?? ""),
+  ].join("|");
+}
+
 async function loadScope(
   scope: { departmentId?: string; query?: string; maxScan?: number },
   zipCode?: string
-): Promise<{ products: BrowseProduct[]; warnings: string[]; cached: boolean; fromDatabase: boolean; capped?: boolean }> {
+): Promise<ScopeResult> {
+  const key = scopeCacheKey(scope, zipCode);
+  const hit = scopeCache.get(key);
+  const now = Date.now();
+  if (hit && hit.freshUntil > now) {
+    return { ...hit.value, cached: true };
+  }
+  if (hit && hit.staleUntil > now) {
+    if (!hit.inflight) {
+      hit.inflight = loadScopeUncached(scope, zipCode)
+        .then((value) => {
+          scopeCache.set(key, {
+            freshUntil: Date.now() + SCOPE_FRESH_MS,
+            staleUntil: Date.now() + SCOPE_STALE_MS,
+            value,
+          });
+          return value;
+        })
+        .catch(() => hit.value)
+        .finally(() => {
+          const current = scopeCache.get(key);
+          if (current) current.inflight = undefined;
+        });
+    }
+    return { ...hit.value, cached: true };
+  }
+  const value = await loadScopeUncached(scope, zipCode);
+  scopeCache.set(key, {
+    freshUntil: Date.now() + SCOPE_FRESH_MS,
+    staleUntil: Date.now() + SCOPE_STALE_MS,
+    value,
+  });
+  if (scopeCache.size > 80) {
+    const oldest = scopeCache.keys().next().value;
+    if (oldest) scopeCache.delete(oldest);
+  }
+  return value;
+}
+
+async function loadScopeUncached(
+  scope: { departmentId?: string; query?: string; maxScan?: number },
+  zipCode?: string
+): Promise<ScopeResult> {
   const query = scope.query?.trim();
   const departmentId = scope.departmentId?.trim();
   if (query && query.length >= 2) {
@@ -776,4 +835,5 @@ function withVariantGaps(family: BrowseTile, pool: BrowseProduct[]): BrowseTile 
 
 export function resetBrowseMemoryCache(): void {
   memoryCache.clear();
+  scopeCache.clear();
 }

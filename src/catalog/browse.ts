@@ -118,8 +118,25 @@ export function filterProducts(products: BrowseProduct[], filters: BrowseFilters
   });
 }
 
+const EVERYDAY_STAPLE =
+  /\b(?:milk|bananas?|eggs?|chicken|bread|cheese|butter|apples?)\b/i;
+const EVERYDAY_FALSE_FRIEND =
+  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|banana bread|banana chips?|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|apple juice|applesauce|apple sauce)\b/i;
+const BULK_BUNDLE =
+  /\b(?:bundle of|case of|multi[-\s]?packs?|value pack of)\b|\b(?:[2-9]\d|\d{3,})\s*(?:ct|count|pk|pack)\b/i;
+
+function isBulkBrowseItem(product: BrowseProduct): boolean {
+  const name = `${product.name} ${product.sizeLabel ?? ""}`;
+  if (BULK_BUNDLE.test(name)) return true;
+  const price = product.bestOffer?.price ?? 0;
+  return price > 40 && /\b(?:coffee|k-?cups?|k cups?)\b/i.test(name);
+}
+
 function emptyQueryStapleRank(product: BrowseProduct): number {
-  return classifyProduct(product) ? 1 : 0;
+  if (isBulkBrowseItem(product)) return 0;
+  const text = `${product.name} ${product.brand}`;
+  if (EVERYDAY_STAPLE.test(text) && !EVERYDAY_FALSE_FRIEND.test(text)) return 3;
+  return classifyProduct(product) ? 2 : 1;
 }
 
 function relevance(product: BrowseProduct, tokens: string[]): number {

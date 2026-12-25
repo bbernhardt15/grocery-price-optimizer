@@ -148,6 +148,45 @@ describe("filter and sort", () => {
     assert.equal(sortProducts(catalog, "onSale")[0]?.id, "milk");
   });
 
+  it("leads empty-query All with everyday staples and pushes bulk coffee bundles down", () => {
+    const milk = product({
+      id: "milk-staple",
+      name: "Whole Milk",
+      brand: "Kroger",
+      departmentId: "dairy-eggs",
+      departmentName: "Dairy & Eggs",
+      offers: [offer({ storeName: "Kroger", price: 3.29 }), offer({ storeName: "Walmart", price: 3.08 })],
+    });
+    const bananas = product({
+      id: "bananas-staple",
+      name: "Fresh Bunch of Organic Bananas",
+      brand: "Fresh",
+      departmentId: "produce",
+      departmentName: "Produce",
+      offers: [offer({ storeName: "Kroger", price: 0.69 })],
+    });
+    const bundle = product({
+      id: "coffee-bundle",
+      name: "Butter Toffee Coffee K- 24 | Bundle of 10",
+      brand: "Coffee",
+      departmentId: "beverages",
+      departmentName: "Beverages",
+      offers: [
+        offer({ storeName: "Kroger", price: 163.06 }),
+        offer({ storeName: "Walmart", price: 159.0 }),
+      ],
+    });
+    const ranked = sortProducts([bundle, bananas, milk], "relevance");
+    assert.equal(ranked[0]?.id === "coffee-bundle", false);
+    assert.ok(["milk-staple", "bananas-staple"].includes(ranked[0]?.id ?? ""));
+    assert.equal(ranked.at(-1)?.id, "coffee-bundle");
+    const again = sortProducts([bundle, bananas, milk], "relevance");
+    assert.deepEqual(
+      again.map((entry) => entry.id),
+      ranked.map((entry) => entry.id)
+    );
+  });
+
   it("suggests a shelf by how widely it is stocked, not by the lowest price", () => {
     const cheap = product({
       id: "cheap",

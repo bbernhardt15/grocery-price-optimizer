@@ -36,7 +36,7 @@ for (const size of sizes) {
     });
     await unlock(page);
     await page.locator('#step-bar [data-tab="account"]').click();
-    await expect(page.locator("#app-version")).toContainText("v113");
+    await expect(page.locator("#app-version")).toContainText("v114");
     await page.locator('#step-bar [data-tab="shop"]').click();
 
     const tiles = page.locator("#usuals-toggle, [data-lists-open], #past-trips-open");
@@ -273,7 +273,7 @@ for (const size of sizes) {
     await page.locator("#brand-home").click();
     await expect(page.locator("body")).toHaveAttribute("data-step", "add");
     await page.locator('#step-bar [data-tab="account"]').click();
-    await expect(page.locator("#app-version")).toHaveText(/v113 · [0-9a-f]{7}/i);
+    await expect(page.locator("#app-version")).toHaveText(/v114 · [0-9a-f]{7}/i);
     const versionSeen = await page.evaluate(() => {
       const drawer = document.querySelector("#app-drawer");
       const node = document.querySelector("#app-version");

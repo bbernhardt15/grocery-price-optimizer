@@ -49,6 +49,7 @@ describe("mapToDepartment", () => {
     assert.equal(mapToDepartment(["Produce"], "Nasoya Tofu").departmentId, "deli");
     assert.equal(mapToDepartment(["Meat"], "Kroger sliced turkey sandwich meat").departmentId, "deli");
     assert.equal(mapToDepartment(["Meat & Seafood"], "Hormel Compleats refrigerated entree").departmentId, "deli");
+    assert.equal(mapToDepartment(["Meat & Seafood"], "Hormel Compleats refrigerated entree").subcategory, "Prepared");
     const started = Date.now();
     for (let i = 0; i < 2000; i += 1) {
       mapToDepartment(undefined, i % 2 === 0 ? "Bengay Ultra Strength Cream" : "Large Eggs");
@@ -620,6 +621,60 @@ describe("health consumable names", () => {
       const mapped = mapToDepartment(row.categories, row.name);
       assert.equal(mapped.departmentId, row.departmentId, row.name);
     }
+  });
+
+  it("moves remaining live v114 misfiles onto the shopper aisle", () => {
+    const sliced = [
+      "Simple Truth Organic Turkey Breast Oven Roasted Sliced",
+      "Simple Truth Organic Black Forest Ham Uncured Sliced",
+      "Land O' Frost Premium Sliced Honey Ham",
+      "Smithfield Prime Fresh Pre Sliced Oven Roasted Turkey Breast",
+      "Smithfield Prime Fresh Pre Sliced Smoked Ham",
+      "Boar’s Head EverRoast Chicken Breast",
+      "Boar's Head Bold Chipotle Chicken Breast",
+    ];
+    for (const name of sliced) {
+      const mapped = mapToDepartment(["Meat & Seafood"], name);
+      assert.equal(mapped.departmentId, "deli", name);
+      assert.equal(mapped.subcategory, "Sliced Meat", name);
+    }
+    assert.equal(
+      mapToDepartment(["Meat & Seafood"], "Smart Way Fresh Uncooked Thin Sliced Boneless Skinless Chicken Breasts").departmentId,
+      "meat-seafood"
+    );
+    assert.equal(mapToDepartment(["Meat & Seafood"], "Kroger Thin Sliced Strip Steaks").departmentId, "meat-seafood");
+
+    const petBiscuits = [
+      "Blue Buffalo Health Bars Mini Crunchy Dog Biscuits Oven-Baked with Natural Ingredients Apples & Yogurt",
+      "Wellness Old Mother Hubbard P-Nuttier Dog Biscuits Natural Training Treats Peanut Butter Flavor Mini Size",
+      "Holiday Time Dog Biscuits Peanut Butter Pet Treats",
+    ];
+    for (const name of petBiscuits) {
+      assert.equal(mapToDepartment(["Bakery"], name).departmentId, "pet", name);
+    }
+
+    assert.equal(
+      mapToDepartment(
+        ["Deli"],
+        "Large Cat Litter Scoop with Fine Holes Thickened Plastic Sifter for Tofu and Clay Litter Cleaning for Indoor Cats Yellow"
+      ).departmentId,
+      "pet"
+    );
+    assert.equal(mapToDepartment(["Produce"], "Nasoya Tofu").departmentId, "deli");
+
+    const allergy = mapToDepartment(["Produce"], "Kids Relief? Allergy Oral Liquid Banana");
+    assert.equal(allergy.departmentId, "personal-care");
+    assert.equal(allergy.subcategory, "Health");
+
+    assert.equal(
+      mapToDepartment(["Meat & Seafood"], "Banquet Homestyle Bakes Country Chicken Mashed Potatoes and Biscuits Protein per Serving Meal Kit .")
+        .departmentId,
+      "pantry"
+    );
+
+    const compleats = mapToDepartment(["Deli"], "HORMEL COMPLEATS Rice and Chicken Shelf-Stable Plastic Microwaveable");
+    assert.equal(compleats.departmentId, "deli");
+    assert.equal(compleats.subcategory, "Prepared");
   });
 });
 

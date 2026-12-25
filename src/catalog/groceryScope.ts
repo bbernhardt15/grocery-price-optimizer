@@ -106,6 +106,8 @@ export function stripPromoTags(name: string): string {
   return stripPromoTote(name)
     .replace(/\s*[–—-]\s*big deal!+/gi, " ")
     .replace(/\bbig deal!+/gi, " ")
+    .replace(/^[\s"'“”‘’]+/, "")
+    .replace(/[\s"'“”‘’]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
 }
