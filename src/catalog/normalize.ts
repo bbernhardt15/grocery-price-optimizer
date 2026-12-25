@@ -482,6 +482,7 @@ export function offerFromRecord(record: RawCatalogRecord): {
 
 type GroupBucket = {
   id: string;
+  masterKey?: string;
   upc?: string;
   names: Map<string, number>;
   brands: Map<string, number>;
@@ -559,6 +560,7 @@ export function groupOffersByUpc(records: RawCatalogRecord[]): BrowseProduct[] {
     if (!bucket) {
       bucket = {
         id,
+        ...(record.masterKey ? { masterKey: record.masterKey } : {}),
         ...(key ? { upc: record.upc?.replace(/\D/g, "") } : {}),
         names: new Map(),
         brands: new Map(),
@@ -602,6 +604,7 @@ export function groupOffersByUpc(records: RawCatalogRecord[]): BrowseProduct[] {
     const brand = winner(bucket.brands);
     products.push({
       id: bucket.id,
+      ...(bucket.masterKey ? { masterKey: bucket.masterKey } : {}),
       ...(bucket.upc ? { upc: bucket.upc } : {}),
       name,
       brand,

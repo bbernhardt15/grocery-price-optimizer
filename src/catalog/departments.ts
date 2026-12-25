@@ -711,13 +711,14 @@ export function isTopicalCareName(name: string): boolean {
  * Browse hides these from food and can pull the health ones into Personal Care.
  */
 export const MISFILED_GROCERY_NAME =
-  /applecare|\biphones?\b|\bipads?\b|\bapple\s*watch|\blive plants?\b|\bpotted plants?\b|\bfaux\b[^.]{0,24}\bfruits?\b|calamine|jock\s*itch|anti-?itch|antifungal|pain\s+reliev|athlete'?s\s*foot|bed\s*sores?|homeopath|arnica|ointments?|lotions?|roll-?ons?|\bpain\s+relief\b|topicals?|\bcrutch(?:es)?\b|\bwheelchair(?:s)?\b|\brollator(?:s)?\b|chicken\s+coops?|\bnespresso\s+(?:machines?|makers?|brewers?)|(?<!for\s)(?<!with\s)\bkeurig\s+(?:machines?|makers?|brewers?)|\bdrinkware\b|\btumblers?\b|\bbeautyrest\b|\*{2,}\s*discontinued/i;
+  /applecare|\biphones?\b|\bipads?\b|\bapple\s*watch|\blive plants?\b|\bpotted plants?\b|\bfaux\b[^.]{0,24}\bfruits?\b|calamine|jock\s*itch|anti-?itch|antifungal|pain\s+reliev|athlete'?s\s*foot|bed\s*sores?|homeopath|arnica|ointments?|lotions?|roll-?ons?|\bpain\s+relief\b|topicals?|\bcrutch(?:es)?\b|\bwheelchair(?:s)?\b|\brollator(?:s)?\b|chicken\s+coops?|chicken\s+scratch|scratch\s+feed|chicken\s+waterers?|poultry\s+nipples?|poop\s+scoop|\bnespresso\s+(?:machines?|makers?|brewers?)|(?<!for\s)(?<!with\s)\bkeurig\s+(?:machines?|makers?|brewers?)|\bdrinkware\b|\btumblers?\b|\bbeautyrest\b|\*{2,}\s*discontinued|\bcookbooks?\b|\bpaperbacks?\b|tofu\s+scoops?/i;
 
 /** The aisle a shopper should see, even when the stored department is stale. */
 export function browseDepartment(categories: string[] | undefined, name: string, stored?: string): string {
   const mapped = mapToDepartment(categories, name);
   if (mapped.signal === "excluded") return "other";
   if (mapped.departmentId !== "other") return mapped.departmentId;
+  if (looksLikeBook(name) || isFarmEquipmentName(name) || MISFILED_GROCERY_NAME.test(name)) return "other";
   const kept = (stored || "").trim().toLowerCase();
   // A stale Pet row the mapper no longer keeps must not stay on the pet aisle.
   if (kept === "pet") return "other";
@@ -1085,7 +1086,10 @@ export function isMobilityGearName(name: string): boolean {
 /** Coop fans and other poultry-house hardware. Chicken meat stays in meat. */
 export function isFarmEquipmentName(name: string): boolean {
   if (/\b(?:chicken|hen|poultry)\s+coops?\b/i.test(name)) return true;
-  return /\bcoops?\b/i.test(name) && /\b(?:fans?|solar|heaters?|doors?|lights?)\b/i.test(name);
+  if (/\b(?:chicken|poultry|hen)\s+(?:waterers?|drinkers?|nipples?)\b/i.test(name)) return true;
+  if (/\b(?:poop|manure)\s+scoop/i.test(name)) return true;
+  if (/\b(?:chicken|hen|poultry)\s+scratch\b|\bscratch\s+feed\b/i.test(name)) return true;
+  return /\bcoops?\b/i.test(name) && /\b(?:fans?|solar|heaters?|doors?|lights?|litter|scoop)\b/i.test(name);
 }
 
 /**
@@ -1202,9 +1206,13 @@ function isDeliMeatName(name: string): boolean {
     /\b(?:uncooked|raw)\b/i.test(text) ||
     (/\bthin sliced\b/i.test(text) && /\b(?:boneless|skinless|strip steaks?)\b/i.test(text) && !/\b(?:deli|lunch|oven roasted|smoked ham)\b/i.test(text));
   if (rawMeat && !/\bboar['’]?s head\b/i.test(text)) return false;
-  if (/\bboar['’]?s head\b/i.test(text) && /\b(?:chicken|turkey|ham|roast beef|pastrami|salami|bologna)\b/i.test(text)) {
+  if (/\bboar['’]?s head\b/i.test(text) && /\b(?:chicken|turkey|ham|roast(?:ed)? beef|corned beef|pastrami|salami|bologna)\b/i.test(text)) {
     return true;
   }
+  if (/\b(?:bresaola|corned beef)\b/i.test(text) && /\b(?:sliced|presliced|pre[-\s]?sliced|deli)\b/i.test(text)) {
+    return true;
+  }
+  if (/\bbresaola\b/i.test(text)) return true;
   if (/\b(?:lunch\s*meat|deli meat|sandwich meat|luncheon meat|deli thin sliced)\b/i.test(text)) return true;
   if (
     /\b(?:land o'? ?frost|buddig|hillshire farm|applegate)\b/i.test(text) &&
@@ -1237,12 +1245,25 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     return { mapped: departmentFromName("other", "diaper-pins"), blockHealth: true };
   }
   if (
-    /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition)\b/i.test(text) ||
+    /\b(?:chicken feed|scratch feed|chicken scratch|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("pet", "poultry-feed"), blockHealth: true };
+  }
+  if (
+    isFarmEquipmentName(text) ||
+    /\b(?:chicken|poultry)\s+waterers?\b|\bpoultry\s+nipples?\b|\bpoop\s+scoop/i.test(text) ||
     /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b/i.test(text) ||
     /\b(?:ulu bowl|bowl sets?|flying eagle)\b/i.test(text) ||
-    /\b(?:formula pro|formula dispenser)\b/i.test(text)
+    /\b(?:formula pro|formula dispenser)\b/i.test(text) ||
+    looksLikeBook(text)
   ) {
     return { mapped: departmentFromName("other", "out-of-scope-browse"), blockHealth: true };
+  }
+  if (
+    /\b(?:tofu scoop|scoop spoon|serving (?:spoon|ladle)|rice paddle|rice spatula|kitchen (?:spoon|ladle|scoop)|stainless steel|copper tone)\b/i.test(text) &&
+    /\b(?:scoop|spoon|ladle|spatula|skimmer|shovel|paddle)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("other", "kitchenware"), blockHealth: true };
   }
   if (/\blitter[-\s]*robot\b/i.test(text)) {
     return { mapped: departmentFromName("other", "litter-robot"), blockHealth: true };
@@ -1257,9 +1278,11 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     denial === "bedding" ||
     denial === "furniture" ||
     denial === "gift-card" ||
-    denial === "faux-fruit"
+    denial === "faux-fruit" ||
+    denial === "livestock-feed" ||
+    denial === "kitchenware"
   ) {
-    return { mapped: departmentFromName("other", denial), blockHealth: true };
+    return { mapped: departmentFromName(denial === "livestock-feed" ? "pet" : "other", denial), blockHealth: true };
   }
   if (/\bhello\s+kitty\b/i.test(text) && /\b(?:food\s+trucks?|toys?|playsets?|dolls?|figures?)\b/i.test(text)) {
     return { mapped: departmentFromName("other", "toys"), blockHealth: true };
@@ -1283,6 +1306,15 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   const pet = petNameOverride(text);
   if (pet) {
     return { mapped: pet, blockHealth: true };
+  }
+  if (
+    /\b(?:poultry|chicken)\s+treats?\b/i.test(text) ||
+    /\b(?:durvet|harvest delight)\b/i.test(text) ||
+    /\b(?:b\.?\s*f\.?\s*f\.?|best feline friend|9\s*lives|feline friend)\b/i.test(text) ||
+    /\bminties\b/i.test(text)
+  ) {
+    const subcategory = /\b(?:cat|feline|kitten|9\s*lives|b\.?\s*f\.?\s*f\.?|minties)\b/i.test(text) ? "Cat" : undefined;
+    return { mapped: departmentFromName("pet", "pet-food", subcategory), blockHealth: true };
   }
   if (
     /\b(?:dog|puppy|cat|kitten|pet)\s+(?:biscuits?|treats?)\b/i.test(text) ||
@@ -1332,7 +1364,10 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (/\bgarlic\s+paste\b/i.test(text)) {
     return { mapped: departmentFromName("pantry", "garlic-paste", "Condiments"), blockHealth: true };
   }
-  if (/\btofu\b/i.test(text) && !/\b(?:chips?|jerky|snack)\b/i.test(text)) {
+  if (/\b(?:soup mix|shelf[-\s]?stable .{0,40}soup|mix soup)\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "soup-mix", "Canned"), blockHealth: true };
+  }
+  if (/\btofu\b/i.test(text) && !/\b(?:chips?|jerky|snack|scoops?|spoons?|ladles?|spatulas?)\b/i.test(text)) {
     return { mapped: departmentFromName("deli", "tofu", "Prepared"), blockHealth: true };
   }
   if (/\bhormel\b/i.test(text) && /\b(?:compleats|entree|entrée|meal|tray)\b/i.test(text)) {

@@ -32,7 +32,18 @@ import { searchTermsFor } from "./searchTerms";
 import { spokenTranscriptAliases } from "../productSearchQuery";
 import { ingestConfig } from "../ingest/config";
 import { noteCatalogDemand } from "../ingest/demand";
-import { catalogHasLiveStore, readRecordsByUpc, readStoredById, readStoredRecords } from "../ingest/readStore";
+import {
+  catalogHasLiveRows,
+  catalogHasLiveStore,
+  keysWithLiveOffers,
+  readBrowseMasters,
+  readOffersForMasterKeys,
+  readRecordsByUpc,
+  readStoredById,
+  readStoredRecords,
+} from "../ingest/readStore";
+import { browseDepartment } from "./departments";
+import type { CatalogMasterDoc } from "../ingest/models";
 import { readKrogerStore } from "../krogerLocationCache";
 import { upsertCatalogRecords } from "../ingest/upsert";
 import { isReleaseStore, restrictReleaseBanners, restrictReleaseCoverage, restrictReleaseProduct, restrictReleaseTile } from "./releaseStores";
@@ -398,16 +409,21 @@ const SCOPE_STALE_MS = 20 * 60_000;
 type ScopeResult = { products: BrowseProduct[]; warnings: string[]; cached: boolean; fromDatabase: boolean; capped?: boolean };
 const scopeCache = new Map<string, { freshUntil: number; staleUntil: number; value: ScopeResult; inflight?: Promise<ScopeResult> }>();
 
+function keepDatabaseScope(previous: ScopeResult | undefined, next: ScopeResult): ScopeResult {
+  if (previous?.fromDatabase && previous.products.length > 0 && !next.fromDatabase) {
+    return previous;
+  }
+  if (previous?.fromDatabase && previous.products.length > 0 && next.fromDatabase && next.products.length === 0) {
+    return previous;
+  }
+  return next;
+}
+
 function scopeCacheKey(
   scope: { departmentId?: string; query?: string; maxScan?: number },
   zipCode?: string
 ): string {
-  return [
-    zipCode ?? "none",
-    scope.departmentId ?? "all",
-    (scope.query ?? "").trim().toLowerCase(),
-    String(scope.maxScan ?? ""),
-  ].join("|");
+  return [zipCode ?? "none", scope.departmentId ?? "all", (scope.query ?? "").trim().toLowerCase()].join("|");
 }
 
 async function loadScope(
@@ -424,12 +440,13 @@ async function loadScope(
     if (!hit.inflight) {
       hit.inflight = loadScopeUncached(scope, zipCode)
         .then((value) => {
+          const next = keepDatabaseScope(hit.value, value);
           scopeCache.set(key, {
             freshUntil: Date.now() + SCOPE_FRESH_MS,
             staleUntil: Date.now() + SCOPE_STALE_MS,
-            value,
+            value: next,
           });
-          return value;
+          return next;
         })
         .catch(() => hit.value)
         .finally(() => {
@@ -439,11 +456,24 @@ async function loadScope(
     }
     return { ...hit.value, cached: true };
   }
-  const value = await loadScopeUncached(scope, zipCode);
+  if (hit?.inflight) {
+    const value = await hit.inflight;
+    return { ...value, cached: true };
+  }
+  const pending = loadScopeUncached(scope, zipCode);
+  scopeCache.set(key, {
+    freshUntil: 0,
+    staleUntil: 0,
+    value: hit?.value ?? { products: [], warnings: [], cached: false, fromDatabase: false },
+    inflight: pending,
+  });
+  const value = await pending;
+  const previous = scopeCache.get(key)?.value;
+  const next = keepDatabaseScope(previous, value);
   scopeCache.set(key, {
     freshUntil: Date.now() + SCOPE_FRESH_MS,
     staleUntil: Date.now() + SCOPE_STALE_MS,
-    value,
+    value: next,
   });
   if (scopeCache.size > 80) {
     const oldest = scopeCache.keys().next().value;
@@ -491,6 +521,15 @@ async function loadScopeUncached(
         products: groupOffersByUpc([...supplement, ...stored.records]),
         warnings,
         cached: true,
+        fromDatabase: true,
+        capped: stored.capped,
+      };
+    }
+    if (await catalogHasLiveRows()) {
+      return {
+        products: [],
+        warnings: stored.warnings,
+        cached: false,
         fromDatabase: true,
         capped: stored.capped,
       };
@@ -672,6 +711,326 @@ async function addCachedProducts(
   }
 }
 
+type MasterScope = {
+  masters: CatalogMasterDoc[];
+  warnings: string[];
+  cached: boolean;
+  fromDatabase: boolean;
+  capped?: boolean;
+  liveCatalog: boolean;
+  offered?: Set<string>;
+};
+const masterScopeCache = new Map<string, { freshUntil: number; staleUntil: number; value: MasterScope; inflight?: Promise<MasterScope> }>();
+const rankedScopeCache = new Map<string, { expiresAt: number; sorted: BrowseTile[]; facets: ReturnType<typeof facetsFor>; total: number }>();
+
+function stubProduct(master: CatalogMasterDoc): BrowseProduct {
+  const offer = {
+    storeName: "Kroger",
+    price: 1,
+    onSale: false,
+    availability: "unknown" as const,
+    priceSource: "live" as const,
+  };
+  const departmentId = browseDepartment(master.categoryPaths, master.name, master.departmentId);
+  return {
+    id: master.key,
+    masterKey: master.key,
+    ...(master.upc ? { upc: master.upc } : {}),
+    name: master.name,
+    brand: master.brand,
+    imageUrls: [],
+    departmentId,
+    departmentName: departmentId,
+    ...(master.subcategory ? { subcategory: master.subcategory } : {}),
+    storeBrand: false,
+    offers: [offer],
+    bestOffer: offer,
+  };
+}
+
+async function loadMasterScope(
+  scope: { departmentId?: string; query?: string; maxScan?: number },
+  zipCode?: string
+): Promise<MasterScope> {
+  const key = scopeCacheKey(scope, zipCode);
+  const hit = masterScopeCache.get(key);
+  const now = Date.now();
+  if (hit && hit.freshUntil > now) return { ...hit.value, cached: true };
+  if (hit && hit.staleUntil > now) {
+    if (!hit.inflight) {
+      hit.inflight = loadMasterScopeUncached(scope, zipCode)
+        .then((value) => {
+          const next = hit.value.masters.length > 0 && value.masters.length === 0 ? hit.value : value;
+          masterScopeCache.set(key, {
+            freshUntil: Date.now() + SCOPE_FRESH_MS,
+            staleUntil: Date.now() + SCOPE_STALE_MS,
+            value: next,
+          });
+          return next;
+        })
+        .catch(() => hit.value)
+        .finally(() => {
+          const current = masterScopeCache.get(key);
+          if (current) current.inflight = undefined;
+        });
+    }
+    return { ...hit.value, cached: true };
+  }
+  if (hit?.inflight) return { ...(await hit.inflight), cached: true };
+  const pending = loadMasterScopeUncached(scope, zipCode);
+  masterScopeCache.set(key, {
+    freshUntil: 0,
+    staleUntil: 0,
+    value: hit?.value ?? { masters: [], warnings: [], cached: false, fromDatabase: true, liveCatalog: false },
+    inflight: pending,
+  });
+  const value = await pending;
+  masterScopeCache.set(key, {
+    freshUntil: Date.now() + SCOPE_FRESH_MS,
+    staleUntil: Date.now() + SCOPE_STALE_MS,
+    value,
+  });
+  if (masterScopeCache.size > 80) {
+    const oldest = masterScopeCache.keys().next().value;
+    if (oldest) masterScopeCache.delete(oldest);
+  }
+  return value;
+}
+
+async function loadMasterScopeUncached(
+  scope: { departmentId?: string; query?: string; maxScan?: number },
+  zipCode?: string
+): Promise<MasterScope> {
+  const query = scope.query?.trim();
+  const departmentId = scope.departmentId?.trim();
+  if (query && query.length >= 2) {
+    await noteCatalogDemand({ kind: "search", lines: [query] });
+  }
+  const loaded = await readBrowseMasters({
+    ...(departmentId ? { departmentId } : {}),
+    ...(query ? { query } : {}),
+    maxScan: scope.maxScan ?? ingestConfig().browseScan,
+  });
+  const liveCatalog = loaded.masters.length > 0 || (await catalogHasLiveRows());
+  return {
+    masters: loaded.masters,
+    warnings: [],
+    cached: false,
+    fromDatabase: true,
+    capped: loaded.capped,
+    liveCatalog,
+  };
+}
+
+async function browseDatabaseCatalog(
+  request: BrowseQuery,
+  query: string | undefined,
+  departmentId: string | undefined,
+  pageLimit: number
+): Promise<BrowsePage | null> {
+  const masterScope = await loadMasterScope(
+    {
+      ...(departmentId && departmentId !== "all" ? { departmentId } : {}),
+      ...(query ? { query } : {}),
+      maxScan: ingestConfig().browseScan,
+    },
+    request.zipCode
+  );
+  if (!masterScope.liveCatalog && masterScope.masters.length === 0) return null;
+  const sort = request.sort ?? "relevance";
+  const rankedKey = [
+    request.zipCode ?? "none",
+    departmentId ?? "all",
+    (query ?? "").trim().toLowerCase(),
+    sort,
+    request.subcategory ?? "",
+    request.brand ?? "",
+    request.store ?? "",
+    request.storeBrand ? "1" : "",
+    request.onSale ? "1" : "",
+    request.minPrice ?? "",
+    request.maxPrice ?? "",
+    request.sizeClass ?? "",
+  ].join("|");
+  const rankedHit = rankedScopeCache.get(rankedKey);
+  if (rankedHit && rankedHit.expiresAt > Date.now() && !request.store && !request.onSale && request.minPrice === undefined && request.maxPrice === undefined && !request.sizeClass && sort === "relevance") {
+    const offset = Number(request.cursor ?? "0");
+    const page = paginateProducts(rankedHit.sorted, offset, pageLimit);
+    const locationId = await krogerLocation(request.zipCode, false);
+    const pageKeys = [
+      ...new Set(
+        page.items.flatMap((item) => [item.masterKey, item.id, item.defaultVariantId, ...item.variants.map((variant) => variant.id)].filter(Boolean) as string[])
+      ),
+    ];
+    const stored = await readOffersForMasterKeys(pageKeys, {
+      ...(request.zipCode ? { zipCode: request.zipCode } : {}),
+      ...(locationId ? { locationId } : {}),
+    });
+    const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
+      preferPackFromQuery(tile, query || "")
+    );
+    const byKey = new Map<string, (typeof hydrated)[number]>();
+    for (const tile of hydrated) {
+      if (tile.masterKey) byKey.set(tile.masterKey, tile);
+      byKey.set(tile.id, tile);
+      for (const variant of tile.variants) {
+        if (variant.masterKey) byKey.set(variant.masterKey, tile);
+        byKey.set(variant.id, tile);
+      }
+    }
+    const seenIds = new Set<string>();
+    const items = page.items
+      .flatMap((item) => {
+        const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
+        return real ? [real] : [];
+      })
+      .map((family) => withVariantGaps(family, family.variants))
+      .flatMap((family) => {
+        const kept = restrictReleaseTile(family);
+        if (!kept || seenIds.has(kept.id)) return [];
+        seenIds.add(kept.id);
+        return [kept];
+      });
+    return {
+      items,
+      total: page.total,
+      nextCursor: page.nextCursor,
+      facets: rankedHit.facets,
+      coverage: restrictReleaseCoverage(catalogCoverage({ ...coverageFlags(), stored: true })),
+      warnings: stored.warnings,
+      cached: true,
+      catalogSource: "database",
+      partial: Boolean(masterScope.capped) || page.nextCursor != null,
+    };
+  }
+  const offered = masterScope.offered ?? (await keysWithLiveOffers(masterScope.masters.map((master) => master.key)));
+  masterScope.offered = offered;
+  const stubs = masterScope.masters.filter((master) => offered.has(master.key)).map(stubProduct);
+  const filters = {
+    ...(query ? { query } : {}),
+    ...(departmentId && departmentId !== "all" ? { departmentId } : {}),
+    ...(request.subcategory ? { subcategory: request.subcategory } : {}),
+    ...(request.brand ? { brand: request.brand } : {}),
+    ...(request.storeBrand ? { storeBrand: true } : {}),
+    ...(request.sizeClass ? { sizeClass: request.sizeClass } : {}),
+  };
+  const facetPool = filterProducts(stubs, {
+    ...(query ? { query } : {}),
+    ...(departmentId && departmentId !== "all" ? { departmentId } : {}),
+  });
+  let filtered = filterProducts(stubs, filters);
+  if (query && filtered.length === 0) {
+    const broader = broadenQuery(query);
+    if (broader) filtered = filterProducts(stubs, { ...filters, query: broader });
+  }
+  const needsAllOffers =
+    Boolean(request.store) ||
+    Boolean(request.onSale) ||
+    request.minPrice !== undefined ||
+    request.maxPrice !== undefined ||
+    Boolean(request.sizeClass) ||
+    sort === "price" ||
+    sort === "unitPrice" ||
+    sort === "onSale";
+  const locationId = await krogerLocation(request.zipCode, false);
+  let products = stubs;
+  if (needsAllOffers) {
+    const stored = await readOffersForMasterKeys(
+      filtered.map((product) => product.id),
+      {
+        ...(request.zipCode ? { zipCode: request.zipCode } : {}),
+        ...(locationId ? { locationId } : {}),
+      }
+    );
+    products = groupOffersByUpc(stored.records);
+    masterScope.warnings.push(...stored.warnings);
+    filtered = filterProducts(products, {
+      ...filters,
+      ...(request.store ? { store: request.store } : {}),
+      ...(request.onSale ? { onSale: true } : {}),
+      ...(request.minPrice !== undefined ? { minPrice: request.minPrice } : {}),
+      ...(request.maxPrice !== undefined ? { maxPrice: request.maxPrice } : {}),
+    });
+  }
+  filtered = filtered.flatMap((product) => {
+    const kept = restrictReleaseProduct(product);
+    return kept ? [kept] : [];
+  });
+  const collapsed = collapseNearDuplicateProducts(filtered);
+  const families = groupBrowseFamilies(collapsed).map((tile) => preferPackFromQuery(tile, query || ""));
+  const familyId = query ? familyFromQuery(query) : "";
+  const ranked = rankSearchResults(families, { query: query || "", family: familyId });
+  const sorted =
+    query && sort === "relevance"
+      ? diversifyFamilies(ranked)
+      : query
+        ? diversifyFamilies(sortProducts(families, sort, filters))
+        : sortProducts(families, sort, filters);
+  const offset = Number(request.cursor ?? "0");
+  const page = paginateProducts(sorted, offset, pageLimit);
+  let pageProducts = page.items;
+  if (!needsAllOffers) {
+    const pageKeys = [
+      ...new Set(
+        page.items.flatMap((item) => [item.masterKey, item.id, item.defaultVariantId, ...item.variants.map((variant) => variant.id)].filter(Boolean) as string[])
+      ),
+    ];
+    const stored = await readOffersForMasterKeys(pageKeys, {
+      ...(request.zipCode ? { zipCode: request.zipCode } : {}),
+      ...(locationId ? { locationId } : {}),
+    });
+    masterScope.warnings.push(...stored.warnings);
+    const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
+      preferPackFromQuery(tile, query || "")
+    );
+    const byKey = new Map<string, (typeof hydrated)[number]>();
+    for (const tile of hydrated) {
+      if (tile.masterKey) byKey.set(tile.masterKey, tile);
+      byKey.set(tile.id, tile);
+      for (const variant of tile.variants) {
+        if (variant.masterKey) byKey.set(variant.masterKey, tile);
+        byKey.set(variant.id, tile);
+      }
+    }
+    pageProducts = page.items.flatMap((item) => {
+      const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
+      return real ? [real] : [];
+    });
+  }
+  const seenIds = new Set<string>();
+  const items = pageProducts
+    .map((family) => withVariantGaps(family, products))
+    .flatMap((family) => {
+      const kept = restrictReleaseTile(family);
+      if (!kept || seenIds.has(kept.id)) return [];
+      seenIds.add(kept.id);
+      return [kept];
+    });
+  const facets = facetsFor(facetPool);
+  facets.stores = ["Kroger", "Walmart"].filter((store) => isReleaseStore(store));
+  rankedScopeCache.set(rankedKey, {
+    expiresAt: Date.now() + SCOPE_FRESH_MS,
+    sorted,
+    facets,
+    total: sorted.length,
+  });
+  if (rankedScopeCache.size > 80) {
+    const oldest = rankedScopeCache.keys().next().value;
+    if (oldest) rankedScopeCache.delete(oldest);
+  }
+  return {
+    items,
+    total: page.total,
+    nextCursor: page.nextCursor,
+    facets,
+    coverage: restrictReleaseCoverage(catalogCoverage({ ...coverageFlags(), stored: true })),
+    warnings: masterScope.warnings,
+    cached: masterScope.cached,
+    catalogSource: "database",
+    partial: Boolean(masterScope.capped) || page.nextCursor != null,
+  };
+}
+
 export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
   if (browsePauseMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, browsePauseMs));
@@ -679,13 +1038,15 @@ export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
   const query = request.query ? spokenTranscriptAliases(request.query).trim() : request.query?.trim();
   const departmentId = request.departmentId?.trim();
   const pageLimit = Math.min(Math.max(request.limit ?? 24, 1), 48);
+  if (ingestConfig().dbFirst && mongoose.connection.readyState === 1) {
+    const databasePage = await browseDatabaseCatalog(request, query, departmentId, pageLimit);
+    if (databasePage) return databasePage;
+  }
   const scope = await loadScope(
     {
       ...(departmentId && departmentId !== "all" ? { departmentId } : {}),
       ...(query ? { query } : {}),
-      maxScan: query
-        ? Math.min(ingestConfig().browseScan, Math.max(pageLimit * 6, 96))
-        : ingestConfig().browseScan,
+      maxScan: ingestConfig().browseScan,
     },
     request.zipCode
   );
@@ -836,4 +1197,6 @@ function withVariantGaps(family: BrowseTile, pool: BrowseProduct[]): BrowseTile 
 export function resetBrowseMemoryCache(): void {
   memoryCache.clear();
   scopeCache.clear();
+  masterScopeCache.clear();
+  rankedScopeCache.clear();
 }

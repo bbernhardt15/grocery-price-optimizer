@@ -58,7 +58,7 @@ test("v94 search stays visible, the logo clears it, and the price note is inline
   );
   await unlock(page);
   await page.locator('#step-bar [data-tab="account"]').tap();
-  await expect(page.locator("#app-version")).toContainText("v114");
+  await expect(page.locator("#app-version")).toContainText("v115");
   await page.locator('#step-bar [data-tab="shop"]').tap();
 
   await page.locator("#search").waitFor();

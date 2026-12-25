@@ -292,6 +292,11 @@ router.get("/catalog/browse", async (req, res) => {
   const refreshPage = async () => {
     const page = await browseCatalog(browseRequest);
     const body = capBrowsePage(page);
+    const previous = browsePageCache.get(cacheKey)?.body as { catalogSource?: string } | undefined;
+    const nextSource = (body as { catalogSource?: string }).catalogSource;
+    if (previous?.catalogSource === "database" && nextSource === "demo") {
+      return previous;
+    }
     browsePageCache.set(cacheKey, {
       freshUntil: Date.now() + BROWSE_PAGE_FRESH_MS,
       staleUntil: Date.now() + BROWSE_PAGE_STALE_MS,

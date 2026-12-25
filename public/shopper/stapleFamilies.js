@@ -30,10 +30,10 @@ const MACHINE = /\b(?:dishwasher|washer|oven|refrigerator|freezer|range|stove|mi
 const APPLIANCE_HARDWARE =
   /\b(?:commercial|industrial|undercounter|under-counter|glasswashers?|built-?in booster|\d{2,3}\s*-\s*\d{2,3}\s*v)\b/i;
 const LIVESTOCK_FEED =
-  /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|egg maker(?:\s+\w+){0,4}\s+feed|pen pals|adm animal nutrition|adm alliance nutrition)\b/i;
+  /\b(?:chicken feed|scratch feed|chicken scratch|livestock feed|animal feed|feed pellets?|meat maker crumble|egg maker(?:\s+\w+){0,4}\s+feed|pen pals|adm animal nutrition|adm alliance nutrition)\b/i;
 const DONATION = /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b|\bzero hunger zero waste\b/i;
 const KITCHENWARE =
-  /\b(?:ulu bowl|bowl sets?|flying eagle|flatware sets?|dinnerware sets?)\b/i;
+  /\b(?:ulu bowl|bowl sets?|flying eagle|flatware sets?|dinnerware sets?)\b|\b(?:tofu scoop|scoop spoon|serving ladle|rice paddle|rice spatula|kitchen (?:spoon|ladle|scoop|shovel)|stainless steel .{0,40}(?:scoop|spoon|ladle|spatula|skimmer))\b/i;
 const BABY_MACHINE =
   /\b(?:formula pro|formula dispenser|bottle sterilizers?|baby food makers?|wipe warmers?)\b/i;
 const PET_TREAT_AISLE = /\b(?:for dogs?|for cats?|dog treats?|cat treats?|jerky (?:tenders?|bites?) for dogs?)\b/i;
@@ -58,7 +58,8 @@ export function isNonGroceryProduct(product) {
   const dept = String(product?.departmentId || "").toLowerCase();
   if (dept === "other") return true;
   const text = blob(product, true);
-  if (LIVESTOCK_FEED.test(text) || DONATION.test(text) || KITCHENWARE.test(text) || BABY_MACHINE.test(text)) return true;
+  if (DONATION.test(text) || KITCHENWARE.test(text) || BABY_MACHINE.test(text)) return true;
+  if (LIVESTOCK_FEED.test(text) && dept !== "pet") return true;
   if (PET_TREAT_AISLE.test(text) && dept !== "pet") return true;
   if (APPLIANCE_HARDWARE.test(text) && (MACHINE.test(text) || APPLIANCE_TEXT.test(text))) return true;
   if (APPLIANCE_TEXT.test(text) && !SUPPLY.test(text)) return true;

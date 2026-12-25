@@ -14,6 +14,8 @@ export type RawCatalogRecord = {
   brand: string;
   storeName: string;
   price: number;
+  /** Catalog master key, used to hydrate a browse page without regrouping the aisle. */
+  masterKey?: string;
   upc?: string;
   productId?: string;
   /** Retailer item id used for cart handoff (Walmart itemId, Kroger productId). */
@@ -65,6 +67,7 @@ export type PackageSizeSummary = {
 export type BrowseProduct = {
   /** `upc:{digits}` when offers share a UPC, otherwise a stable local id. */
   id: string;
+  masterKey?: string;
   upc?: string;
   name: string;
   brand: string;

@@ -180,6 +180,25 @@ describe("filter and sort", () => {
     assert.equal(ranked[0]?.id === "coffee-bundle", false);
     assert.ok(["milk-staple", "bananas-staple"].includes(ranked[0]?.id ?? ""));
     assert.equal(ranked.at(-1)?.id, "coffee-bundle");
+    const hardware = product({
+      id: "waterer",
+      name: "Chicken Waterer Poultry Nipples",
+      brand: "Farm",
+      departmentId: "meat-seafood",
+      departmentName: "Meat & Seafood",
+      offers: [offer({ storeName: "Walmart", price: 18.99 })],
+    });
+    const muffin = product({
+      id: "muffin",
+      name: 'JIFFY" Banana Muffin Mix',
+      brand: "JIFFY",
+      departmentId: "bakery",
+      departmentName: "Bakery",
+      offers: [offer({ storeName: "Kroger", price: 1.48 })],
+    });
+    const stapleLead = sortProducts([hardware, muffin, milk, bananas], "relevance");
+    assert.ok(["milk-staple", "bananas-staple"].includes(stapleLead[0]?.id ?? ""));
+    assert.equal(stapleLead[0]?.id === "waterer" || stapleLead[0]?.id === "muffin", false);
     const again = sortProducts([bundle, bananas, milk], "relevance");
     assert.deepEqual(
       again.map((entry) => entry.id),

@@ -36,7 +36,11 @@ const GROCERY_DEPARTMENTS = [
   "pet",
 ];
 
-const EVERYDAY_STAPLE_SEARCH = "milk bananas eggs chicken bread cheese butter apples";
+const EVERYDAY_STAPLE_NAME =
+  /\b(?:milk|bananas?|eggs?|chicken breasts?|bread|cheese|butter|apples?)\b/i;
+
+/** `$in`/`null` can use the scope indexes; `$ne: true` cannot. */
+const IN_SCOPE = { $in: [false, null] };
 
 /** Shopper browse and search omit Other unless that aisle was asked for. */
 function departmentClause(departmentId?: string): Record<string, unknown> {
@@ -46,7 +50,7 @@ function departmentClause(departmentId?: string): Record<string, unknown> {
   return { departmentId: { $in: GROCERY_DEPARTMENTS } };
 }
 
-function chunkKeys(keys: string[], size = 250): string[][] {
+function chunkKeys(keys: string[], size = 80): string[][] {
   const chunks: string[][] = [];
   for (let index = 0; index < keys.length; index += size) {
     chunks.push(keys.slice(index, index + size));
@@ -64,11 +68,11 @@ async function findOffersForKeys(
       CatalogOffer.find({
         productKey: { $in: batch },
         status: LIVE_STATUS,
-        outOfScope: { $ne: true },
+        outOfScope: IN_SCOPE,
         ...extra,
       })
         .select(OFFER_FIELDS)
-        .limit(Math.max(batch.length * 4, 24))
+        .limit(Math.max(batch.length * 8, 48))
         .lean<CatalogOfferDoc[]>()
     )
   );
@@ -100,11 +104,23 @@ function keepBrowseName(name: string, departmentId?: string): boolean {
 }
 const OFFER_FIELDS = "productKey storeName price priceSource retailerItemId locationId zip size onSale availability productUrl";
 
+async function findDepartmentMasters(
+  departmentId: string,
+  visible: Record<string, unknown>,
+  limit: number
+): Promise<CatalogMasterDoc[]> {
+  return CatalogMaster.find({ departmentId, ...visible })
+    .sort({ name: 1, key: 1 })
+    .limit(limit)
+    .select(MASTER_FIELDS)
+    .lean<CatalogMasterDoc[]>();
+}
+
 async function findMasters(scope: { departmentId?: string; query?: string }, maxScan?: number): Promise<CatalogMasterDoc[]> {
   const config = ingestConfig();
   const limit = Math.max(24, Math.min(config.browseScan, Math.floor(maxScan ?? config.browseScan)));
   const tokens = tokensOf(scope.query ?? "");
-  const visible = { status: LIVE_STATUS, outOfScope: { $ne: true } };
+  const visible = { status: LIVE_STATUS, outOfScope: IN_SCOPE };
   const department = departmentClause(scope.departmentId);
   if (tokens.length > 0) {
     try {
@@ -143,43 +159,38 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
       .lean<CatalogMasterDoc[]>();
     return regexHits.filter((master) => keepBrowseName(master.name, scope.departmentId));
   }
-  const scanned = (
-    await CatalogMaster.find({ ...department, ...visible })
-      .sort({ name: 1, key: 1 })
-      .limit(limit)
-      .select(MASTER_FIELDS)
-      .lean<CatalogMasterDoc[]>()
-  ).filter(
-    (master) =>
-      keepBrowseName(master.name, scope.departmentId) &&
-      !(scope.departmentId === "dairy-eggs" && DAIRY_FALSE_FRIEND.test(master.name))
-  );
+  const aisleIds =
+    scope.departmentId && scope.departmentId !== "all" ? [scope.departmentId] : GROCERY_DEPARTMENTS;
+  const scannedParts = await Promise.all(aisleIds.map((departmentId) => findDepartmentMasters(departmentId, visible, limit)));
+  const scanned = scannedParts
+    .flat()
+    .filter(
+      (master) =>
+        keepBrowseName(master.name, scope.departmentId) &&
+        !(scope.departmentId === "dairy-eggs" && DAIRY_FALSE_FRIEND.test(master.name)) &&
+        browseDepartment(master.categoryPaths, master.name, master.departmentId) !== "other"
+    )
+    .sort((left, right) => left.name.localeCompare(right.name) || left.key.localeCompare(right.key));
   if (scope.departmentId && scope.departmentId !== "all") {
-    return scanned;
+    return scanned.filter((master) => browseDepartment(master.categoryPaths, master.name, master.departmentId) === scope.departmentId);
   }
   try {
-    const staples = await CatalogMaster.find(
-      {
-        $text: { $search: EVERYDAY_STAPLE_SEARCH },
-        ...visible,
-        ...department,
-      },
-      { score: { $meta: "textScore" } }
-    )
-      .sort({ score: { $meta: "textScore" } })
+    const staples = await CatalogMaster.find({
+      ...visible,
+      ...department,
+      name: EVERYDAY_STAPLE_NAME,
+    })
       .limit(96)
       .select(MASTER_FIELDS)
       .lean<CatalogMasterDoc[]>();
-    const keptStaples = staples.filter((master) => keepBrowseName(master.name, scope.departmentId));
-    if (keptStaples.length === 0) return scanned;
-    const seen = new Set(scanned.map((master) => master.key));
-    const merged = [...scanned];
-    for (const master of keptStaples) {
-      if (seen.has(master.key)) continue;
-      merged.push(master);
-      seen.add(master.key);
-    }
-    return merged;
+    const keptStaples = staples.filter(
+      (master) =>
+        keepBrowseName(master.name, scope.departmentId) &&
+        browseDepartment(master.categoryPaths, master.name, master.departmentId) !== "other"
+    );
+    const stapleKeys = new Set(keptStaples.map((master) => master.key));
+    const merged = [...keptStaples, ...scanned.filter((master) => !stapleKeys.has(master.key))];
+    return merged.slice(0, Math.max(limit, keptStaples.length));
   } catch {
     return scanned;
   }
@@ -187,6 +198,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
 
 function recordFrom(master: CatalogMasterDoc, offer: CatalogOfferDoc): RawCatalogRecord {
   return {
+    masterKey: master.key,
     name: master.name,
     brand: master.brand,
     storeName: offer.storeName,
@@ -198,7 +210,7 @@ function recordFrom(master: CatalogMasterDoc, offer: CatalogOfferDoc): RawCatalo
     ...(offer.zip ? { zip: offer.zip } : {}),
     ...(offer.size || master.size ? { size: offer.size || master.size } : {}),
     ...(master.imageUrls?.length ? { imageUrls: master.imageUrls.slice(0, 2) } : {}),
-    departmentId: master.departmentId,
+    departmentId: browseDepartment(master.categoryPaths, master.name, master.departmentId),
     ...(master.subcategory ? { subcategory: master.subcategory } : {}),
     ...(master.categoryPaths?.length ? { categories: master.categoryPaths } : {}),
     ...(offer.onSale ? { onSale: true } : {}),
@@ -212,7 +224,7 @@ export async function readRecordsByUpc(upcs: string[]): Promise<RawCatalogRecord
   if (mongoose.connection.readyState !== 1) return [];
   const codes = [...new Set(upcs.map((upc) => upc.replace(/\D/g, "")).filter((upc) => upc.length >= 8 && upc.length <= 14))].slice(0, 80);
   if (!codes.length) return [];
-  const masters = await CatalogMaster.find({ upc: { $in: codes }, status: LIVE_STATUS, outOfScope: { $ne: true } })
+  const masters = await CatalogMaster.find({ upc: { $in: codes }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
     .limit(80)
     .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc[]>();
@@ -220,7 +232,7 @@ export async function readRecordsByUpc(upcs: string[]): Promise<RawCatalogRecord
   const offers = await CatalogOffer.find({
     productKey: { $in: masters.map((master) => master.key) },
     status: LIVE_STATUS,
-    outOfScope: { $ne: true },
+    outOfScope: IN_SCOPE,
   })
     .select(OFFER_FIELDS)
     .lean<CatalogOfferDoc[]>();
@@ -249,7 +261,7 @@ export async function readStoredRecords(scope: {
   if (scope.departmentId === "personal-care" && !scope.query) {
     const health = await CatalogMaster.find({
       status: LIVE_STATUS,
-      outOfScope: { $ne: true },
+      outOfScope: IN_SCOPE,
       departmentId: { $in: [...FOOD_AISLES] },
       name: MISFILED_GROCERY_NAME,
     })
@@ -267,6 +279,15 @@ export async function readStoredRecords(scope: {
   if (masters.length === 0) {
     return { records: [], warnings: [], storeNames: [], capped };
   }
+  await maybeDelayBrowseRead();
+  const packed = await offersForMasters(masters, scope);
+  return { ...packed, capped };
+}
+
+async function offersForMasters(
+  masters: CatalogMasterDoc[],
+  scope: { zipCode?: string; locationId?: string }
+): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[] }> {
   const keys = masters.map((master) => master.key);
   const zipHint = scope.zipCode?.trim().slice(0, 5) ?? "";
   const locationHint = scope.locationId?.trim() ?? "";
@@ -328,7 +349,77 @@ export async function readStoredRecords(scope: {
     records.push(recordFrom(master, offer));
     storeNames.add(offer.storeName);
   }
-  return { records, warnings, storeNames: [...storeNames], capped };
+  return { records, warnings, storeNames: [...storeNames] };
+}
+
+/** Test hook. A positive delay stands in for a slow Mongo browse scan. */
+let browseReadDelayMs = 0;
+export function setBrowseReadDelayForTests(ms: number): void {
+  browseReadDelayMs = Math.max(0, ms);
+}
+
+async function maybeDelayBrowseRead(): Promise<void> {
+  if (browseReadDelayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, browseReadDelayMs));
+  }
+}
+
+export async function ensureCatalogIndexes(): Promise<void> {
+  if (mongoose.connection.readyState !== 1) return;
+  await Promise.all([CatalogMaster.createIndexes(), CatalogOffer.createIndexes()]).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`Catalog index ensure failed: ${message}`);
+  });
+}
+
+/** True when Mongo already has at least one live grocery master. */
+export async function catalogHasLiveRows(): Promise<boolean> {
+  if (mongoose.connection.readyState !== 1) return false;
+  const hit = await CatalogMaster.exists({
+    status: LIVE_STATUS,
+    outOfScope: IN_SCOPE,
+    departmentId: { $in: GROCERY_DEPARTMENTS },
+  });
+  return Boolean(hit);
+}
+
+export async function readBrowseMasters(scope: {
+  departmentId?: string;
+  query?: string;
+  maxScan?: number;
+}): Promise<{ masters: CatalogMasterDoc[]; capped: boolean }> {
+  if (mongoose.connection.readyState !== 1) {
+    return { masters: [], capped: false };
+  }
+  await maybeDelayBrowseRead();
+  const masters = await findMasters(scope, scope.maxScan);
+  const limit = Math.max(24, Math.min(ingestConfig().browseScan, Math.floor(scope.maxScan ?? ingestConfig().browseScan)));
+  return { masters, capped: masters.length >= limit };
+}
+
+export async function keysWithLiveOffers(keys: string[]): Promise<Set<string>> {
+  if (mongoose.connection.readyState !== 1 || keys.length === 0) return new Set();
+  const found = await CatalogOffer.distinct("productKey", {
+    productKey: { $in: keys },
+    status: LIVE_STATUS,
+    outOfScope: IN_SCOPE,
+    storeName: { $in: ["Kroger", "Walmart"] },
+  });
+  return new Set(found.map(String));
+}
+
+export async function readOffersForMasterKeys(
+  keys: string[],
+  scope: { zipCode?: string; locationId?: string }
+): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[] }> {
+  if (mongoose.connection.readyState !== 1 || keys.length === 0) {
+    return { records: [], warnings: [], storeNames: [] };
+  }
+  const masters = await CatalogMaster.find({ key: { $in: keys }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
+    .select(MASTER_FIELDS)
+    .lean<CatalogMasterDoc[]>();
+  const stored = await offersForMasters(masters, scope);
+  return stored;
 }
 
 /** True when Mongo already has a live (not seed) offer for this store. */
@@ -337,7 +428,7 @@ export async function catalogHasLiveStore(storeName: string): Promise<boolean> {
   const hit = await CatalogOffer.exists({
     storeName: new RegExp(`^${storeName.trim()}$`, "i"),
     status: LIVE_STATUS,
-    outOfScope: { $ne: true },
+    outOfScope: IN_SCOPE,
     priceSource: { $ne: "seed" },
   });
   return Boolean(hit);
@@ -348,13 +439,13 @@ export async function readStoredById(id: string): Promise<RawCatalogRecord[]> {
     return [];
   }
   const key = id.startsWith("upc:") ? id.slice(4) : id;
-  const master = await CatalogMaster.findOne({ key, status: LIVE_STATUS, outOfScope: { $ne: true } })
+  const master = await CatalogMaster.findOne({ key, status: LIVE_STATUS, outOfScope: IN_SCOPE })
     .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc | null>();
   if (!master) {
     return [];
   }
-  const offers = await CatalogOffer.find({ productKey: key, status: LIVE_STATUS, outOfScope: { $ne: true } })
+  const offers = await CatalogOffer.find({ productKey: key, status: LIVE_STATUS, outOfScope: IN_SCOPE })
     .select(OFFER_FIELDS)
     .lean<CatalogOfferDoc[]>();
   return offers.map((offer) => recordFrom(master, offer));
@@ -381,7 +472,7 @@ export async function storedLineProducts(
     productKey: { $in: matched.map((master) => master.key) },
     storeName,
     status: LIVE_STATUS,
-    outOfScope: { $ne: true },
+    outOfScope: IN_SCOPE,
     ...(storeName.toLowerCase() === "kroger" && locationId ? { locationId } : {}),
   }).lean<CatalogOfferDoc[]>();
   const byKey = new Map(matched.map((master) => [master.key, master]));
