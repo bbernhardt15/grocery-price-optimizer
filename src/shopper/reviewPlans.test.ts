@@ -335,7 +335,7 @@ describe("review store cards", () => {
       `<button type="button">Open in Walmart cart</button>`,
       reviewCheckoutLabel({ storeName: "Walmart", handoff: { action: { type: "walmart_cart", label: "Open in Walmart cart" } } })
     );
-    assert.match(walmart, />Open Walmart cart</);
+    assert.match(walmart, />Open Walmart Cart</);
     assert.match(app, /reviewStoreCardHtml/);
   });
 });

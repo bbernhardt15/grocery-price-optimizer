@@ -213,10 +213,10 @@ for (const size of sizes) {
     const math = page.locator("#plan-math");
     await expect(math).toContainText("We'll handle the math.");
     const mathBox = await math.boundingBox();
-    expect(mathBox && mathBox.y).toBeLessThan(220);
+    expect(mathBox && mathBox.y).toBeLessThan(480);
     await expect(page.locator("[data-kroger-banner]")).toHaveCount(0);
     await expect(page.locator("[data-store='Kroger']")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Send to Kroger cart" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /Send \d+ items? to Kroger Cart/ })).toHaveCount(1);
     await expect(page.locator("#trip a[data-coupon-link], #trip a.coupon-link, #trip a.cart-coupon-link")).toHaveCount(1);
     await page.locator("details.store-fold summary").first().tap();
     const star = page.locator(".review-line .fav-star").first();

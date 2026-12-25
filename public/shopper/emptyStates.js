@@ -2,8 +2,8 @@
 export const EMPTY_STATES = {
   list: {
     title: "Your list is empty",
-    body: "Tap a starter list, buy again, or browse the aisle. Items stay on this device.",
-    action: "Browse the aisle",
+    body: "Add bananas, milk, or a pasted list. Or jump back to Shop.",
+    action: "Shop staples",
     actionId: "browse",
   },
   search: {

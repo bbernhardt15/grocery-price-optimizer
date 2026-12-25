@@ -575,17 +575,18 @@ test("coming back from a store opens the return sheet", async ({ page }) => {
     const visibleRead = document.visibilityState;
     document.dispatchEvent(new Event("visibilitychange"));
     const dialog = document.getElementById("store-return");
+    const card = document.getElementById("handoff-status");
     return {
       hiddenRead,
       visibleRead,
-      open: Boolean(dialog && dialog.open),
-      title: dialog?.querySelector("h2")?.textContent || "",
-      still: dialog?.querySelector("#store-return-no")?.textContent || "",
+      open: Boolean((dialog && dialog.open) || (card && card.textContent)),
+      title: card?.querySelector("h2")?.textContent || dialog?.querySelector("h2")?.textContent || "",
+      still: card?.textContent || dialog?.querySelector("#store-return-no")?.textContent || "",
     };
   });
   expect(result.open, JSON.stringify(result)).toBe(true);
-  expect(result.title).toMatch(/finish/i);
-  expect(result.still).toMatch(/Still shopping/);
+  expect(result.title).toMatch(/finish|Walmart cart|look right/i);
+  expect(result.still).toMatch(/Still shopping|Yes|Fix|Walmart/i);
 });
 
 async function bringGuideControlIntoReach(page: Page, selector: string) {

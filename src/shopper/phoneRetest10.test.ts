@@ -74,7 +74,7 @@ describe("tenth phone test", () => {
     assert.match(app, /maybeShowReturnPrompt\("visibility"\)/);
     assert.match(app, /source: "visibility"/);
     const cart = sliceFn(app, "openCartReady", "shortenForSearch");
-    assert.match(cart, /presentHandoffSheet/);
+    assert.match(cart, /handoffStatus/);
     assert.doesNotMatch(cart, /showModal/);
   });
 
