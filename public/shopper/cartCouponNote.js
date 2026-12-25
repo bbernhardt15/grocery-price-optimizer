@@ -39,14 +39,28 @@ function familyBanner(storeName, bannerName) {
   return matchedKrogerFamily(bannerName) || matchedKrogerFamily(storeName) || bannerFromChain("Kroger");
 }
 
+function couponPathAllowed(hostname, pathname) {
+  const path = String(pathname || "");
+  if (KROGER_CART_HOSTS.has(hostname)) {
+    return path === "/savings/cl/coupons" || path === "/savings/cl/coupons/" || path.startsWith("/savings/cl/coupons/");
+  }
+  if (WALMART_HOSTS.has(hostname)) {
+    return path === "/walmartcash" || path === "/walmartcash/" || path.startsWith("/walmartcash/");
+  }
+  return false;
+}
+
 /** Allow only https coupon pages on known Kroger-family hosts or Walmart. */
 export function allowedCouponHref(url) {
   try {
     const parsed = new URL(String(url || ""));
     if (parsed.protocol !== "https:") return "";
     if (parsed.username || parsed.password) return "";
-    if (KROGER_CART_HOSTS.has(parsed.hostname)) return parsed.href;
-    if (WALMART_HOSTS.has(parsed.hostname)) return parsed.href;
+    if (parsed.port && parsed.port !== "443") return "";
+    const host = String(parsed.hostname || "");
+    if (!host || host.endsWith(".")) return "";
+    if (!couponPathAllowed(host, parsed.pathname)) return "";
+    return parsed.href;
   } catch {
     /* reject malformed or non-URL values such as javascript:alert(1) */
   }

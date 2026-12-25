@@ -428,6 +428,20 @@ test("a tailgate bun brand is kept and adds the catalog bun", async ({ page }) =
   await page.screenshot({ path: "/opt/cursor/artifacts/tailgate-buns.png" });
 });
 
+test("Account Share link opens the list extras and reveals Share", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("gg-onboarding-done", "1");
+    localStorage.setItem("gg-zip", "45103");
+    localStorage.setItem("gg-list", JSON.stringify([{ id: "milk", itemId: "milk", name: "Whole Milk", quantity: 1 }]));
+  });
+  await unlock(page);
+  await page.locator('#step-bar [data-tab="account"]').click();
+  await page.locator("#account-share-list").click();
+  await expect(page.locator("#list-panel")).toHaveClass(/open/);
+  await expect(page.locator("#list-trip-extras")).toHaveJSProperty("open", true);
+  await expect(page.locator("#share-btn")).toBeVisible();
+});
+
 test("a second guide does not replace the one already on screen", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("gg-onboarding-done", "1");

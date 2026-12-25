@@ -76,7 +76,7 @@ const MEASURE_CHROME = `
     height: Math.round(button.getBoundingClientRect().height),
     wrap: getComputedStyle(button).whiteSpace,
   }));
-  const headerButtons = ["#zip", "#theme-btn", "#settings-open", "#alerts-toggle"].map((selector) => {
+  const headerButtons = ["#zip", "#theme-seg", "#settings-open", "#alerts-toggle"].map((selector) => {
     const node = document.querySelector(selector);
     const box = node ? node.getBoundingClientRect() : null;
     return { selector, top: box ? Math.round(box.top) : null, left: box ? Math.round(box.left) : null };

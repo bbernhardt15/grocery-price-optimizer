@@ -13,9 +13,7 @@ import {
   THEME_KEY,
   themeButtonLabel,
   themeColor,
-  themeGlyph,
   themeIsDark,
-  themeShortLabel,
 } from "./shopper/theme.js";
 import {
   attributionLine,
@@ -7004,11 +7002,8 @@ function applyTheme(theme) {
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
   localStorage.setItem(THEME_KEY, choice);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor(choice, systemDark));
-  const glyph = $("theme-glyph");
-  if (glyph) glyph.textContent = themeGlyph(choice);
   const themeLabel = $("theme-label");
-  if (themeLabel) themeLabel.textContent = themeShortLabel(choice);
-  $("theme-btn")?.setAttribute("aria-label", themeButtonLabel(choice, systemDark));
+  if (themeLabel) themeLabel.textContent = "Appearance";
   document.querySelectorAll("[data-theme-choice]").forEach((button) => {
     const on = button.getAttribute("data-theme-choice") === choice;
     button.setAttribute("aria-pressed", on ? "true" : "false");
@@ -9175,9 +9170,6 @@ $("app-drawer")?.addEventListener("change", (event) => {
   if (!(box instanceof HTMLInputElement) || !box.dataset.shopStore) return;
   saveStorePicker();
 });
-$("theme-btn").addEventListener("click", () => {
-  applyTheme(nextTheme(document.documentElement.dataset.theme || "system"));
-});
 $("theme-seg")?.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("[data-theme-choice]") : null;
   if (!(button instanceof HTMLElement)) return;
@@ -9194,7 +9186,11 @@ $("account-open-list")?.addEventListener("click", () => {
 });
 $("account-share-list")?.addEventListener("click", () => {
   document.querySelector('#step-bar [data-tab="list"]')?.click();
-  window.setTimeout(() => $("share-btn")?.focus(), 50);
+  const extras = $("list-trip-extras");
+  if (extras instanceof HTMLDetailsElement) extras.open = true;
+  const share = $("share-btn");
+  share?.scrollIntoView({ block: "center" });
+  share?.focus();
 });
 $("account-allow-subs")?.addEventListener("change", () => {
   const box = $("account-allow-subs");

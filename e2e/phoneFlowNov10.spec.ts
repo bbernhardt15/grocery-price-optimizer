@@ -193,7 +193,7 @@ for (const size of [
     });
     await unlock(page);
     await page.locator('[data-flow="plan"]').click();
-    await expect(page.locator(".compare-hero")).toContainText(/Save \$|already cheapest|Switch to split/);
+    await expect(page.locator(".compare-hero h2")).toHaveText("Save $3.00 by splitting stores");
     await expect(page.locator("#trip")).not.toContainText("this total is not savings");
   });
 
@@ -460,7 +460,7 @@ for (const size of [
     await unlock(page);
     const started = Date.now();
     await page.locator("[data-flow='plan']").click();
-    await expect(page.locator(".compare-hero")).toContainText(/Save \$|already cheapest|Switch to split/, { timeout: 8000 });
+    await expect(page.locator(".compare-hero h2")).toHaveText("Save $3.00 by splitting stores", { timeout: 8000 });
     expect(Date.now() - started).toBeLessThan(8000);
     await expect(page.locator("#trip")).toContainText(/not in this savings|Walmart/i);
   });

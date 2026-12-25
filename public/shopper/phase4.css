@@ -158,3 +158,15 @@ body[data-step="shop"] #shop-done {
   flex: none;
   padding: 0 12px;
 }
+
+body[data-step="shop"] #shop,
+body[data-step="shop"] .instore-head {
+  padding-top: 12px;
+}
+
+body[data-tab="account"] .appearance-label {
+  border-bottom: 0;
+  min-height: 36px;
+  padding-bottom: 0;
+  font-weight: 750;
+}

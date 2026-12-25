@@ -89,7 +89,8 @@ test("account tab shows ZIP, stores, legal, and version", async ({ page }) => {
   await expect(page.locator("#drawer-title")).toHaveText("Account");
   await expect(page.locator("#zip")).toBeVisible();
   await expect(page.locator("#store-picker")).toBeVisible();
-  await expect(page.locator("#theme-btn")).toBeVisible();
+  await expect(page.locator("#theme-seg")).toBeVisible();
+  await expect(page.locator("#theme-btn")).toHaveCount(0);
   await expect(page.locator("#settings-open")).toBeVisible();
   await expect(page.locator("#help-privacy")).toBeVisible();
   await expect(page.locator("#app-version")).toBeVisible();
