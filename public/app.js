@@ -685,6 +685,7 @@ let suggestAbort = null;
 let activeSuggest = -1;
 let listLoading = false;
 let listReady = false;
+let guideHydrated = false;
 let watchTimer = 0;
 let deletingData = false;
 let unreadAlerts = 0;
@@ -1592,7 +1593,9 @@ function clearTripItems() {
   publishTripState();
   void pushAccountList();
   renderEstimate();
-  if (flowStep === "plan" || flowStep === "shop") showStep("add", "user");
+  if (document.body.dataset.tab === "account") {
+    renderEstimate();
+  } else if (flowStep === "plan" || flowStep === "shop") showStep("add", "user");
   else {
     if (flowStep === "plan") paintTrip();
     if (flowStep === "shop") renderShop();
@@ -9030,7 +9033,7 @@ document.addEventListener("click", (event) => {
 });
 $("menu-zip")?.addEventListener("click", () => openDrawer({ focus: "zip" }));
 $("menu-new-trip")?.addEventListener("click", () => {
-  closeDrawer();
+  closeDrawer({ keepTab: true });
   openClearTrip();
 });
 $("menu-settings")?.addEventListener("click", () => {
@@ -9398,7 +9401,7 @@ function closeDrawer(options = {}) {
   if (!drawer) return;
   const wasOpen = drawer.classList.contains("is-open");
   drawer.classList.remove("is-open");
-  if (document.body.dataset.tab === "account") document.body.dataset.tab = flowStep === "plan" ? "compare" : "shop";
+  if (!options.keepTab && document.body.dataset.tab === "account") document.body.dataset.tab = flowStep === "plan" ? "compare" : "shop";
   syncDrawerMode();
   if (wasOpen && options.restoreFocus !== false) {
     const accountTab = document.querySelector('#step-bar [data-tab="account"]');
@@ -11740,6 +11743,8 @@ async function bootApp() {
     if (resultCountEl) resultCountEl.textContent = "Saved on this device";
     listLoading = false;
     listReady = true;
+    guideHydrated = true;
+    guide?.sync?.();
     return;
   }
   try {
@@ -11773,6 +11778,8 @@ async function bootApp() {
   renderEstimate();
   saveList();
   await loadAccount();
+  guideHydrated = true;
+  guide?.sync?.();
   await loadBilling();
   await refreshAlerts();
   await loadPushStatus();
@@ -12245,6 +12252,7 @@ function guideView() {
     pricesLabel: pricesUpdatedLabel(pricedAt, Date.now()),
     unfound,
     search: unfound[0] ? unfoundSearchLinks(unfound[0]) : null,
+    hydrating: !guideHydrated,
   };
 }
 

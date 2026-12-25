@@ -81,6 +81,8 @@ export type GuideView = {
   pricesLabel?: string;
   unfound?: string[];
   search?: { name?: string; kroger?: StoreSearch; walmart?: StoreSearch } | null;
+  /** True until the saved list and account list have finished hydrating. */
+  hydrating?: boolean;
 };
 
 export type GuideInput = GuideView & {
@@ -462,6 +464,7 @@ export function typeFrames(line: string, _reduced?: boolean): string[] {
 export function decideGuide(input: GuideInput = {}): Prompt | null {
   const settings = input.settings ? parseGuideSettings(input.settings) : emptyGuideSettings();
   if (guideIsOff(settings)) return null;
+  if (input.hydrating) return null;
   const session = input.session || createGuideSession();
   const step = surface(input.step);
   const itemCount = Math.max(0, Math.floor(Number(input.itemCount) || 0));
@@ -577,8 +580,9 @@ export function decideGuide(input: GuideInput = {}): Prompt | null {
 export function applyGuideFrame(
   current: Prompt | null,
   next: Prompt | null,
-  options: { holding?: boolean; dialogOpen?: boolean; fieldFocused?: boolean } = {}
+  options: { holding?: boolean; dialogOpen?: boolean; fieldFocused?: boolean; hydrating?: boolean } = {}
 ): GuideFrame {
+  if (options.hydrating) return { prompt: current, defer: true, hidden: !current };
   if (options.holding) return { prompt: current, defer: true, hidden: false };
   if (options.dialogOpen || options.fieldFocused) return { prompt: null, defer: true, hidden: true };
   return { prompt: next, defer: false, hidden: !next };
@@ -592,6 +596,7 @@ export type PresentInput = {
   holding?: boolean;
   dialogOpen?: boolean;
   fieldFocused?: boolean;
+  hydrating?: boolean;
 };
 
 export type PresentResult = {
@@ -640,7 +645,7 @@ export function presentGuide(input: PresentInput = {}): PresentResult {
   const current = input.current || null;
   const packed = { ...view, settings, session };
   const decision = decideGuide(packed);
-  const frame = applyGuideFrame(current, decision, input);
+  const frame = applyGuideFrame(current, decision, { ...input, hydrating: Boolean(view.hydrating) });
   const onReview = surface(view.step) === "review";
   // The unmatched-item card belongs on Review. Leaving that tab takes it down.
   if (current?.moment === "review-next" && !onReview) {

@@ -1,5 +1,5 @@
 import { browseDepartment } from "./departments";
-import { familyFromQuery, isNonGroceryProduct, productMatchesFamily } from "./stapleFamilies";
+import { classifyProduct, familyFromQuery, isNonGroceryProduct, productMatchesFamily } from "./stapleFamilies";
 import type { BrowseFilters, BrowseProduct, BrowseSort, SizeClass } from "./types";
 
 export function sizeClassOf(product: BrowseProduct): SizeClass | "unknown" {
@@ -64,11 +64,11 @@ export function filterProducts(products: BrowseProduct[], filters: BrowseFilters
   const subcategory = filters.subcategory?.trim().toLowerCase();
   const store = filters.store?.trim().toLowerCase();
   const brand = filters.brand?.trim().toLowerCase();
-  const hideGeneralMerchandise = !departmentId || departmentId === "all";
+  const browsingOther = departmentId === "other";
 
   return products.filter((product) => {
     const aisle = browseDepartment(undefined, product.name, product.departmentId);
-    if (hideGeneralMerchandise && (aisle === "other" || isNonGroceryProduct(product))) {
+    if (!browsingOther && (aisle === "other" || isNonGroceryProduct(product))) {
       return false;
     }
     if (departmentId && departmentId !== "all" && aisle !== departmentId) {
@@ -116,6 +116,10 @@ export function filterProducts(products: BrowseProduct[], filters: BrowseFilters
     }
     return true;
   });
+}
+
+function emptyQueryStapleRank(product: BrowseProduct): number {
+  return classifyProduct(product) ? 1 : 0;
 }
 
 function relevance(product: BrowseProduct, tokens: string[]): number {
@@ -183,6 +187,10 @@ export function sortProducts<T extends BrowseProduct>(
         return delta;
       }
       if (tokens.length === 0) {
+        const staple = emptyQueryStapleRank(b) - emptyQueryStapleRank(a);
+        if (staple !== 0) {
+          return staple;
+        }
         const stocked = (b.offers?.length ?? 0) - (a.offers?.length ?? 0);
         if (stocked !== 0) {
           return stocked;

@@ -168,7 +168,7 @@ for (const size of sizes) {
     });
     await unlock(page);
     await page.locator('#step-bar [data-tab="account"]').tap();
-    await expect(page.locator("#app-version")).toHaveText(/v111 · [0-9a-f]{7}/i);
+    await expect(page.locator("#app-version")).toHaveText(/v112 · [0-9a-f]{7}/i);
     await page.evaluate(() => {
       const row = document.createElement("div");
       row.className = "choice-row";

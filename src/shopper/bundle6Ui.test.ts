@@ -12,10 +12,10 @@ const reviewCss = readFileSync(new URL("../../public/shopper/review.css", import
 const sw = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
 
 describe("bundle 6 loyalty estimate and before-tax gaps", () => {
-  it("bumps the shopper shell to v111", () => {
-    assert.equal(SHELL_CACHE, "v111");
-    assert.match(sw, /grocery-gitter-shell-v111/);
-    assert.match(html, /bundles\/app\.v111\.js/);
+  it("bumps the shopper shell to v112", () => {
+    assert.equal(SHELL_CACHE, "v112");
+    assert.match(sw, /grocery-gitter-shell-v112/);
+    assert.match(html, /bundles\/app\.v112\.js/);
     assert.match(html, /styles\.css\?v=shelf-3/);
     assert.match(html, /review\.css\?v=review-3/);
   });

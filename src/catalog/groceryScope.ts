@@ -132,6 +132,20 @@ export function isSodaMakerHardwareName(name: string): boolean {
   return !isSodaMakerConsumableName(text);
 }
 
+/** Commercial dishwashers and similar hardware stay out even when the title mentions detergent pumps. */
+export function isApplianceHardwareName(name: string): boolean {
+  const text = name.trim();
+  if (!text) return false;
+  if (/\b(?:dishwasher\s+(?:detergent|soap|pods?|pacs?|tablets?)|dish soap|rinse aid)\b/i.test(text) && !/\b(?:commercial|undercounter|glasswasher|\d{2,3}\s*-\s*\d{2,3}\s*v)\b/i.test(text)) {
+    return false;
+  }
+  return (
+    /\b(?:commercial|industrial)\b/i.test(text) && /\b(?:dishwashers?|glasswashers?)\b/i.test(text)
+  ) || /\b(?:undercounter|under-counter|glasswashers?)\b/i.test(text) || (
+    /\bdishwashers?\b/i.test(text) && /\b(?:\d{2,3}\s*-\s*\d{2,3}\s*v|built-?in booster|3-?phase)\b/i.test(text)
+  );
+}
+
 /** Durable-good titles. Checked only when the name is not a consumable above. */
 export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   { id: "appliance-delivery", test: /\bappliance delivery\b|\b(?:furniture|mattress|appliance)\s+delivery\b/i },
@@ -173,6 +187,16 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
     test: /\b(?:dog|cat|pet|puppy|kitten)\s+(?:beds?|crates?|kennels?|carriers?|gates?|trees?|perch(?:es)?|bowls?|fountains?|feeders?|hammocks?)\b|\b(?:scratch(?:ing)?\s+posts?|litter\s*box(?:es)?|drinkwell)\b|\b(?:dog|cat|pet)\s+food\s+(?:storage|containers?|bins?|scoops?|dispensers?)\b|\b(?:cage|bird|ferret|small animal)\s+(?:perch(?:es)?|hammocks?|beds?)\b|\bhammocks?\b/i,
   },
   { id: "toys", test: /\b(?:toys?|action figures?|stuffed animals?)\b/i },
+  {
+    id: "livestock-feed",
+    test: /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition|adm alliance nutrition)\b/i,
+  },
+  { id: "donation", test: /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b|\bzero hunger zero waste\b/i },
+  { id: "kitchenware", test: /\b(?:ulu bowl|bowl sets?|flying eagle|dinnerware sets?)\b/i },
+  {
+    id: "baby-machine",
+    test: /\b(?:formula pro|formula dispenser|bottle sterilizers?|baby food makers?|wipe warmers?)\b/i,
+  },
 ];
 
 const DRINKWARE_WORD = /\b(?:drinkware|tumblers?|travel mugs?|coffee mugs?|ceramic mugs?)\b/gi;
@@ -244,11 +268,18 @@ export function groceryScopeDenial(categories: string[] | undefined, name: strin
         rule.id === "drinkware" ||
         rule.id === "bedding" ||
         rule.id === "furniture" ||
-        rule.id === "gift-card"
+        rule.id === "gift-card" ||
+        rule.id === "livestock-feed" ||
+        rule.id === "donation" ||
+        rule.id === "kitchenware" ||
+        rule.id === "baby-machine"
       ) {
         if (rule.test.test(title) && !keepDespiteGearName(title, rule.id)) return rule.id;
       }
     }
+  }
+  if (title && isApplianceHardwareName(title)) {
+    return "appliances";
   }
   if (title && GROCERY_CONSUMABLE_NAME.test(title)) {
     return null;

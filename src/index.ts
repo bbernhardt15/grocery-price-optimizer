@@ -5,7 +5,7 @@ import { connectDatabase } from "./db";
 import { shouldRunIngestInWeb } from "./ingest/runtimeMode";
 import { startIngestScheduler } from "./ingest/scheduler";
 import { scrubString } from "./observability/scrub";
-import { captureServerException, flushSentry } from "./observability/sentry";
+import { attachHttpClientErrorHandler, captureServerException, flushSentry } from "./observability/sentry";
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -17,9 +17,10 @@ async function start(): Promise<void> {
     console.log(JSON.stringify({ type: "ingest", msg: "Web process is not running the catalog crawl" }));
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Grocery Gitter API listening on http://0.0.0.0:${PORT}`);
   });
+  attachHttpClientErrorHandler(server);
 }
 
 process.on("unhandledRejection", (reason) => {

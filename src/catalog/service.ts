@@ -32,6 +32,7 @@ import { spokenTranscriptAliases } from "../productSearchQuery";
 import { ingestConfig } from "../ingest/config";
 import { noteCatalogDemand } from "../ingest/demand";
 import { readRecordsByUpc, readStoredById, readStoredRecords } from "../ingest/readStore";
+import { readKrogerStore } from "../krogerLocationCache";
 import { upsertCatalogRecords } from "../ingest/upsert";
 import { isReleaseStore, restrictReleaseBanners, restrictReleaseCoverage, restrictReleaseProduct, restrictReleaseTile } from "./releaseStores";
 
@@ -165,7 +166,14 @@ function demoRecordsFor(scope: { departmentId?: string; query?: string }): RawCa
 }
 
 async function krogerLocation(zipCode?: string): Promise<string | undefined> {
-  if (!zipCode || !krogerApiConfigured()) {
+  if (!zipCode) {
+    return undefined;
+  }
+  const cached = await readKrogerStore(zipCode);
+  if (cached) {
+    return cached;
+  }
+  if (!krogerApiConfigured()) {
     return undefined;
   }
   try {
@@ -399,10 +407,12 @@ async function loadScope(
   });
 
   if (ingestConfig().dbFirst && mongoose.connection.readyState === 1) {
+    const locationId = await krogerLocation(zipCode);
     const stored = await readStoredRecords({
       ...(departmentId ? { departmentId } : {}),
       ...(query ? { query } : {}),
       ...(zipCode ? { zipCode } : {}),
+      ...(locationId ? { locationId } : {}),
       ...(scope.maxScan ? { maxScan: scope.maxScan } : {}),
     });
     if (stored.records.length > 0) {

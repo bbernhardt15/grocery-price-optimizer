@@ -409,6 +409,7 @@ export function mountGuide(deps = {}) {
         holding: holding > 0 || now < quietUntil,
         dialogOpen: dialogOpen(),
         fieldFocused: fieldFocused(),
+        hydrating: Boolean((deps.getState?.() || {}).hydrating),
       });
       if (!result.defer && holdVisiblePrompt(current, result.current, promptShownAt, now)) {
         if (win) win.setTimeout(() => sync(), Math.max(50, GUIDE_DWELL_MS - (now - promptShownAt)));

@@ -94,7 +94,7 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   const dairyFood =
     scope.departmentId === "dairy-eggs" ? { name: { $not: DAIRY_FALSE_FRIEND } } : {};
   return CatalogMaster.find({ ...department, ...visible, ...dairyFood })
-    .sort(scope.departmentId && scope.departmentId !== "all" ? { name: 1 } : { lastSeenAt: -1 })
+    .sort({ lastSeenAt: -1 })
     .limit(limit)
     .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc[]>();
@@ -200,12 +200,21 @@ export async function readStoredRecords(scope: {
   let krogerPool = krogerHere;
   const warnings: string[] = [];
   if (kroger.length > 0 && krogerHere.length === 0) {
-    const seedZip = ingestConfig().seedZips[0];
+    const seedZip = ingestConfig().seedZips[0] ?? "";
+    const nearbySeed = Boolean(zip && seedZip && zip.slice(0, 3) === seedZip.slice(0, 3));
     krogerPool = seedZip ? kroger.filter((offer) => offer.zip === seedZip) : kroger;
+    if (krogerPool.length === 0 && locationId) {
+      krogerPool = kroger.filter((offer) => offer.locationId === locationId);
+    }
     if (krogerPool.length === 0) {
       krogerPool = kroger.filter((offer) => offer.locationId === kroger[0]?.locationId);
     }
-    warnings.push(zip ? "Some Kroger prices aren't ready for your ZIP yet." : "Add a ZIP to see Kroger prices for your stores.");
+    const coveredNearby = Boolean(locationId) || nearbySeed;
+    if (!coveredNearby) {
+      warnings.push(zip ? "Some Kroger prices aren't ready for your ZIP yet." : "Add a ZIP to see Kroger prices for your stores.");
+    } else if (!zip) {
+      warnings.push("Add a ZIP to see Kroger prices for your stores.");
+    }
   }
   const other = offers.filter((offer) => offer.storeName.toLowerCase() !== "kroger");
   const chosen = [...other, ...krogerPool];

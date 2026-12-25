@@ -11,12 +11,8 @@
   letter-spacing: 0.04em;
 }
 body:has(#gitter-guide:not([hidden]))::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: var(--backdrop);
+  content: none;
   z-index: 70;
-  pointer-events: none;
 }
 /* The page card stays under the menu. The import sheet is a separate top-layer dialog. */
 #gitter-guide[data-moment="receipt"] {

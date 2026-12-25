@@ -1,5 +1,32 @@
 /* Phase 2 Shop: persistent search, aisle pills, 2-column tiles, variant sheet. */
 
+body[data-step="add"] .dept-scroller,
+body[data-step="add"] #dept-chips {
+  min-height: 48px;
+}
+body[data-step="add"] .browse-tools,
+body[data-step="add"] .toolbar {
+  min-height: 44px;
+}
+body[data-step="add"] #result-count {
+  min-height: 1.25em;
+}
+body[data-step="add"] #coverage-banner {
+  min-height: 2.5em;
+}
+body[data-step="add"] #coverage-banner:empty {
+  display: block;
+  visibility: hidden;
+  margin: 0 0 8px;
+}
+body[data-step="add"] #catalog-error {
+  min-height: 1.4em;
+}
+body[data-step="add"] #catalog-error[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
 body[data-step="add"] .topbar {
   background: #1f2937;
   color: #f9fafb;

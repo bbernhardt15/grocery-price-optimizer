@@ -1,9 +1,46 @@
+import type { Server } from "node:http";
 import * as Sentry from "@sentry/node";
 import type { ErrorEvent, EventHint } from "@sentry/node";
 import { readSentryDsn } from "./config";
 import { sentryPrivacyOptions } from "./privacyOptions";
 import { resolveRelease } from "./release";
 import { scrubBreadcrumb, scrubSentryEvent } from "./scrub";
+
+const CLIENT_SOCKET_CODES = new Set(["ECONNRESET", "ECONNABORTED", "EPIPE", "ERR_STREAM_PREMATURE_CLOSE"]);
+
+function errorCode(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : "";
+}
+
+function errorMessage(error: unknown, event?: ErrorEvent): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  const value = event?.exception?.values?.[0]?.value;
+  return typeof value === "string" ? value : "";
+}
+
+function errorStack(error: unknown, event?: ErrorEvent): string {
+  if (error instanceof Error && error.stack) return error.stack;
+  const frames = event?.exception?.values?.[0]?.stacktrace?.frames ?? [];
+  return frames.map((frame) => `${frame.filename ?? ""} ${frame.function ?? ""}`).join("\n");
+}
+
+/** Malformed or aborted client sockets are not server bugs. */
+export function isNoisyHttpClientError(error: unknown, event?: ErrorEvent): boolean {
+  const message = errorMessage(error, event);
+  const code = errorCode(error);
+  const stack = errorStack(error, event);
+  if (/parse error/i.test(message) || /\bHPE_[A-Z0-9_]+\b/.test(message) || /\bHPE_[A-Z0-9_]+\b/.test(code)) {
+    return true;
+  }
+  if (/request aborted/i.test(message)) return true;
+  if (!CLIENT_SOCKET_CODES.has(code) && !/\b(?:ECONNRESET|ECONNABORTED|request aborted)\b/i.test(message)) {
+    return false;
+  }
+  return /socketOnEnd|_http_server|clientError|HTTPParser/i.test(stack) || event?.transaction === "POST /";
+}
 
 let active = false;
 
@@ -26,7 +63,8 @@ export function initSentry(): void {
     release,
     environment,
     ...sentryPrivacyOptions(),
-    beforeSend(event: ErrorEvent, _hint: EventHint) {
+    beforeSend(event: ErrorEvent, hint: EventHint) {
+      if (isNoisyHttpClientError(hint.originalException, event)) return null;
       return scrubSentryEvent(event);
     },
     beforeBreadcrumb(breadcrumb) {
@@ -56,4 +94,18 @@ export function setupSentryExpress(app: { use: (middleware: unknown) => unknown 
   // handler would never run. Express was loaded after init on the server
   // entrypoint, so the SDK's own Express instrumentation still sees requests.
   app.use(Sentry.expressErrorHandler());
+}
+
+/** Answer truncated or malformed client sockets with 400 and keep them out of Sentry. */
+export function attachHttpClientErrorHandler(server: Server): void {
+  server.on("clientError", (error, socket) => {
+    if (!isNoisyHttpClientError(error)) {
+      captureServerException(error);
+    }
+    if (socket.writable) {
+      socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    socket.destroy();
+  });
 }

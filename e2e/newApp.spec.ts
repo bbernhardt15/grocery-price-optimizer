@@ -41,15 +41,23 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
   await onboard(page);
   await expect(page.locator("[data-product-row]").first()).toBeVisible();
   await expect(page.locator("img[src*='kroger.com'], img[src*='placeholder'], img[src*='walmart']")).toHaveCount(0);
+  const produceLoaded = page.waitForResponse(
+    (response) => response.url().includes("/api/catalog/browse") && response.url().includes("department=produce") && response.ok()
+  );
   await page.getByRole("button", { name: "Produce" }).click();
-  await expect(page.locator("[data-product-row]").first()).toBeVisible();
-
-  await page.locator("[data-product-row]").first().getByRole("button", { name: /^Add / }).click();
+  await produceLoaded;
+  await expect(page.getByRole("button", { name: "Produce" })).toHaveAttribute("aria-pressed", "true");
+  const shopItem = page.locator("[data-shop-rows] [data-product-row]").first();
+  await expect(shopItem).toBeVisible();
+  const shopItemName = (await shopItem.locator(".row-name").innerText()).trim();
+  await shopItem.getByRole("button", { name: /^Add / }).click();
   await page.locator(".tabbar").getByRole("button", { name: /List/ }).click();
-  await expect(page.locator("[data-screen=list]")).toBeVisible();
-  await page.getByLabel("Quick add an item").fill("Bananas");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Bananas")).toBeVisible();
+  const list = page.locator("[data-screen=list]");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("heading", { name: shopItemName, exact: true })).toBeVisible();
+  await list.getByLabel("Quick add an item").fill("Rolled oats");
+  await list.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(list.getByRole("heading", { name: "Rolled oats", exact: true })).toBeVisible();
 
   await page.locator(".tabbar").getByRole("button", { name: "Compare" }).click();
   await expect(page.locator("[data-screen=compare]")).toBeVisible();
@@ -58,7 +66,7 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
 
   await page.locator(".tabbar").getByRole("button", { name: "Account" }).click();
   await expect(page.locator("#app-version")).toBeVisible();
-  await expect(page.locator("#app-version")).toHaveText(/v111/);
+  await expect(page.locator("#app-version")).toHaveText(/v112 · [0-9a-f]{7}/i);
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-resolved", "dark");
   await page.getByRole("button", { name: "Start a new trip" }).click();
