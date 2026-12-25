@@ -2034,7 +2034,8 @@ function paintKrogerConnected(connected) {
   const connectBtn = $("account-kroger-connect");
   if (connectBtn) {
     connectBtn.hidden = on;
-    connectBtn.textContent = `Connect ${banner}`;
+    const label = connectBtn.querySelector("span:last-child");
+    if (label) label.textContent = `Connect ${banner}`;
   }
 }
 

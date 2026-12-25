@@ -588,8 +588,10 @@ test("coming back from a store opens the return sheet", async ({ page }) => {
     };
   });
   expect(result.open, JSON.stringify(result)).toBe(true);
-  expect(result.title).toBe("Did your Walmart cart look right?");
-  expect(result.still).toContain("Walmart does not report the cart back");
+  expect(result.title).toBe("Did you finish clipping?");
+  expect(result.still).toContain("Clipping stays on Walmart.");
+  expect(result.still).toContain("Still shopping");
+  expect(result.still).toContain("I finished");
 });
 
 async function bringGuideControlIntoReach(page: Page, selector: string) {
