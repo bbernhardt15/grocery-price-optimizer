@@ -170,6 +170,7 @@ export function isNonGroceryKrogerChain(chain: unknown, name?: unknown): boolean
 }
 
 export function isGroceryKrogerLocation(row: {
+  locationId?: unknown;
   chain?: unknown;
   name?: unknown;
   departments?: Array<{ id?: unknown; name?: unknown }> | null;
