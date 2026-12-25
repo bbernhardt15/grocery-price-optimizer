@@ -36,11 +36,21 @@ body[data-step="add"] .brand-mark {
   white-space: nowrap;
 }
 
+body[data-step="add"] #brand-home {
+  flex: none;
+  min-width: 44px;
+}
+
 body[data-step="add"] #shop-zip-pill {
   display: inline-flex;
+  min-width: 0;
+  max-width: min(52vw, 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body[data-step="add"] #add-items {
+  flex: none;
   min-height: 36px;
   padding: 0 10px;
 }
