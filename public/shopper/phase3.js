@@ -119,15 +119,22 @@ export function compareHeroHtml({
   const savesMoney = Number.isFinite(save) && save > 0.009;
   const store = String(singleName || "One store").trim() || "One store";
   const compareLine = compareLineHtml(splitTotal, singleTotal, store);
-  const callout = savedCopy ? `<p class="savings-callout" role="status">${escapeHtml(savedCopy)}</p>` : "";
   const chosenSingle = mode === "single";
+  let calloutText = "";
+  if (chosenSingle && savesMoney) {
+    calloutText = `Switch to split to save ${money(save)}`;
+  } else if (chosenSingle) {
+    calloutText = "One store already matches the split total.";
+  } else if (savedCopy && !/^You saved /.test(savedCopy) && !/^Save \$/.test(savedCopy)) {
+    calloutText = savedCopy;
+  }
+  const callout = calloutText ? `<p class="savings-callout" role="status">${escapeHtml(calloutText)}</p>` : "";
 
   if (chosenSingle && savesMoney) {
     const totalBit = money(singleTotal);
     return `<section class="compare-hero compare-hero-calm" data-compare-hero="single-choice">
       <p class="compare-hero-kicker">1 store only</p>
       <h2>Single-store total at ${escapeHtml(store)}${totalBit ? `: ${escapeHtml(totalBit)}` : ""}</h2>
-      <p class="muted">Splitting stores saves ${escapeHtml(money(save))}</p>
       ${compareLine}
       ${callout}
     </section>`;
@@ -139,7 +146,6 @@ export function compareHeroHtml({
       <h2>Save ${escapeHtml(money(save))} by splitting stores</h2>
       <p class="muted">Each item goes to the cheaper nearby store.</p>
       ${compareLine}
-      ${callout}
     </section>`;
   }
 

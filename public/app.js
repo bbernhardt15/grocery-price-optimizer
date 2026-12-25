@@ -827,6 +827,11 @@ function paintBannerChrome() {
   }
   const title = $("kroger-card-title");
   if (title && /connected/i.test(title.textContent || "")) title.textContent = `${name} connected`;
+  document.querySelectorAll("[data-coupon-callout]").forEach((node) => {
+    const store = node.getAttribute("data-coupon-callout") || "Kroger";
+    node.outerHTML = cartCouponCallout(store, couponPageFor(store), displayStoreName(store));
+  });
+  paintKrogerConnected(krogerConnectedNow());
   paintZipPill();
   paintBannerNames();
   paintStorePicker();
@@ -2014,12 +2019,22 @@ function paintKrogerConnected(connected) {
   const ready = $("settings-kroger-ready");
   const settingsSend = $("settings-kroger-send");
   if (ready && settingsSend && !ready.querySelector("[data-coupon-callout]")) {
-    settingsSend.insertAdjacentHTML("beforebegin", cartCouponCallout("Kroger", couponPageFor("Kroger")));
+    settingsSend.insertAdjacentHTML("beforebegin", cartCouponCallout("Kroger", couponPageFor("Kroger"), krogerBannerName()));
   }
+  const banner = krogerBannerName();
+  const status = $("account-kroger-status");
   if (on) {
-    if (line) line.textContent = "Kroger connected";
+    if (line) line.textContent = `${banner} connected`;
     if (connect) connect.hidden = true;
     if (ready) ready.hidden = false;
+    if (status) status.textContent = `${banner} is signed in on this phone.`;
+  } else if (status) {
+    status.textContent = `${banner} sign-in is optional. Connect when you want cart handoff.`;
+  }
+  const connectBtn = $("account-kroger-connect");
+  if (connectBtn) {
+    connectBtn.hidden = on;
+    connectBtn.textContent = `Connect ${banner}`;
   }
 }
 
@@ -5268,7 +5283,7 @@ function reviewStoreArticle(store, couponSummary, coupons) {
   const total = Number.isFinite(Number(store.subtotal)) ? priceFigure(store.subtotal) : "";
   const storeSummary = (couponSummary.byStore || []).find((row) => row.storeName === store.storeName);
   const page = store.handoff?.coupon?.url ? store.handoff.coupon : couponPageFor(store.storeName);
-  const callout = cartCouponCallout(store.storeName, page);
+  const callout = cartCouponCallout(store.storeName, page, displayStoreName(store.storeName));
   const couponsHtml = storeCouponMarkup(store, {
     page,
     rows: storeSummary?.rows || [],
@@ -5734,14 +5749,6 @@ function paintTrip() {
       ...line,
       label: String(line.label || "").replace(/\bKroger\b/g, displayStoreName("Kroger")),
     }));
-  } else if (card.lines?.length) {
-    card.lines = card.lines.filter((line) => line.label !== "This plan" || !/^\$0\.00$/.test(String(line.value || "")));
-  }
-  if (card.lines?.length) {
-    card.lines = card.lines.map((line) => ({
-      ...line,
-      label: String(line.label || "").replace(/\bKroger\b/g, displayStoreName("Kroger")),
-    }));
   }
   const checksOpen = !savingsClaimAllowed(lastOptimize);
   if (checksOpen) {
@@ -5891,7 +5898,7 @@ function paintTrip() {
       singleName,
       splitTotal,
       singleTotal,
-      savedCopy: /^You saved /.test(card.saved || "") ? card.saved : "",
+      savedCopy: mode === "single" ? "" : /^You saved /.test(card.saved || "") ? card.saved : "",
     })}
     ${walmartBannerNow()}
     <div data-review-shell data-signature="${escapeHtml(plans?.signature || "")}" data-total="${escapeHtml(String(figures.total))}">
@@ -7001,6 +7008,10 @@ function applyTheme(theme) {
   const themeLabel = $("theme-label");
   if (themeLabel) themeLabel.textContent = themeShortLabel(choice);
   $("theme-btn")?.setAttribute("aria-label", themeButtonLabel(choice, systemDark));
+  document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+    const on = button.getAttribute("data-theme-choice") === choice;
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   void syncSystemBars(dark);
 }
 
@@ -9090,6 +9101,8 @@ allowSubsEl.addEventListener("change", () => {
   const top = listPanel?.scrollTop || 0;
   const y = window.scrollY || 0;
   localStorage.setItem(SUBS_KEY, allowSubsEl.checked ? "1" : "0");
+  const accountSubs = $("account-allow-subs");
+  if (accountSubs instanceof HTMLInputElement) accountSubs.checked = allowSubsEl.checked;
   renderEstimate();
   if (listPanel) listPanel.scrollTop = top;
   window.scrollTo(0, y);
@@ -9163,6 +9176,30 @@ $("app-drawer")?.addEventListener("change", (event) => {
 });
 $("theme-btn").addEventListener("click", () => {
   applyTheme(nextTheme(document.documentElement.dataset.theme || "system"));
+});
+$("theme-seg")?.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-theme-choice]") : null;
+  if (!(button instanceof HTMLElement)) return;
+  applyTheme(button.getAttribute("data-theme-choice") || "system");
+});
+$("account-zip-jump")?.addEventListener("click", () => {
+  $("zip")?.focus();
+});
+$("account-kroger-connect")?.addEventListener("click", () => {
+  $("settings-kroger-connect")?.click();
+});
+$("account-open-list")?.addEventListener("click", () => {
+  document.querySelector('#step-bar [data-tab="list"]')?.click();
+});
+$("account-share-list")?.addEventListener("click", () => {
+  document.querySelector('#step-bar [data-tab="list"]')?.click();
+  window.setTimeout(() => $("share-btn")?.focus(), 50);
+});
+$("account-allow-subs")?.addEventListener("change", () => {
+  const box = $("account-allow-subs");
+  if (!(box instanceof HTMLInputElement) || !allowSubsEl) return;
+  allowSubsEl.checked = box.checked;
+  allowSubsEl.dispatchEvent(new Event("change"));
 });
 
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -9863,12 +9900,15 @@ function paywallError(text) {
 function paintPlan() {
   const status = $("plan-status");
   if (!status || !billingStatus) return;
+  const accountPlan = $("account-plan-status");
   if (!billingStatus.enforced) {
     status.textContent = "Subscriptions are not turned on yet, so every feature stays available.";
+    if (accountPlan) accountPlan.textContent = status.textContent;
     return;
   }
   if (billingStatus.pro) {
     status.textContent = "Grocery Gitter Pro is active on this account.";
+    if (accountPlan) accountPlan.textContent = status.textContent;
     return;
   }
   const split = billingStatus.limits?.multiStore !== false;
@@ -9877,6 +9917,7 @@ function paintPlan() {
     split && carts
       ? "The multi-store split, cart handoffs, and one shared list are free. Coupon links stay free. Pro adds price alerts, unlimited shared lists, and typing in a coupon you already have."
       : "One store and one shared list are free. Coupon links stay free. Pro adds the multi-store split, price alerts, unlimited shared lists, cart handoffs, and typing in a coupon you already have.";
+  if (accountPlan) accountPlan.textContent = status.textContent;
 }
 
 function paintPaywall() {
@@ -10519,7 +10560,10 @@ function paintPlanBar() {
   const shopTotal = $("shop-total");
   const shopDone = $("shop-done");
   if (shopCount) shopCount.textContent = copy.countLabel;
-  if (shopTotal) shopTotal.textContent = about ? `${about} · before tax` : "";
+  if (shopTotal) {
+    const figure = copy.totalLabel || "";
+    shopTotal.textContent = figure ? (priced ? figure : `est. ${figure}`) : "";
+  }
   if (shopDone) shopDone.disabled = !copy.enabled;
   const visible = document.body.dataset.step || flowStep;
   document.body.dataset.chrome = bottomChrome(visible);
@@ -11680,6 +11724,8 @@ async function bootApp() {
   if (savedArea) showZipStatus(savedArea, "error");
   syncDrawerMode();
   allowSubsEl.checked = localStorage.getItem(SUBS_KEY) === "1";
+  const accountSubs = $("account-allow-subs");
+  if (accountSubs instanceof HTMLInputElement) accountSubs.checked = allowSubsEl.checked;
   if (listAlertsEl) listAlertsEl.checked = localStorage.getItem(ALERTS_KEY) === "1";
   const nameEl = $("display-name");
   if (nameEl) nameEl.value = localStorage.getItem(NAME_KEY) || "";

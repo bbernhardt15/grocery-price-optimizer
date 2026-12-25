@@ -120,6 +120,9 @@ test("onboarding, prices, review, in-store, share, and import", async ({ page })
   const panelBefore = await page.locator("#list-panel").boundingBox();
   const panelScroll = await page.locator("#list-panel").evaluate((el) => el.scrollTop);
   const pageScroll = await page.evaluate(() => window.scrollY);
+  await page.locator("#list-trip-extras").evaluate((node) => {
+    (node as HTMLDetailsElement).open = true;
+  });
   await page.locator("#allow-subs").evaluate((el) => (el as HTMLInputElement).click());
   const panelAfter = await page.locator("#list-panel").boundingBox();
   expect(Math.abs((panelAfter?.y || 0) - (panelBefore?.y || 0))).toBeLessThan(2);

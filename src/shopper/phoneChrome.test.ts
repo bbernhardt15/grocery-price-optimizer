@@ -327,6 +327,7 @@ describe("phone taps after Kroger", { timeout: 60_000 }, () => {
 
         await page.click('#step-bar [data-tab="account"]');
         await page.waitForSelector("#app-drawer.is-open");
+        await page.$eval("#refresh-prices", (el) => el.scrollIntoView({ block: "center" }));
         await page.waitForFunction(
           new Function(`
             const el = document.getElementById("refresh-prices");

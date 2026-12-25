@@ -72,7 +72,7 @@ describe("Phase 3 List, Compare, handoff, and In-Store", () => {
         splitTotal: 15.32,
         singleTotal: 16.99,
       }),
-      /Splitting stores saves \$1\.67/
+      /Switch to split to save \$1\.67/
     );
     assert.doesNotMatch(
       compareHeroHtml({
@@ -92,6 +92,30 @@ describe("Phase 3 List, Compare, handoff, and In-Store", () => {
     assert.match(
       compareHeroHtml({ mode: "spread", splitWins: true, savings: 1.67, singleName: "Walmart", splitTotal: 15.32, singleTotal: 16.99 }),
       /Split \$15\.32 vs\. everything at Walmart \$16\.99/
+    );
+    assert.doesNotMatch(
+      compareHeroHtml({
+        mode: "single",
+        splitWins: true,
+        savings: 1.67,
+        singleName: "Walmart",
+        splitTotal: 15.32,
+        singleTotal: 16.99,
+        savedCopy: "You saved $1.67 using Grocery Gitter",
+      }),
+      /You saved \$1\.67 using Grocery Gitter/
+    );
+    assert.doesNotMatch(
+      compareHeroHtml({
+        mode: "spread",
+        splitWins: true,
+        savings: 1.67,
+        singleName: "Walmart",
+        splitTotal: 15.32,
+        singleTotal: 16.99,
+        savedCopy: "You saved $1.67 using Grocery Gitter",
+      }),
+      /You saved \$1\.67 using Grocery Gitter/
     );
     const card = handoffStatusHtml({
       kind: "kroger-ready",

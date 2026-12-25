@@ -193,7 +193,7 @@ for (const size of [
     });
     await unlock(page);
     await page.locator('[data-flow="plan"]').click();
-    await expect(page.locator(".savings-callout")).toContainText("You saved");
+    await expect(page.locator(".compare-hero")).toContainText(/Save \$|already cheapest|Switch to split/);
     await expect(page.locator("#trip")).not.toContainText("this total is not savings");
   });
 
@@ -278,7 +278,7 @@ for (const size of [
     await unlock(page);
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await expect(page.locator("#usuals-count")).toHaveText("1");
-    await expect(page.locator("#app-version")).toContainText("v110");
+    await expect(page.locator("#app-version")).toContainText("v111");
     await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toBeVisible();
   });
@@ -460,7 +460,7 @@ for (const size of [
     await unlock(page);
     const started = Date.now();
     await page.locator("[data-flow='plan']").click();
-    await expect(page.locator(".savings-callout")).toContainText("You saved", { timeout: 8000 });
+    await expect(page.locator(".compare-hero")).toContainText(/Save \$|already cheapest|Switch to split/, { timeout: 8000 });
     expect(Date.now() - started).toBeLessThan(8000);
     await expect(page.locator("#trip")).toContainText(/not in this savings|Walmart/i);
   });
@@ -624,7 +624,7 @@ for (const size of [
     });
     await unlock(page);
     await page.locator('#step-bar [data-tab="account"]').click();
-    await expect(page.locator("#app-version")).toHaveText(/^v110 · [0-9a-f]{7}$/i);
+    await expect(page.locator("#app-version")).toHaveText(/^v111 · [0-9a-f]{7}$/i);
   });
 
   test(`the receipt cart moves as reading progresses at ${size.width}x${size.height}`, async ({ page }) => {

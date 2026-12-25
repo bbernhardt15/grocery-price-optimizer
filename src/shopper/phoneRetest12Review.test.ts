@@ -74,8 +74,8 @@ function streamed(total: number) {
 
 describe("twelfth phone test, Review and In-store", () => {
   it("bumps the shell cache to v92", () => {
-    assert.equal(SHELL_CACHE, "v110");
-    assert.match(sw, /grocery-gitter-shell-v110/);
+    assert.equal(SHELL_CACHE, "v111");
+    assert.match(sw, /grocery-gitter-shell-v111/);
   });
 
   it("ends a cold review with a retry instead of an endless checking shell", () => {
@@ -298,6 +298,12 @@ describe("twelfth phone test, Review and In-store", () => {
     assert.match(walmart, /https:\/\/www\.walmart\.com\/walmartcash/);
     assert.match(walmart, /not by Grocery Gitter/);
     assert.equal(cartCouponCallout("Aldi"), "");
+    const ralphs = cartCouponCallout("Kroger", null, "Ralphs");
+    assert.match(ralphs, /Clip your Ralphs coupons first so they apply to your cart/);
+    assert.match(ralphs, /Ralphs digital coupons/);
+    assert.match(ralphs, /https:\/\/www\.ralphs\.com\/savings\/cl\/coupons\//);
+    assert.doesNotMatch(ralphs, /javascript:/);
+    assert.equal(cartCouponCallout("Kroger", { url: "javascript:alert(1)", label: "Bad" }, "Ralphs").includes("javascript:"), false);
     const card = reviewStoreCardHtml({
       name: "Kroger",
       countLabel: "20 items",
