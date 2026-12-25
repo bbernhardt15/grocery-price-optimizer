@@ -103,14 +103,16 @@ export function stripPromoTote(name: string): string {
 
 /** Shelf shout-outs such as "BIG DEAL!" are not part of the product name. */
 export function stripPromoTags(name: string): string {
-  return stripPromoTote(name)
+  // Stored Mongo brands sometimes keep JSON escapes: Double \"Q\" or Double \\"Q\\".
+  const unescaped = stripPromoTote(name).replace(/\\+(["'“”‘’])/g, "$1");
+  return unescaped
     .replace(/\s*[–—-]\s*big deal!+/gi, " ")
     .replace(/\bbig deal!+/gi, " ")
     .replace(/^[\s"'“”‘’]+/, "")
     .replace(/[\s"'“”‘’]+$/, "")
-    // Brand-edge leftovers such as JIFFY" or "JIFFY. Inch marks like 6" stay.
-    .replace(/\b([A-Za-z][A-Za-z0-9.'’-]*)["“”](?=\s|$)/g, "$1")
-    .replace(/(^|\s)["“”]([A-Za-z][A-Za-z0-9.'’-]*)\b/g, "$1$2")
+    // Brand-edge leftovers such as JIFFY", "JIFFY, or Double "Q". Inch marks like 6" stay.
+    .replace(/(^|[\s([{])["“”'‘’]+(?=[A-Za-z0-9])/g, "$1")
+    .replace(/([A-Za-z][A-Za-z0-9.'’-]*)["“”'‘’]+(?=$|[\s)\]},.;:!?])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 }

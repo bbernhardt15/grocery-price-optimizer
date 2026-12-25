@@ -33,7 +33,7 @@ const chrome = chromeExecutable();
 
 describe("twelfth phone test — onboarding and receipt import", () => {
   it("bumps the shell cache to v92", () => {
-    assert.equal(SHELL_CACHE, "v116");
+    assert.equal(SHELL_CACHE, "v117");
     assert.match(sw, new RegExp(`grocery-gitter-shell-${SHELL_CACHE}`));
   });
 

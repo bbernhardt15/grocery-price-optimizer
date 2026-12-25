@@ -20,6 +20,25 @@ const BROWSE_PAGE_FRESH_MS = 5 * 60_000;
 const BROWSE_PAGE_STALE_MS = 20 * 60_000;
 const browsePageCache = new Map<string, { freshUntil: number; staleUntil: number; body: unknown; inflight?: Promise<unknown> }>();
 
+export function resetBrowsePageCache(): void {
+  browsePageCache.clear();
+}
+
+function browsePageHasLiveRows(body: unknown): boolean {
+  if (!body || typeof body !== "object") return false;
+  const page = body as { items?: unknown[]; total?: number };
+  return Array.isArray(page.items) && page.items.length > 0;
+}
+
+function shouldCacheBrowsePage(body: unknown): boolean {
+  if (!body || typeof body !== "object") return false;
+  const page = body as { items?: unknown[]; total?: number };
+  const items = Array.isArray(page.items) ? page.items.length : 0;
+  const total = Number(page.total ?? 0);
+  if (items === 0 && total > 0) return false;
+  return true;
+}
+
 function sendBrowseJson(req: Request, res: Response, body: unknown, status = 200): void {
   if (clientGone(req, res)) return;
   try {
@@ -297,23 +316,27 @@ router.get("/catalog/browse", async (req, res) => {
     if (previous?.catalogSource === "database" && nextSource === "demo") {
       return previous;
     }
-    browsePageCache.set(cacheKey, {
-      freshUntil: Date.now() + BROWSE_PAGE_FRESH_MS,
-      staleUntil: Date.now() + BROWSE_PAGE_STALE_MS,
-      body,
-    });
+    if (shouldCacheBrowsePage(body)) {
+      browsePageCache.set(cacheKey, {
+        freshUntil: Date.now() + BROWSE_PAGE_FRESH_MS,
+        staleUntil: Date.now() + BROWSE_PAGE_STALE_MS,
+        body,
+      });
+    } else {
+      browsePageCache.delete(cacheKey);
+    }
     if (browsePageCache.size > 200) {
       const oldest = browsePageCache.keys().next().value;
       if (oldest) browsePageCache.delete(oldest);
     }
     return body;
   };
-  if (cachedPage && cachedPage.freshUntil > now) {
+  if (cachedPage && cachedPage.freshUntil > now && (browsePageHasLiveRows(cachedPage.body) || shouldCacheBrowsePage(cachedPage.body))) {
     res.setHeader("Cache-Control", "private, max-age=30");
     sendBrowseJson(req, res, cachedPage.body);
     return;
   }
-  if (cachedPage && cachedPage.staleUntil > now) {
+  if (cachedPage && cachedPage.staleUntil > now && (browsePageHasLiveRows(cachedPage.body) || shouldCacheBrowsePage(cachedPage.body))) {
     if (!cachedPage.inflight) {
       cachedPage.inflight = refreshPage()
         .catch(() => cachedPage.body)

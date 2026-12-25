@@ -1257,6 +1257,12 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
     return { mapped: departmentFromName("pantry", "cooking-sauce", "Condiments"), blockHealth: true };
   }
   if (
+    /\b(?:chunky|canned|condensed)\s+soups?\b/i.test(text) ||
+    (/\bcampbell'?s\b/i.test(text) && /\bsoups?\b/i.test(text))
+  ) {
+    return { mapped: departmentFromName("pantry", "canned-soup", "Canned"), blockHealth: true };
+  }
+  if (
     (/\bpurina\b/i.test(text) && /\b(?:dog|cat|puppy|kitten|treats?|foods?|chow)\b/i.test(text)) ||
     /\b(?:cat|kitten)\s+treats?\b/i.test(text) ||
     /\bbeyond\s+eggs\b/i.test(text) ||

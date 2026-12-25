@@ -369,6 +369,19 @@ const SHELVES: Shelf[] = [
     ],
   },
   {
+    name: "Double Q Wild Caught Alaskan Pink Salmon",
+    brand: 'Double \\"Q\\"',
+    upc: "0099992000413",
+    departmentId: "meat-seafood",
+    subcategory: "Seafood",
+    size: "14.75 oz",
+    offers: [
+      { store: "Walmart", price: 9.94 },
+      { store: "Kroger", price: 10.99 },
+      { store: "Target", price: 11.49 },
+    ],
+  },
+  {
     name: "White Sandwich Bread",
     brand: "Nature's Own",
     upc: "0099993000016",

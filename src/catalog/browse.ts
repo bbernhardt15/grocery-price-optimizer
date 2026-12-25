@@ -123,41 +123,87 @@ export function filterProducts(products: BrowseProduct[], filters: BrowseFilters
   });
 }
 
+const STAPLE_AISLES = new Set(["dairy-eggs", "produce", "meat-seafood", "bakery"]);
 const EVERYDAY_STAPLE =
-  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d)\s+)?milk\b|\bbananas\b|\b(?:large |grade a )?eggs\b|\bchicken breasts?\b|\b(?:sandwich |white |wheat )?bread\b|\b(?:cheddar |shredded |sliced )?cheese\b|\b(?:salted |unsalted )?butter\b|\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i;
+  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d|reduced fat)\s+)?milk\b|\bbananas\b|\b(?:large |grade a )?eggs\b|\bchicken breasts?\b|\b(?:sandwich |white |wheat )?bread\b|\bcheddar(?:\s+cheese)?\b|\b(?:salted |unsalted )?butter\b|\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i;
 const EVERYDAY_FALSE_FRIEND =
-  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|banana bread|banana chips?|banana muffin|muffin mix|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|chicken of the sea|cat food|dog food|pet treat|cat treats?|chicken feed|scratch feed|waterer|scooper|apple juice|applesauce|apple sauce|fried chicken|chicken wings?|banana boat|sunscreen|spf|lotion|dipping chocolate|purina|beyond eggs|ready rice|smoothie|protein shake|crunchy banana|bare fruit)\b/i;
+  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|banana milk|flavou?red milk|dry milk|powder(?:ed)? milk|milk powder|non[- ]dairy|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|sliced cheese|shredded(?: cheese)?|cream cheese|american cheese|mexican blend|ghee|yogurt starter|deodorant|beauty|lotion|frozen dessert|banana bread|banana chips?|banana muffin|muffin mix|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|chicken of the sea|cat food|dog food|pet treat|cat treats?|chicken feed|scratch feed|waterer|scooper|apple juice|applesauce|apple sauce|fried chicken|chicken wings?|banana boat|sunscreen|spf|dipping chocolate|purina|beyond eggs|ready rice|smoothie|protein shake|crunchy banana|bare fruit|contains milk)\b/i;
 const BULK_BUNDLE =
   /\b(?:bundle of|case of|multi[-\s]?packs?|value pack of)\b|\b(?:[2-9]\d|\d{3,})\s*(?:ct|count|pk|pack)\b/i;
 const STAPLE_LEAD: Array<{ test: RegExp; order: number }> = [
-  { test: /\b2%\s+milk\b/i, order: 0 },
+  { test: /\b2%\s+(?:reduced fat\s+)?milk\b/i, order: 0 },
   { test: /\bwhole\s+milk\b/i, order: 1 },
   { test: /\bbananas\b/i, order: 2 },
   { test: /\b(?:large |grade a )?eggs\b/i, order: 3 },
   { test: /\bchicken breasts?\b/i, order: 4 },
   { test: /\b(?:sandwich |white |wheat )?bread\b/i, order: 5 },
   { test: /\b(?:salted |unsalted )?butter\b/i, order: 6 },
-  { test: /\b(?:cheddar |shredded |sliced )?cheese\b/i, order: 7 },
+  { test: /\bcheddar(?:\s+cheese)?\b/i, order: 7 },
   { test: /\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i, order: 8 },
-  { test: /\bmilk\b/i, order: 1 },
+  { test: /\b(?:1%|skim|fat[- ]free|vitamin d|reduced fat)\s+milk\b|\bmilk\b/i, order: 9 },
 ];
 
 function stapleText(product: Pick<BrowseProduct, "name" | "brand"> & { catalogName?: string; familyName?: string }): string {
   return `${product.name} ${product.catalogName ?? ""} ${product.familyName ?? ""} ${product.brand}`;
 }
 
+function stapleAisle(product: Pick<BrowseProduct, "name" | "departmentId">): string {
+  const stored = (product.departmentId || "").trim().toLowerCase();
+  if (stored && stored !== "other") return stored;
+  return browseDepartment(undefined, product.name, product.departmentId);
+}
+
 export function isEverydayStapleProduct(
   product: Pick<BrowseProduct, "name" | "brand" | "departmentId"> & { catalogName?: string; familyName?: string }
 ): boolean {
-  const aisle = browseDepartment(undefined, product.name, product.departmentId);
-  if (aisle === "pet" || aisle === "other" || aisle === "household" || aisle === "personal-care") return false;
+  const aisle = stapleAisle(product);
+  if (!STAPLE_AISLES.has(aisle)) return false;
   const text = stapleText(product);
-  return EVERYDAY_STAPLE.test(text) && !EVERYDAY_FALSE_FRIEND.test(text);
+  if (!EVERYDAY_STAPLE.test(text) || EVERYDAY_FALSE_FRIEND.test(text)) return false;
+  if (/\bmilk\b/i.test(text) && aisle !== "dairy-eggs") return false;
+  if (/\bmilk\b/i.test(text) && /\b(?:cheese|yogurt|chocolate|candy|cookie|cracker|powder|ghee|starter)\b/i.test(text)) {
+    return false;
+  }
+  return true;
 }
 
-function stapleLeadOrder(product: BrowseProduct & { catalogName?: string; familyName?: string }): number {
-  const text = stapleText(product);
-  return STAPLE_LEAD.find((entry) => entry.test.test(text))?.order ?? (/\bmilk\b/i.test(text) ? 1 : 50);
+function stapleLeadOrder(product: Pick<BrowseProduct, "name"> & { catalogName?: string; familyName?: string }): number {
+  const text = `${product.catalogName ?? ""} ${product.name} ${product.familyName ?? ""}`;
+  return STAPLE_LEAD.find((entry) => entry.test.test(text))?.order ?? 50;
+}
+
+function interleaveEverydayStaples<T extends BrowseProduct>(products: T[]): T[] {
+  const buckets: T[][] = Array.from({ length: 10 }, () => []);
+  const staples: T[] = [];
+  const rest: T[] = [];
+  for (const product of products) {
+    if (!isEverydayStapleProduct(product) || isBulkBrowseItem(product)) {
+      rest.push(product);
+      continue;
+    }
+    staples.push(product);
+    const order = stapleLeadOrder(product);
+    if (order >= 0 && order < buckets.length) buckets[order]!.push(product);
+  }
+  const lead: T[] = [];
+  const seen = new Set<string>();
+  let placed = true;
+  while (placed) {
+    placed = false;
+    for (const bucket of buckets) {
+      const next = bucket.shift();
+      if (!next || seen.has(next.id)) continue;
+      seen.add(next.id);
+      lead.push(next);
+      placed = true;
+    }
+  }
+  for (const product of staples) {
+    if (seen.has(product.id)) continue;
+    seen.add(product.id);
+    lead.push(product);
+  }
+  return [...lead, ...rest.filter((product) => !seen.has(product.id))];
 }
 
 function isBulkBrowseItem(product: BrowseProduct): boolean {
@@ -259,6 +305,9 @@ export function sortProducts<T extends BrowseProduct>(
     }
     return shelfPrice(a, store) - shelfPrice(b, store) || a.name.localeCompare(b.name);
   });
+  if (sort === "relevance" && tokens.length === 0) {
+    return interleaveEverydayStaples(copy);
+  }
   return copy;
 }
 

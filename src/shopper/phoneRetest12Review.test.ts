@@ -74,8 +74,8 @@ function streamed(total: number) {
 
 describe("twelfth phone test, Review and In-store", () => {
   it("bumps the shell cache to v92", () => {
-    assert.equal(SHELL_CACHE, "v116");
-    assert.match(sw, /grocery-gitter-shell-v116/);
+    assert.equal(SHELL_CACHE, "v117");
+    assert.match(sw, /grocery-gitter-shell-v117/);
   });
 
   it("ends a cold review with a retry instead of an endless checking shell", () => {

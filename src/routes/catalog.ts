@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import { filterProductionAutocomplete } from "../catalog/autocompleteFilter";
 import { demoBrowseProducts } from "../catalog/demoCatalog";
+import { stripPromoTags } from "../catalog/groceryScope";
 import { spokenTranscriptAliases } from "../productSearchQuery";
 import { seedCatalog } from "../seedProducts";
 import { NOT_IN_SERVICE_AREA_CODE, PLAN_ZIP_ERROR, requirePlanZip } from "../serviceArea";
@@ -36,6 +37,14 @@ function loose(value: string): string {
   return spokenTranscriptAliases(value).toLowerCase().replace(/['’]/g, "");
 }
 
+function cleanCatalogHit(product: FatSecretProduct): FatSecretProduct {
+  return {
+    ...product,
+    name: stripPromoTags(product.name) || product.name,
+    brand: stripPromoTags(product.brand) || product.brand,
+  };
+}
+
 function demoSearch(query: string): FatSecretProduct[] {
   const needle = loose(query).trim();
   if (!needle) return [];
@@ -47,7 +56,7 @@ function demoSearch(query: string): FatSecretProduct[] {
     const blob = loose(`${brand} ${name}`);
     if (!blob.includes(needle) && !needle.split(/\s+/).every((part) => part && blob.includes(part))) return;
     seen.add(key);
-    hits.push({ id, name, brand });
+    hits.push(cleanCatalogHit({ id, name, brand }));
   };
   for (const product of DEMO_PRODUCTS) consider(product.name, product.brand, product.id);
   for (const product of demoBrowseProducts()) {
@@ -89,7 +98,7 @@ router.get("/search-catalog", async (req: Request, res: Response) => {
 
   try {
     const products = await fatSecretService.searchGlobalCatalog(spokenTranscriptAliases(query));
-    res.json(filterProductionAutocomplete(products).slice(0, 24));
+    res.json(filterProductionAutocomplete(products).slice(0, 24).map(cleanCatalogHit));
   } catch (error) {
     const message = errorMessage(error);
     console.error(`FatSecret catalog search failed: ${message}`);

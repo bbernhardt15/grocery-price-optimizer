@@ -823,27 +823,75 @@ async function loadMasterScopeUncached(
   };
 }
 
+function catalogKeyAliases(value: string | undefined): string[] {
+  const key = String(value || "").trim();
+  if (!key) return [];
+  const aliases = new Set<string>([key]);
+  const stripped = key.startsWith("upc:") ? key.slice(4) : key;
+  if (stripped) {
+    aliases.add(stripped);
+    aliases.add(`upc:${stripped.replace(/^0+/, "") || stripped}`);
+  }
+  const digits = stripped.replace(/\D/g, "");
+  if (digits.length >= 8 && digits.length <= 14) {
+    aliases.add(digits);
+    const body = digits.replace(/^0+/, "");
+    if (body) {
+      aliases.add(body);
+      aliases.add(`upc:${body}`);
+    }
+  }
+  return [...aliases];
+}
+
 function browseTileKeys(item: BrowseTile): string[] {
   return [
     ...new Set(
-      [item.masterKey, item.id, item.defaultVariantId, ...item.variants.flatMap((variant) => [variant.id, variant.masterKey])].filter(
-        Boolean
-      ) as string[]
+      [
+        item.masterKey,
+        item.id,
+        item.upc,
+        item.defaultVariantId,
+        ...item.variants.flatMap((variant) => [variant.id, variant.masterKey, variant.upc]),
+      ]
+        .flatMap((value) => catalogKeyAliases(value))
+        .filter(Boolean)
     ),
   ];
 }
 
 function indexHydratedTiles(hydrated: BrowseTile[]): Map<string, BrowseTile> {
   const byKey = new Map<string, BrowseTile>();
+  const remember = (value: string | undefined, tile: BrowseTile) => {
+    for (const alias of catalogKeyAliases(value)) {
+      if (!byKey.has(alias)) byKey.set(alias, tile);
+    }
+  };
   for (const tile of hydrated) {
-    if (tile.masterKey) byKey.set(tile.masterKey, tile);
-    byKey.set(tile.id, tile);
+    remember(tile.masterKey, tile);
+    remember(tile.id, tile);
+    remember(tile.upc, tile);
     for (const variant of tile.variants) {
-      if (variant.masterKey) byKey.set(variant.masterKey, tile);
-      byKey.set(variant.id, tile);
+      remember(variant.masterKey, tile);
+      remember(variant.id, tile);
+      remember(variant.upc, tile);
     }
   }
   return byKey;
+}
+
+function findHydratedTile(item: BrowseTile, byKey: Map<string, BrowseTile>): BrowseTile | undefined {
+  for (const key of browseTileKeys(item)) {
+    const hit = byKey.get(key);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** Test hook. When true, hydrated rows lose masterKey so the drop fallback has to rematch. */
+let scrambleHydrationKeysForTests = false;
+export function setBrowseHydrationScrambleForTests(enabled: boolean): void {
+  scrambleHydrationKeysForTests = enabled;
 }
 
 async function hydrateBrowseSlice(
@@ -855,11 +903,21 @@ async function hydrateBrowseSlice(
   gapsFromVariants = false
 ): Promise<{ items: BrowseTile[]; warnings: string[]; dropped: number; aligned: Array<BrowseTile | null> }> {
   if (slice.length === 0) return { items: [], warnings: [], dropped: 0, aligned: [] };
-  const stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), {
+  const lookup = {
     ...(request.zipCode ? { zipCode: request.zipCode } : {}),
     ...(locationId ? { locationId } : {}),
-  });
-  const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
+  };
+  let stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), lookup);
+  if (stored.records.length === 0) {
+    stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), lookup);
+  }
+  const records = scrambleHydrationKeysForTests
+    ? stored.records.map((record) => {
+        const { masterKey: _masterKey, upc: _upc, productId: _productId, retailerItemId: _retailerItemId, ...rest } = record;
+        return rest;
+      })
+    : stored.records;
+  const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(records))).map((tile) =>
     preferPackFromQuery(tile, query || "")
   );
   const byKey = indexHydratedTiles(hydrated);
@@ -867,7 +925,7 @@ async function hydrateBrowseSlice(
   const items: Array<BrowseTile | null> = [];
   let dropped = 0;
   for (const item of slice) {
-    const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
+    const real = findHydratedTile(item, byKey);
     if (!real) {
       dropped += 1;
       items.push(null);
@@ -883,6 +941,31 @@ async function hydrateBrowseSlice(
     }
     seenIds.add(kept.id);
     items.push(kept);
+  }
+  if (items.every((item) => !item) && hydrated.length > 0) {
+    const fallback: Array<BrowseTile | null> = [];
+    const used = new Set<string>();
+    for (const tile of hydrated) {
+      const kept = restrictReleaseTile(
+        withVariantGaps(tile, gapsFromVariants ? tile.variants : (gapSource as BrowseProduct[]))
+      );
+      if (!kept || used.has(kept.id)) {
+        fallback.push(null);
+        continue;
+      }
+      used.add(kept.id);
+      fallback.push(kept);
+    }
+    const recovered = fallback.filter((item): item is BrowseTile => Boolean(item));
+    if (recovered.length > 0) {
+      console.warn(`browse hydration recovered ${recovered.length} rows after dropping ${slice.length} ranked keys`);
+      return {
+        items: recovered,
+        warnings: stored.warnings,
+        dropped: Math.max(0, slice.length - recovered.length),
+        aligned: slice.map((_, index) => recovered[index] ?? null),
+      };
+    }
   }
   if (dropped > 0) {
     console.warn(`browse hydration dropped ${dropped} of ${slice.length} ranked rows`);
@@ -915,11 +998,15 @@ async function fillHydratedBrowsePage(
         aligned.push(restrictReleaseTile(withVariantGaps(family, gapSource as BrowseProduct[])));
       }
     } else {
-      const hydrated = await hydrateBrowseSlice(window, request, query, locationId, gapSource, gapsFromVariants);
+      let hydrated = await hydrateBrowseSlice(window, request, query, locationId, gapSource, gapsFromVariants);
+      if (hydrated.items.length === 0 && window.length > 0) {
+        hydrated = await hydrateBrowseSlice(window, request, query, locationId, gapSource, gapsFromVariants);
+      }
       warnings.push(...hydrated.warnings);
       aligned.push(...hydrated.aligned);
       if (hydrated.items.length === 0 && window.length > 0 && collected.length === 0) {
         console.warn(`browse page at cursor ${cursor} hydrated 0 of ${window.length} ranked rows`);
+        break;
       }
     }
     let consumed = 0;
@@ -930,12 +1017,12 @@ async function fillHydratedBrowsePage(
       collected.push(withVariantGaps(item, gapsFromVariants ? item.variants : (gapSource as BrowseProduct[])));
       if (collected.length >= pageLimit) break;
     }
-    cursor += consumed;
+    cursor += consumed > 0 ? consumed : window.length;
   }
   if (collected.length === 0 && start < sorted.length) {
     console.warn(`browse returned 0 items while ${sorted.length - start} ranked rows remained`);
   }
-  const nextCursor = cursor < sorted.length ? String(cursor) : null;
+  const nextCursor = collected.length === 0 ? null : cursor < sorted.length ? String(cursor) : null;
   return { items: collected.slice(0, pageLimit), nextCursor, warnings };
 }
 
@@ -1074,12 +1161,14 @@ async function browseDatabaseCatalog(
   masterScope.warnings.push(...filled.warnings);
   const facets = facetsFor(facetPool);
   facets.stores = ["Kroger", "Walmart"].filter((store) => isReleaseStore(store));
-  rankedScopeCache.set(rankedKey, {
-    expiresAt: Date.now() + SCOPE_FRESH_MS,
-    sorted,
-    facets,
-    total: sorted.length,
-  });
+  if (sorted.length > 0 || filled.items.length > 0) {
+    rankedScopeCache.set(rankedKey, {
+      expiresAt: Date.now() + SCOPE_FRESH_MS,
+      sorted,
+      facets,
+      total: sorted.length,
+    });
+  }
   if (rankedScopeCache.size > 80) {
     const oldest = rankedScopeCache.keys().next().value;
     if (oldest) rankedScopeCache.delete(oldest);
@@ -1265,4 +1354,5 @@ export function resetBrowseMemoryCache(): void {
   scopeCache.clear();
   masterScopeCache.clear();
   rankedScopeCache.clear();
+  scrambleHydrationKeysForTests = false;
 }
