@@ -42,30 +42,58 @@ const GROCERY_DEPARTMENTS = [
 ];
 
 /** Everyday grocery staples. False friends such as Banana Boat or Beyond Eggs stay out. */
+const STAPLE_AISLES = new Set(["dairy-eggs", "produce", "meat-seafood", "bakery"]);
 const EVERYDAY_STAPLE_NAME =
-  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d)\s+milk|milk|bananas|large eggs|grade a eggs|eggs|chicken breasts?|sandwich bread|bread|cheddar cheese|cheese|salted butter|unsalted butter|butter|gala apples|apples)\b/i;
+  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d|reduced fat)\s+milk|milk|bananas|large eggs|grade a eggs|eggs|chicken breasts?|sandwich bread|bread|cheddar cheese|cheddar|salted butter|unsalted butter|butter|gala apples|apples)\b/i;
 const EVERYDAY_STAPLE_FALSE_FRIEND =
-  /\b(?:banana boat|sunscreen|spf|lotion|dipping chocolate|cat treats?|purina|beyond eggs|ready rice|smoothie|protein shake|muffin mix|banana bread|banana chips?|peanut butter|almond butter|egg noodles?|chocolate milk|almond milk|oat milk|soy milk|coconut milk)\b/i;
+  /\b(?:banana boat|sunscreen|spf|lotion|deodorant|dipping chocolate|cat treats?|purina|beyond eggs|ready rice|smoothie|protein shake|muffin mix|banana bread|banana chips?|peanut butter|almond butter|egg noodles?|chocolate milk|almond milk|oat milk|soy milk|coconut milk|coffee milk|strawberry milk|milk chocolate|chocolate|candy|truffles?|mints?|advent calendar|cheese slices?|shredded cheese|cream cheese|dry milk|milk powder|ghee|yogurt starter|non[- ]dairy|frozen dessert|contains milk)\b/i;
 
-function isEverydayStapleMaster(name: string, brand: string): boolean {
+function isEverydayStapleMaster(name: string, brand: string, departmentId?: string): boolean {
+  const aisle = (departmentId || "").trim().toLowerCase();
+  if (aisle && !STAPLE_AISLES.has(aisle)) return false;
   const text = `${name} ${brand}`;
-  return EVERYDAY_STAPLE_NAME.test(text) && !EVERYDAY_STAPLE_FALSE_FRIEND.test(text);
+  if (!EVERYDAY_STAPLE_NAME.test(text) || EVERYDAY_STAPLE_FALSE_FRIEND.test(text)) return false;
+  if (/\bmilk\b/i.test(text) && /\b(?:cheese|yogurt|chocolate|candy|powder|ghee|starter)\b/i.test(text)) return false;
+  return true;
 }
 
 const STAPLE_LEAD: Array<{ test: RegExp; order: number }> = [
-  { test: /\b2%\s+milk\b/i, order: 0 },
+  { test: /\b2%\s+(?:reduced fat\s+)?milk\b/i, order: 0 },
   { test: /\bwhole\s+milk\b/i, order: 1 },
   { test: /\bbananas?\b/i, order: 2 },
   { test: /\b(?:large |grade a )?eggs\b/i, order: 3 },
   { test: /\bchicken breasts?\b/i, order: 4 },
   { test: /\b(?:sandwich |white |wheat )?bread\b/i, order: 5 },
   { test: /\b(?:salted |unsalted )?butter\b/i, order: 6 },
-  { test: /\b(?:cheddar |shredded |sliced )?cheese\b/i, order: 7 },
+  { test: /\bcheddar(?:\s+cheese)?\b/i, order: 7 },
   { test: /\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i, order: 8 },
+  { test: /\b(?:1%|skim|fat[- ]free|vitamin d|reduced fat)\s+milk\b|\bmilk\b/i, order: 9 },
 ];
 
 function stapleLeadOrder(name: string): number {
   return STAPLE_LEAD.find((entry) => entry.test.test(name))?.order ?? 50;
+}
+
+function interleaveStapleMasters(masters: CatalogMasterDoc[]): CatalogMasterDoc[] {
+  const buckets: CatalogMasterDoc[][] = Array.from({ length: 10 }, () => []);
+  const leftover: CatalogMasterDoc[] = [];
+  for (const master of masters) {
+    const order = stapleLeadOrder(master.name);
+    if (order >= 0 && order < buckets.length) buckets[order]!.push(master);
+    else leftover.push(master);
+  }
+  const lead: CatalogMasterDoc[] = [];
+  let placed = true;
+  while (placed) {
+    placed = false;
+    for (const bucket of buckets) {
+      const next = bucket.shift();
+      if (!next) continue;
+      lead.push(next);
+      placed = true;
+    }
+  }
+  return [...lead, ...leftover];
 }
 
 /** `$in`/`null` can use the scope indexes; `$ne: true` cannot. */
@@ -204,14 +232,16 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   }
   // Rank staples from the department scan already in memory. A second unindexed
   // regex scan of EVERYDAY_STAPLE_NAME is too expensive on Railway Mongo.
-  const keptStaples = scanned
-    .filter((master) => isEverydayStapleMaster(master.name, master.brand))
-    .sort(
-      (left, right) =>
-        stapleLeadOrder(left.name) - stapleLeadOrder(right.name) ||
-        left.name.localeCompare(right.name) ||
-        left.key.localeCompare(right.key)
-    );
+  const keptStaples = interleaveStapleMasters(
+    scanned
+      .filter((master) => isEverydayStapleMaster(master.name, master.brand, master.departmentId))
+      .sort(
+        (left, right) =>
+          stapleLeadOrder(left.name) - stapleLeadOrder(right.name) ||
+          left.name.localeCompare(right.name) ||
+          left.key.localeCompare(right.key)
+      )
+  );
   const stapleKeys = new Set(keptStaples.map((master) => master.key));
   const merged = [...keptStaples, ...scanned.filter((master) => !stapleKeys.has(master.key))];
   return merged.slice(0, Math.max(limit, keptStaples.length));
@@ -457,6 +487,28 @@ export async function keysWithLiveOffers(keys: string[]): Promise<Set<string>> {
   return new Set(found.map(String));
 }
 
+function normalizeMasterLookupKeys(keys: string[]): { keys: string[]; upcs: string[] } {
+  const keySet = new Set<string>();
+  const upcSet = new Set<string>();
+  for (const raw of keys) {
+    const key = String(raw || "").trim();
+    if (!key) continue;
+    keySet.add(key);
+    const stripped = key.startsWith("upc:") ? key.slice(4) : key;
+    if (stripped) keySet.add(stripped);
+    const digits = stripped.replace(/\D/g, "");
+    if (digits.length >= 8 && digits.length <= 14) {
+      upcSet.add(digits);
+      const body = digits.replace(/^0+/, "");
+      if (body) {
+        keySet.add(body);
+        upcSet.add(body);
+      }
+    }
+  }
+  return { keys: [...keySet], upcs: [...upcSet] };
+}
+
 export async function readOffersForMasterKeys(
   keys: string[],
   scope: { zipCode?: string; locationId?: string }
@@ -464,10 +516,23 @@ export async function readOffersForMasterKeys(
   if (mongoose.connection.readyState !== 1 || keys.length === 0) {
     return { records: [], warnings: [], storeNames: [] };
   }
-  const masters = await CatalogMaster.find({ key: { $in: keys }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
+  const lookup = normalizeMasterLookupKeys(keys);
+  const byKey = await CatalogMaster.find({ key: { $in: lookup.keys }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
     .select(MASTER_FIELDS)
     .lean<CatalogMasterDoc[]>();
+  const found = new Set(byKey.map((master) => master.key));
+  const missingUpc = lookup.upcs.filter((upc) => !found.has(upc) && !found.has(upc.replace(/^0+/, "")));
+  const byUpc =
+    missingUpc.length > 0
+      ? await CatalogMaster.find({ upc: { $in: missingUpc }, status: LIVE_STATUS, outOfScope: IN_SCOPE })
+          .select(MASTER_FIELDS)
+          .lean<CatalogMasterDoc[]>()
+      : [];
+  const masters = [...byKey, ...byUpc.filter((master) => !found.has(master.key))];
   const stored = await offersForMasters(masters, scope);
+  if (stored.records.length === 0 && masters.length > 0) {
+    return offersForMasters(masters, {});
+  }
   return stored;
 }
 
