@@ -301,8 +301,8 @@ dialog.match-sheet .sheet-body,
 }
 
 .compare-instore { display: none; margin: 0 0 12px; }
-body[data-step="plan"] .compare-instore,
-body[data-step="shop"] .compare-instore { display: block; }
+body[data-step="plan"] .compare-instore { display: block; }
+body[data-step="shop"] .compare-instore { display: none !important; }
 
 .prices-age {
   margin: 14px 0 8px;

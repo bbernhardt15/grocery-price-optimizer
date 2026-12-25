@@ -157,7 +157,7 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
 
   const guideLater = page.locator("#gitter-guide").getByRole("button", { name: "No thanks" });
   if (await guideLater.isVisible().catch(() => false)) await guideLater.click();
-  await page.getByRole("button", { name: "In-store" }).click();
+  await page.getByRole("button", { name: "Shop In-Store" }).click();
   await expect(page.locator(".shop-name").first()).toBeVisible();
   await expect(page.locator("[data-not-here]")).toHaveCount(0);
 });

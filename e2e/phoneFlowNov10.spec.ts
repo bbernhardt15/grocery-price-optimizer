@@ -392,10 +392,10 @@ for (const size of [
     expect(painted.bg === "rgb(247, 248, 250)" || painted.bg === "rgb(15, 17, 21)").toBe(true);
     expect(painted.bar).not.toBe("rgba(0, 0, 0, 0)");
     await page.locator("#list-toggle").evaluate((node) => (node as HTMLButtonElement).click());
-    await expect(page.locator("[data-star-item]")).toHaveCount(1);
+    await expect(page.locator("[data-star-item]")).toBeVisible();
     await page.locator("[data-star-item]").evaluate((node) => (node as HTMLButtonElement).click());
     await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("gg-usuals") || "[]") as Array<{ starred?: boolean; name?: string }>).some((row) => row.starred && /milk/i.test(row.name || "")))).toBe(true);
-    await page.locator("#list-close").click();
+    await page.locator('#step-bar [data-tab="shop"]').click();
     await page.locator("#usuals-toggle").click();
     await expect(page.locator("#favorites-usuals")).toContainText(/Milk/);
     await page.locator('[data-flow="plan"]').click();
@@ -710,14 +710,14 @@ for (const size of [
     });
     await unlock(page);
     const colors = await page.evaluate(() => {
-      const panel = document.querySelector(".list-panel");
-      panel?.classList.add("open");
+      const dialog = document.getElementById("product-dialog");
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
       const pageBg = getComputedStyle(document.body).backgroundColor;
-      const sheet = panel ? getComputedStyle(panel).backgroundColor : "";
-      const shadow = panel ? getComputedStyle(panel).boxShadow : "none";
+      const sheet = dialog ? getComputedStyle(dialog).backgroundColor : "";
+      const shadow = dialog ? getComputedStyle(dialog).boxShadow : "none";
       return { pageBg, sheet, shadow };
     });
-    expect(colors.sheet).toBeTruthy();
-    expect(colors.pageBg).toBeTruthy();
+    expect(colors.sheet).not.toBe(colors.pageBg);
+    expect(colors.shadow).not.toBe("none");
   });
 }

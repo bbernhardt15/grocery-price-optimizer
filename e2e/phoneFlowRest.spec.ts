@@ -1030,23 +1030,16 @@ test("undo inside the open list keeps the header clear and expires", async ({ pa
   await expect(toast).toContainText("Removed from list");
   const overlap = await page.evaluate(() => {
     const toastBox = document.getElementById("toast")?.getBoundingClientRect();
-    const closeBox = document.getElementById("list-close")?.getBoundingClientRect();
     const titleBox = document.querySelector("#list-panel h2")?.getBoundingClientRect();
     const hits = (a?: DOMRect, b?: DOMRect) => Boolean(a && b && a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right);
     return {
-      close: hits(toastBox, closeBox),
       title: hits(toastBox, titleBox),
       place: document.getElementById("toast")?.dataset.place || "",
     };
   });
   expect(overlap.place).toBe("sheet");
-  expect(overlap.close).toBe(false);
   expect(overlap.title).toBe(false);
-  const closeBox = await page.locator("#list-close").boundingBox();
-  expect(closeBox).toBeTruthy();
-  expect(closeBox!.y).toBeGreaterThanOrEqual(0);
-  expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(844);
-  await page.locator("#list-close").click();
+  await page.locator('#step-bar [data-tab="shop"]').click();
   await expect(page.locator("#list-panel")).not.toHaveClass(/open/);
   await page.locator("#list-toggle").evaluate((button) => (button as HTMLButtonElement).click());
   await page.locator("#toast-action").click();

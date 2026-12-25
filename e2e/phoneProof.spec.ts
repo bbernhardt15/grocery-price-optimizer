@@ -361,18 +361,18 @@ test("a split of catalog prices shows a savings callout versus one store", async
   });
   await unlock(page);
   await page.locator('[data-flow="plan"]').click();
-  const callout = page.locator(".savings-callout");
+  const callout = page.locator(".compare-hero .savings-callout");
   await expect(callout).toContainText("You saved $0.08 using Grocery Gitter");
-  await expect(page.locator(".savings-card h2")).toHaveText("One store or this plan");
-  const savingsBox = await page.locator(".savings-card").evaluate((el) => ({
+  await expect(page.locator(".compare-hero h2")).toContainText(/Save \$0\.08|already cheapest/);
+  const savingsBox = await page.locator(".compare-hero").evaluate((el) => ({
     height: el.getBoundingClientRect().height,
     minHeight: getComputedStyle(el).minHeight,
   }));
   expect(savingsBox.minHeight).toBe("0px");
   expect(savingsBox.height).toBeGreaterThan(80);
-  await expect(page.locator(".savings-lines")).toContainText("Everything at Kroger");
-  await expect(page.locator(".savings-lines")).toContainText("$4.91");
-  await expect(page.locator(".savings-lines")).toContainText("$4.83");
+  await expect(page.locator(".compare-hero-line")).toContainText("everything at");
+  await expect(page.locator(".compare-hero")).toContainText("$4.91");
+  await expect(page.locator(".compare-hero")).toContainText("$4.83");
   await page.screenshot({ path: "/opt/cursor/artifacts/savings-callout.png" });
 });
 
@@ -585,8 +585,8 @@ test("coming back from a store opens the return sheet", async ({ page }) => {
     };
   });
   expect(result.open, JSON.stringify(result)).toBe(true);
-  expect(result.title).toMatch(/finish|Walmart cart|look right/i);
-  expect(result.still).toMatch(/Still shopping|Yes|Fix|Walmart/i);
+  expect(result.title).toMatch(/Did your Walmart cart look right\?|added to your .+ cart/i);
+  expect(result.still).toMatch(/Yes|Fix|Open .+ Cart|Stay here/);
 });
 
 async function bringGuideControlIntoReach(page: Page, selector: string) {

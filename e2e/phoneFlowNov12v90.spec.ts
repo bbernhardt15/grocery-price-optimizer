@@ -210,10 +210,11 @@ for (const size of sizes) {
     await page.locator("#favorites-close").tap();
     await page.locator('[data-flow="plan"]').tap();
     await expect(page.locator("body")).toHaveAttribute("data-step", "plan");
-    const math = page.locator("#plan-math");
-    await expect(math).toContainText("We'll handle the math.");
-    const mathBox = await math.boundingBox();
-    expect(mathBox && mathBox.y).toBeLessThan(480);
+    const hero = page.locator(".compare-hero");
+    await expect(hero).toBeVisible();
+    await expect(hero).toContainText(/Save \$|already cheapest|Single-store total/);
+    const mathBox = await hero.boundingBox();
+    expect(mathBox && mathBox.y).toBeLessThanOrEqual(260);
     await expect(page.locator("[data-kroger-banner]")).toHaveCount(0);
     await expect(page.locator("[data-store='Kroger']")).toHaveCount(1);
     await expect(page.getByRole("button", { name: /Send \d+ items? to Kroger Cart/ })).toHaveCount(1);

@@ -86,7 +86,7 @@
     <link rel="stylesheet" href="/shopper/shell.css?v=phase1" />
     <link rel="stylesheet" href="/shopper/tokens.css?v=phase1" />
     <link rel="stylesheet" href="/shopper/shopPhase2.css?v=phase2" />
-    <link rel="stylesheet" href="/shopper/phase3.css?v=phase3" />
+    <link rel="stylesheet" href="/shopper/phase3.css?v=phase3-v2" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>
@@ -328,7 +328,6 @@
               <div id="sentinel" class="sentinel" aria-hidden="true"></div>
             </div>
           </section>
-          <p class="compare-instore"><button type="button" class="ghost shop-instore-btn" data-flow="shop" aria-label="In-store">Shop In-Store</button></p>
           <section id="trip" class="trip" hidden aria-label="Trip plan"></section>
           <section id="shop" class="shop" hidden aria-label="In the store"></section>
           <footer class="site-footer">
@@ -345,7 +344,7 @@
           <form id="list-add-form" class="list-add-form" autocomplete="off">
             <label class="sr-only" for="list-add">Add an item</label>
             <div class="ask-field">
-              <input id="list-add" type="text" name="item" maxlength="400" enterkeyhint="done" placeholder="Add an item or paste a list" />
+              <input id="list-add" type="text" name="item" maxlength="400" enterkeyhint="done" placeholder="Add item or paste list…" />
               <button type="submit" id="list-add-btn" aria-label="Add item">+</button>
             </div>
           </form>
@@ -354,6 +353,7 @@
               <h2>Shopping list</h2>
               <p id="shopping-list-note" class="muted shopping-list-note">Change a quantity, take something off, or send this list to whoever is shopping with you.</p>
             </div>
+            <button type="button" class="ghost shop-instore-btn" id="list-instore" hidden>Shop In-Store</button>
             <button type="button" class="text-btn" id="list-close">Close</button>
           </div>
           <div id="list-alert-block" class="list-alert-block" hidden>
@@ -419,7 +419,6 @@
           </label>
           <p id="sub-swap-note" class="muted sub-note">If a store is missing an item, the plan can use a similar product there instead of adding another stop.</p>
           <div class="list-footer">
-            <button type="button" class="ghost" id="list-instore" hidden>Shop In-Store</button>
             <button id="plan-btn" type="button" class="primary plan-btn" disabled>Compare Stores →</button>
           </div>
           <button id="sample-btn" type="button" class="ghost">Try a sample list</button>
@@ -428,6 +427,13 @@
       </div>
 
       <footer id="bottom-dock" class="bottom-dock">
+        <div class="shop-bar" id="shop-bar">
+          <button type="button" class="shop-bar-copy" id="shop-status">
+            <span id="shop-count">Nothing to shop</span>
+            <span id="shop-total"></span>
+          </button>
+          <button type="button" id="shop-done" class="primary bar-primary" disabled>Clear checked</button>
+        </div>
         <nav id="step-bar" class="step-bar tab-bar" aria-label="Main">
           <button type="button" data-flow="add" data-tab="shop" aria-current="step" aria-label="Shop"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>Shop</span></button>
           <button type="button" data-tab="list" aria-label="List"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12"/><circle cx="4.5" cy="7" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="17" r="1.2"/></svg><span>List</span><span id="tab-list-badge" class="tab-badge" hidden></span></button>
@@ -443,13 +449,6 @@
           <button type="button" id="bar-primary" class="primary bar-primary" hidden>Review your trip</button>
           <div class="meter meter-slim" aria-hidden="true"><span id="bar-meter" class="meter-fill"></span></div>
           <p id="bar-caption" class="bar-caption" hidden>Add items to see savings</p>
-        </div>
-        <div class="shop-bar" id="shop-bar">
-          <button type="button" class="shop-bar-copy" id="shop-status">
-            <span id="shop-count">Nothing to shop</span>
-            <span id="shop-total"></span>
-          </button>
-          <button type="button" id="shop-done" class="primary bar-primary" disabled>Clear checked</button>
         </div>
       </footer>
     </div>

@@ -163,6 +163,7 @@ import {
   handoffStatusHtml,
   instoreHeaderHtml,
   listCompareCta,
+  listStarterHtml,
   openItemsInWalmartLabel,
   sendItemsToCartLabel,
   splitListInput,
@@ -912,6 +913,7 @@ function paintListEmpty() {
   if (!listEmptyEl) return;
   const show = list.size === 0 && !listLoading;
   listEmptyEl.hidden = !show;
+  listPanel?.classList.toggle("is-empty", show);
   if (!show) return;
   if (listIsLocked()) {
     fillEmpty(listEmptyEl, {
@@ -923,6 +925,16 @@ function paintListEmpty() {
     return;
   }
   fillEmpty(listEmptyEl, emptyState("list"));
+  if (!listEmptyEl.querySelector("#list-starters")) {
+    listEmptyEl.insertAdjacentHTML("beforeend", listStarterHtml());
+  }
+}
+
+function compareToolbarHtml() {
+  return `<div class="compare-toolbar">
+    <p class="compare-kicker">Compare stores</p>
+    <button type="button" class="ghost shop-instore-btn" data-flow="shop" aria-label="Shop In-Store">Shop In-Store</button>
+  </div>`;
 }
 
 async function locatePosition(high) {
@@ -3096,7 +3108,7 @@ function listRowHtml(entry, locked) {
       const heading = listItemTitle(entry.product);
       const subtitle = [entry.product?.brand, heading.detail || entry.product?.sizeLabel].filter(Boolean).join(" · ");
       return `<li class="list-row${entry.checked ? " done" : ""}" data-list-row="${escapeHtml(itemId)}">
-        ${listThumbHtml(image)}
+        ${listThumbHtml(image, heading.title)}
         <div class="list-copy">
           <label class="got-it">
             <input type="checkbox" data-list-check="${escapeHtml(itemId)}" ${entry.checked ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Check off ${escapeHtml(heading.title)}" />
@@ -5374,7 +5386,7 @@ function paintReviewLoading(status) {
   if (!tripEl || flowStep !== "plan") return;
   if (status === REVIEW_GAVE_UP_STATUS || status === REVIEW_FAILED_STATUS) {
     clearReviewRefresh();
-    tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${reviewGaveUpHtml(reviewListLabels(), status)}`;
+    tripEl.innerHTML = `${compareToolbarHtml()}${krogerBannerHtml()}${walmartBannerNow()}${reviewGaveUpHtml(reviewListLabels(), status)}`;
     paintPlanBar();
     settleEntryScroll();
     return;
@@ -5388,7 +5400,7 @@ function paintReviewLoading(status) {
     settleEntryScroll();
     return;
   }
-  tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${reviewLoadingHtml(selectedStoreNames(), status)}`;
+  tripEl.innerHTML = `${compareToolbarHtml()}${krogerBannerHtml()}${walmartBannerNow()}${reviewLoadingHtml(selectedStoreNames(), status)}`;
   paintPlanningStatus();
   paintPlanBar();
   settleEntryScroll();
@@ -5490,29 +5502,8 @@ function selectReviewMode(mode) {
   if (next === "single" && !state?.plans?.single?.stores?.length) return;
   tripEdits = { ...tripEdits, planMode: next, planChosen: true, keepSplit: next === "single" ? false : tripEdits.keepSplit };
   rememberTrip();
-  const shell = tripEl?.querySelector("[data-review-shell]");
-  if (!shell || !state || shell.getAttribute("data-signature") !== state.plans.signature) {
-    paintTrip();
-    if (flowStep === "shop") renderShop();
-    haptic();
-    return;
-  }
-  shell.querySelectorAll("[data-plan-mode]").forEach((button) => {
-    button.setAttribute("aria-pressed", button.getAttribute("data-plan-mode") === next ? "true" : "false");
-  });
-  shell.querySelectorAll("[data-plan-panel]").forEach((panel) => {
-    panel.hidden = panel.getAttribute("data-plan-panel") !== next;
-  });
-  const target = shell.querySelector(`[data-plan-panel="${next}"]`);
-  if (!target) {
-    paintTrip();
-    if (flowStep === "shop") renderShop();
-    haptic();
-    return;
-  }
-  const host = shell.querySelector("[data-review-customize]");
-  const chosen = next === "single" && state.plans.single ? state.plans.single : next === "fewer" && state.plans.fewer ? state.plans.fewer : state.plans.best;
-  if (host) host.innerHTML = customizeBlock(presentPlan(chosen.stores));
+  paintTrip();
+  if (flowStep === "shop") renderShop();
   haptic();
 }
 
@@ -5706,12 +5697,12 @@ function paintTrip() {
   const ready = reviewHeadlineReady(lastOptimize);
   if (!ready) {
     if (!list.size) {
-      tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
+      tripEl.innerHTML = `${compareToolbarHtml()}${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
       finish();
       return;
     }
     if (!planning && !lastOptimize) {
-      tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}<p class="muted">Review the split to price this list.</p>`;
+      tripEl.innerHTML = `${compareToolbarHtml()}${krogerBannerHtml()}${walmartBannerNow()}<p class="muted">Review the split to price this list.</p>`;
       clearPlanTabBusy();
       finish();
       return;
@@ -5792,7 +5783,7 @@ function paintTrip() {
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   syncStepVisibility();
   if (tripStoreEmpty(lastOptimize)) {
-    tripEl.innerHTML = emptyStateMarkup(emptyState("stores"), escapeHtml);
+    tripEl.innerHTML = `${compareToolbarHtml()}${emptyStateMarkup(emptyState("stores"), escapeHtml)}`;
     finish();
     return;
   }
@@ -5885,24 +5876,30 @@ function paintTrip() {
   const loyaltyOpen = Boolean(tripEl.querySelector("[data-loyalty-estimate]")?.open);
   const minimumOpen = Boolean(tripEl.querySelector("[data-order-minimum]")?.open);
   const singleName = displayStoreName(plans?.single?.stores?.[0]?.storeName || plans?.baseline?.storeName || "");
+  const singleFigures = singleStores.length ? cartCardFigures(singleStores) : null;
+  const singleTotal = Number(plans?.single?.total) || Number(singleFigures?.total) || 0;
+  const splitTotal = Number(figures.total) || Number(plans?.best?.total) || 0;
   tripEl.innerHTML = `
     ${progress}
     ${paintHandoffStatus()}
-    <div class="compare-toolbar">
-      <p class="compare-kicker">Compare stores</p>
-    </div>
+    ${compareToolbarHtml()}
     ${choiceHtml}
-    ${compareHeroHtml({ splitWins: !singleWins && mode !== "single", savings: splitSave, singleName })}
+    ${compareHeroHtml({
+      mode,
+      splitWins: !singleWins,
+      savings: splitSave,
+      singleName,
+      splitTotal,
+      singleTotal,
+      savedCopy: /^You saved /.test(card.saved || "") ? card.saved : "",
+    })}
     ${walmartBannerNow()}
     <div data-review-shell data-signature="${escapeHtml(plans?.signature || "")}" data-total="${escapeHtml(String(figures.total))}">
     <div class="review-refresh-slot" data-review-refresh-slot></div>
-    <section class="savings-card" id="plan-math">
-      <p class="savings-kicker">We'll handle the math.</p>
-      <h2>${escapeHtml(card.title)}</h2>
-      ${lineItems ? `<ul class="savings-lines">${lineItems}</ul>` : ""}
-      ${/^You saved /.test(card.saved || "") ? `<p class="savings-callout" role="status">${escapeHtml(card.saved)}</p>` : card.saved ? `<p>${escapeHtml(card.saved)}</p>` : ""}
-      ${card.note && card.note !== ESTIMATE_NOTE ? `<p class="muted">${escapeHtml(card.note)}</p>` : ""}
-    </section>
+    ${panel("spread", bestStores, mode !== "spread")}
+    ${showFewer ? panel("fewer", fewerStores, mode !== "fewer") : ""}
+    ${mode === "single" ? panel("single", singleStores, false) : ""}
+    ${mode === "custom" ? panel("custom", customStores, false) : ""}
     ${reviewHead}
     <p class="estimate-note">${escapeHtml(ESTIMATE_NOTE)}</p>
     ${loyaltyEstimateDisplayHtml(readLoyaltyEstimate(localStorage), shown.map((store) => store.storeName), escapeHtml)}
@@ -5911,10 +5908,6 @@ function paintTrip() {
     ${!checksOpen && drive.stops > 1 ? driveCostHtml(drive, escapeHtml) : ""}
     ${nudge ? savingsNudgeHtml(nudge, escapeHtml) : ""}
     ${coverage}
-    ${panel("spread", bestStores, mode !== "spread")}
-    ${showFewer ? panel("fewer", fewerStores, mode !== "fewer") : ""}
-    ${mode === "single" ? panel("single", singleStores, false) : ""}
-    ${mode === "custom" ? panel("custom", customStores, false) : ""}
     ${reviewActions}
     ${loyaltyEstimateFieldsHtml(readLoyaltyEstimate(localStorage), shown.map((store) => store.storeName), escapeHtml)}
     ${orderMinimumFieldsHtml(readOrderMinimum(localStorage), shown.map((store) => store.storeName), escapeHtml)}
@@ -6385,6 +6378,7 @@ function paintLocalPreview(note) {
     .join("");
   const figure = catalog.total > 0 ? money(catalog.total) : "";
   tripEl.innerHTML = `
+    ${compareToolbarHtml()}
     ${krogerBannerHtml()}
     ${walmartBannerNow()}
     <section class="savings-card" id="plan-preview">
@@ -6423,7 +6417,7 @@ function paintPlanNow() {
   if (!lastOptimize) loadCachedTrip();
   if (lastOptimize) paintTrip();
   else if (list.size) paintLocalPreview("Checking store prices…");
-  else if (tripEl) tripEl.innerHTML = `${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
+  else if (tripEl) tripEl.innerHTML = `${compareToolbarHtml()}${krogerBannerHtml()}${walmartBannerNow()}${emptyStateMarkup(emptyState("list"), escapeHtml)}`;
 }
 
 async function readPlanBody(response, onStatus, onPartial) {
@@ -7735,8 +7729,12 @@ document.addEventListener("error", (event) => {
     return;
   }
   const placeholder = document.createElement("span");
-  placeholder.className = "product-placeholder";
+  placeholder.className = img.closest(".list-row") ? "product-placeholder list-thumb-badge" : "product-placeholder";
   placeholder.setAttribute("aria-hidden", "true");
+  if (img.closest(".list-row")) {
+    const title = img.closest(".list-row")?.querySelector("strong")?.textContent || "?";
+    placeholder.textContent = String(title).trim().charAt(0).toUpperCase() || "?";
+  }
   img.replaceWith(placeholder);
 }, true);
 
@@ -10653,13 +10651,13 @@ function renderShop() {
   shop.innerHTML = `
     ${instoreHeaderHtml({ checked: checkedCount, total: progress.total || 0, subtotal: view.total })}
     ${backPrompt}
-    <p class="shop-leave"><button type="button" class="text-btn" data-instore-back="1">Back</button> <button type="button" class="text-btn" data-flow="plan">Review the split</button> <button type="button" class="text-btn" data-complete-trip="1">Save this trip</button></p>
     <p class="estimate-note">${escapeHtml(ESTIMATE_NOTE)}</p>
     ${emptyCheckedStoreHtml(view.stores)}
     ${inStoreShareActionsHtml()}
     ${done ? `<section class="done-banner"><h2>${escapeHtml(done.title)}</h2><p>${escapeHtml(done.body)}</p></section>` : ""}
     ${offline ? `<p class="offline-note">You're offline. This is the last plan saved on this phone.</p>` : ""}
     ${html}
+    <p class="instore-save"><button type="button" class="text-btn" data-complete-trip="1">Save this trip</button></p>
   `;
   paintPlanBar();
   if (pinTabTop) {

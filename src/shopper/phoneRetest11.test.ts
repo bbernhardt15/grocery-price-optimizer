@@ -65,8 +65,8 @@ describe("eleventh phone test", () => {
     assert.match(html, /<span>Shop<\/span>/);
     assert.match(html, /<span>Compare<\/span>/);
     assert.match(html, /<span>Account<\/span>/);
-    assert.match(html, /aria-label="In-store"/);
     assert.match(html, /Shop In-Store/);
+    assert.match(app, /data-flow="shop"/);
     assert.match(html, /class="tab-icon"/);
     assert.match(css, /\.bottom-dock \{[\s\S]*box-shadow/);
     assert.match(css, /\.step-bar button\[aria-current="step"\]/);

@@ -163,7 +163,7 @@ test("onboarding, prices, review, in-store, share, and import", async ({ page })
   await expect(page.locator("#trip")).toContainText("Kroger");
   await expect(page.locator("#trip")).toContainText("Walmart");
 
-  await page.getByRole("button", { name: "In-store" }).click();
+  await page.getByRole("button", { name: "Shop In-Store" }).click();
   await expect(page.locator(".shop-name").first()).toBeVisible();
   await expect(page.locator(".shop-name").first()).not.toHaveText("");
   await shot(page, "05-instore");

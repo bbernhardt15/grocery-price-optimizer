@@ -179,8 +179,8 @@ describe("eighth phone test", () => {
     assert.equal(guess[0].groups[0].label, "Bakery");
     assert.equal(krogerAisleLabel({ aisleLocations: [{ description: "Aisle 4" }] }), "Aisle 4");
     assert.equal(krogerAisleLabel({ aisleLocations: [{ number: "9" }] }), "Aisle 9");
-    assert.match(html, /aria-label="In-store"/);
-    assert.match(html, /aria-label="In-store"/);
+    assert.match(html, /Shop In-Store/);
+    assert.match(app, /data-flow="shop"/);
     assert.equal(planBarCopy({ step: "shop", itemCount: 4, left: 1 }).button, "Clear checked");
     assert.match(app, /inStoreRoute/);
     assert.match(html, /Clear trip/);

@@ -3,6 +3,10 @@
  * Pure strings and markup. Dynamic names always go through escapeHtml.
  */
 
+import { KROGER_CART_HOSTS } from "./krogerBanners.js";
+
+const WALMART_HOSTS = new Set(["walmart.com", "www.walmart.com"]);
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -15,6 +19,22 @@ function money(value) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "";
   return `$${amount.toFixed(2)}`;
+}
+
+/** Allow only https Kroger-family /cart URLs or walmart.com hosts. */
+export function allowedHandoffHref(url) {
+  try {
+    const parsed = new URL(String(url || ""));
+    if (parsed.protocol !== "https:") return "";
+    if (parsed.username || parsed.password) return "";
+    if (KROGER_CART_HOSTS.has(parsed.hostname) && parsed.pathname === "/cart") {
+      return `https://${parsed.hostname}/cart`;
+    }
+    if (WALMART_HOSTS.has(parsed.hostname)) return parsed.href;
+  } catch {
+    /* reject malformed or non-URL values such as javascript:alert(1) */
+  }
+  return "";
 }
 
 /** Split a typed or pasted list into grocery lines. */
@@ -66,9 +86,7 @@ export function compareSegmentHtml({ mode, splitStops, splitSave, singleWins } =
     : `<span class="compare-save muted">${stops} store${stops === 1 ? "" : "s"}</span>`;
   const singleHint = singleWins
     ? `<span class="compare-save muted">Already cheapest</span>`
-    : saveLabel
-      ? `<span class="compare-save muted">One stop</span>`
-      : `<span class="compare-save muted">One stop</span>`;
+    : `<span class="compare-save muted">One stop</span>`;
   return `<section class="compare-segments" role="tablist" aria-label="Trip type">
     <button type="button" role="tab" data-plan-mode="spread" aria-pressed="${splitPressed ? "true" : "false"}" aria-selected="${splitPressed ? "true" : "false"}">
       <strong>Cheapest Split (${stops} store${stops === 1 ? "" : "s"})</strong>
@@ -81,20 +99,56 @@ export function compareSegmentHtml({ mode, splitStops, splitSave, singleWins } =
   </section>`;
 }
 
-export function compareHeroHtml({ splitWins, savings, singleName } = {}) {
+function compareLineHtml(splitTotal, singleTotal, store) {
+  const splitMoney = money(splitTotal);
+  const singleMoney = money(singleTotal);
+  if (!splitMoney || !singleMoney) return "";
+  return `<p class="compare-hero-line">Split ${escapeHtml(splitMoney)} vs. everything at ${escapeHtml(store)} ${escapeHtml(singleMoney)}</p>`;
+}
+
+export function compareHeroHtml({
+  mode,
+  splitWins,
+  savings,
+  singleName,
+  splitTotal,
+  singleTotal,
+  savedCopy,
+} = {}) {
   const save = Number(savings);
-  if (splitWins && Number.isFinite(save) && save > 0.009) {
+  const savesMoney = Number.isFinite(save) && save > 0.009;
+  const store = String(singleName || "One store").trim() || "One store";
+  const compareLine = compareLineHtml(splitTotal, singleTotal, store);
+  const callout = savedCopy ? `<p class="savings-callout" role="status">${escapeHtml(savedCopy)}</p>` : "";
+  const chosenSingle = mode === "single";
+
+  if (chosenSingle && savesMoney) {
+    const totalBit = money(singleTotal);
+    return `<section class="compare-hero compare-hero-calm" data-compare-hero="single-choice">
+      <p class="compare-hero-kicker">1 store only</p>
+      <h2>Single-store total at ${escapeHtml(store)}${totalBit ? `: ${escapeHtml(totalBit)}` : ""}</h2>
+      <p class="muted">Splitting stores saves ${escapeHtml(money(save))}</p>
+      ${compareLine}
+      ${callout}
+    </section>`;
+  }
+
+  if (savesMoney && (splitWins !== false || !chosenSingle) && !chosenSingle) {
     return `<section class="compare-hero" data-compare-hero="split">
       <p class="compare-hero-kicker">Split trip</p>
       <h2>Save ${escapeHtml(money(save))} by splitting stores</h2>
       <p class="muted">Each item goes to the cheaper nearby store.</p>
+      ${compareLine}
+      ${callout}
     </section>`;
   }
-  const store = String(singleName || "One store").trim() || "One store";
+
   return `<section class="compare-hero compare-hero-calm" data-compare-hero="single">
     <p class="compare-hero-kicker">One store</p>
     <h2>1 store is already cheapest</h2>
     <p class="muted">${escapeHtml(store)} already covers this list at the lowest total.</p>
+    ${compareLine}
+    ${callout}
   </section>`;
 }
 
@@ -107,8 +161,12 @@ export function handoffStatusHtml(status) {
       const label = escapeHtml(action.label || "");
       const kind = escapeHtml(action.kind || "ghost");
       const cls = kind === "primary" ? "primary" : "ghost";
+      const href = action.href ? allowedHandoffHref(action.href) : "";
+      if (href) {
+        return `<a class="${cls} handoff-status-btn" href="${escapeHtml(href)}" rel="noopener" data-handoff-action="${escapeHtml(action.id || "")}">${label}</a>`;
+      }
       if (action.href) {
-        return `<a class="${cls} handoff-status-btn" href="${escapeHtml(action.href)}" rel="noopener" data-handoff-action="${escapeHtml(action.id || "")}">${label}</a>`;
+        return `<span class="${cls} handoff-status-btn" data-handoff-action="${escapeHtml(action.id || "")}">${label}</span>`;
       }
       return `<button type="button" class="${cls} handoff-status-btn" data-handoff-action="${escapeHtml(action.id || "")}">${label}</button>`;
     })
@@ -141,3 +199,12 @@ export function instoreHeaderHtml({ checked, total, subtotal } = {}) {
 }
 
 export const LIST_STARTERS = ["bananas", "milk", "eggs", "bread", "chicken"];
+
+export function listStarterHtml() {
+  return `<div class="starter-row" id="list-starters">
+    <button type="button" data-list-starter="bananas">Bananas</button>
+    <button type="button" data-list-starter="milk">Milk</button>
+    <button type="button" data-list-starter="eggs">Eggs</button>
+    <button type="button" data-list-starter="bread">Bread</button>
+  </div>`;
+}
