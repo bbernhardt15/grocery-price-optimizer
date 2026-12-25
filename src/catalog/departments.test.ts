@@ -41,6 +41,14 @@ describe("mapToDepartment", () => {
     assert.equal(mapToDepartment(undefined, "Abreva Cold Sore Cream").departmentId, "personal-care");
     assert.equal(mapToDepartment(undefined, "PAAS Easter Egg Dye Kit").departmentId, "other");
     assert.equal(mapToDepartment(undefined, "Cadbury Creme Egg").departmentId, "snacks");
+    assert.equal(mapToDepartment(["Dairy", "Butter"], "Kroger Butter Flavored Jumbo Biscuits").departmentId, "bakery");
+    assert.equal(mapToDepartment(undefined, "Crescent Dinner Rolls").departmentId, "bakery");
+    assert.equal(mapToDepartment(undefined, "Pillsbury Grands!").departmentId, "bakery");
+    assert.equal(mapToDepartment(["Produce"], "Rao's pizza sauce").departmentId, "pantry");
+    assert.equal(mapToDepartment(["Produce"], "Simple Truth garlic paste").departmentId, "pantry");
+    assert.equal(mapToDepartment(["Produce"], "Nasoya Tofu").departmentId, "deli");
+    assert.equal(mapToDepartment(["Meat"], "Kroger sliced turkey sandwich meat").departmentId, "deli");
+    assert.equal(mapToDepartment(["Meat & Seafood"], "Hormel Compleats refrigerated entree").departmentId, "deli");
     const started = Date.now();
     for (let i = 0; i < 2000; i += 1) {
       mapToDepartment(undefined, i % 2 === 0 ? "Bengay Ultra Strength Cream" : "Large Eggs");

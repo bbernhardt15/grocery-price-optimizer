@@ -2,6 +2,7 @@ import {
   groceryScopeDenial,
   isSodaMakerConsumableName,
   isSodaMakerHardwareName,
+  stripPromoTags,
   stripPromoTote,
 } from "./groceryScope";
 
@@ -1194,7 +1195,7 @@ function groceryNameFalseFriend(name: string): string | null {
 }
 
 function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: boolean } | { mapped?: undefined; blockHealth: boolean } {
-  const text = stripPromoTote(name.trim());
+  const text = stripPromoTags(name.trim());
   if (!text) {
     return { blockHealth: false };
   }
@@ -1255,6 +1256,31 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (/\b(?:training pants|pull-?ups)\b/i.test(text)) {
     return { mapped: departmentFromName("baby", "training-pants", "Diapers"), blockHealth: true };
+  }
+  if (
+    /\b(?:biscuits?|crescent(?:\s+dinner)?\s+rolls?|dinner\s+rolls?|cinnamon\s+rolls?)\b/i.test(text) &&
+    !/\b(?:mix|kit|gravy|flour)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("bakery", "refrigerated-dough", "Rolls & Bagels"), blockHealth: true };
+  }
+  if (/\bpillsbury\b/i.test(text) && /\b(?:grands!?|biscuits?|crescent|rolls?)\b/i.test(text)) {
+    return { mapped: departmentFromName("bakery", "refrigerated-dough", "Rolls & Bagels"), blockHealth: true };
+  }
+  if (/\bpizza\s+sauce\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "pizza-sauce", "Canned"), blockHealth: true };
+  }
+  if (/\bgarlic\s+paste\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "garlic-paste", "Condiments"), blockHealth: true };
+  }
+  if (/\btofu\b/i.test(text) && !/\b(?:chips?|jerky|snack)\b/i.test(text)) {
+    return { mapped: departmentFromName("deli", "tofu", "Prepared"), blockHealth: true };
+  }
+  if (
+    /\b(?:sandwich|deli|luncheon)\s+(?:meat|turkey|ham|chicken|beef|roast)\b/i.test(text) ||
+    /\b(?:sliced|shaved)\s+(?:turkey|ham|chicken|beef|roast beef|pastrami|salami|bologna)\b/i.test(text) ||
+    (/\bhormel\b/i.test(text) && /\b(?:compleats|entree|entrée|meal|tray)\b/i.test(text))
+  ) {
+    return { mapped: departmentFromName("deli", "sliced-or-prepared", "Sliced Meat"), blockHealth: true };
   }
   if (/\b(?:pasta|spaghetti)\b/i.test(text) && /\bbeauty\b/i.test(text)) {
     return { mapped: departmentFromName("pantry", "pasta", "Pasta & Rice"), blockHealth: true };
@@ -1447,7 +1473,7 @@ export function mapToDepartment(
 ): MappedDepartment {
   const labels = (categories ?? []).map((entry) => entry.trim()).filter(Boolean);
   const other = departmentById("other") ?? DEPARTMENTS[DEPARTMENTS.length - 1];
-  name = stripPromoTote(name);
+  name = stripPromoTags(name);
   const named = nameOverride(name);
   if (named.mapped) {
     return named.mapped;

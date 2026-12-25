@@ -114,4 +114,19 @@ describe("parsePackageSize", () => {
       unitPriceText: "$0.20/ct",
     });
   });
+
+  it("prices a variable-weight tray from the average of the labeled range", () => {
+    const tray = parsePackageSize("1.0 - 3.3 lb Tray");
+    assert.ok(tray);
+    assert.equal(tray.dimension, "weight");
+    assert.ok(Math.abs(tray.amount - 2.15 * 16) < 0.05, `amount ${tray.amount}`);
+    assert.match(tray.label, /1 - 3\.3 lb/);
+    const unit = formatUnitPrice(8.6, tray);
+    assert.ok(unit);
+    assert.equal(unit.unitPriceText, "$4.00/lb");
+    assert.notEqual(unit.unitPriceText, "$0.25/lb");
+    const named = parsePackageSize("Tyson All Natural Boneless, Skinless Chicken Breasts, 1.0 - 3.3 lb Tray");
+    assert.ok(named);
+    assert.equal(formatUnitPrice(8.6, named)?.unitPriceText, "$4.00/lb");
+  });
 });

@@ -16,6 +16,27 @@ import { lookupCatalogBarcode } from "../catalog/barcodeLookup";
 import { requirePlanZip } from "../serviceArea";
 
 const router = Router();
+const BROWSE_PAGE_TTL_MS = 20_000;
+const browsePageCache = new Map<string, { expiresAt: number; body: unknown }>();
+
+function browseCacheKey(req: Request, zipCode: string): string {
+  return [
+    zipCode,
+    String(req.query.department ?? "all"),
+    String(req.query.q ?? req.query.query ?? ""),
+    String(req.query.cursor ?? "0"),
+    String(req.query.sort ?? "relevance"),
+    String(req.query.limit ?? "24"),
+    String(req.query.subcategory ?? ""),
+    String(req.query.store ?? ""),
+    String(req.query.brand ?? ""),
+    String(req.query.onSale ?? ""),
+    String(req.query.storeBrand ?? ""),
+    String(req.query.minPrice ?? ""),
+    String(req.query.maxPrice ?? ""),
+    String(req.query.size ?? req.query.sizeClass ?? ""),
+  ].join("|");
+}
 
 const SORTS = new Set<BrowseSort>(["relevance", "price", "unitPrice", "name", "onSale"]);
 const SIZE_CLASSES = new Set<SizeClass>(["any", "small", "standard", "bulk"]);
@@ -239,6 +260,13 @@ router.get("/catalog/browse", async (req, res) => {
   }
   const sortRaw = String(req.query.sort ?? "");
   const sizeRaw = String(req.query.size ?? req.query.sizeClass ?? "");
+  const cacheKey = browseCacheKey(req, zipCode);
+  const cachedPage = browsePageCache.get(cacheKey);
+  if (cachedPage && cachedPage.expiresAt > Date.now()) {
+    res.setHeader("Cache-Control", "private, max-age=15");
+    res.json(cachedPage.body);
+    return;
+  }
   try {
     const page = await browseCatalog({
       ...(req.query.q || req.query.query ? { query: String(req.query.q ?? req.query.query) } : {}),
@@ -256,7 +284,14 @@ router.get("/catalog/browse", async (req, res) => {
       ...(req.query.cursor ? { cursor: String(req.query.cursor) } : {}),
       ...(zipCode ? { zipCode } : {}),
     });
-    res.json(capBrowsePage(page));
+    const body = capBrowsePage(page);
+    browsePageCache.set(cacheKey, { expiresAt: Date.now() + BROWSE_PAGE_TTL_MS, body });
+    if (browsePageCache.size > 200) {
+      const oldest = browsePageCache.keys().next().value;
+      if (oldest) browsePageCache.delete(oldest);
+    }
+    res.setHeader("Cache-Control", "private, max-age=15");
+    res.json(body);
   } catch (error) {
     captureServerException(error);
     const message = error instanceof Error ? error.message : String(error);

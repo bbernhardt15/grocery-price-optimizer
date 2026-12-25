@@ -101,6 +101,15 @@ export function stripPromoTote(name: string): string {
   return name.replace(/\s*(?:\+|with)\s*(?:free\s+)?(?:reusable\s+)?totes?(?:\s+bags?)?\s*$/i, "").trim();
 }
 
+/** Shelf shout-outs such as "BIG DEAL!" are not part of the product name. */
+export function stripPromoTags(name: string): string {
+  return stripPromoTote(name)
+    .replace(/\s*[–—-]\s*big deal!+/gi, " ")
+    .replace(/\bbig deal!+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Microwave-ready meals, cups, and pouches are food, not ovens. */
 export function isMicrowaveFoodName(name: string): boolean {
   const text = name.trim();

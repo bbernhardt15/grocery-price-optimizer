@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { demoBrowseProducts, demoRecords } from "./demoCatalog";
 import { catalogCoverage, type CoverageFlags } from "./coverage";
-import { broadenQuery, facetsFor, filterProducts, paginateProducts, sortProducts } from "./browse";
+import { broadenQuery, collapseNearDuplicateProducts, facetsFor, filterProducts, paginateProducts, sortProducts } from "./browse";
 import { familyFromQuery, preferRealImages, productMatchesFamily } from "./stapleFamilies";
 import { rankSearchResults } from "../shopper/searchRank";
 import { groupOffersByUpc, krogerLookupCodes, upcForStorage, walmartLookupCodes } from "./normalize";
@@ -12,6 +12,7 @@ import { gapsForProduct } from "./substitutes";
 import type { BrowseProduct, BrowseSort, CatalogGap, RawCatalogRecord, SizeClass, StoreCoverage } from "./types";
 import { CatalogCache } from "../models/CatalogCache";
 import { krogerService } from "../krogerService";
+import { withDeadline } from "../withDeadline";
 import { upsertLiveProducts } from "../priceCache";
 import { krogerApiConfigured } from "../pricing/krogerProvider";
 import { partnerProvidersFromEnv, partnerStoreNamesFromEnv } from "../pricing/partnerProviders";
@@ -31,7 +32,7 @@ import { searchTermsFor } from "./searchTerms";
 import { spokenTranscriptAliases } from "../productSearchQuery";
 import { ingestConfig } from "../ingest/config";
 import { noteCatalogDemand } from "../ingest/demand";
-import { readRecordsByUpc, readStoredById, readStoredRecords } from "../ingest/readStore";
+import { catalogHasLiveStore, readRecordsByUpc, readStoredById, readStoredRecords } from "../ingest/readStore";
 import { readKrogerStore } from "../krogerLocationCache";
 import { upsertCatalogRecords } from "../ingest/upsert";
 import { isReleaseStore, restrictReleaseBanners, restrictReleaseCoverage, restrictReleaseProduct, restrictReleaseTile } from "./releaseStores";
@@ -165,7 +166,7 @@ function demoRecordsFor(scope: { departmentId?: string; query?: string }): RawCa
   });
 }
 
-async function krogerLocation(zipCode?: string): Promise<string | undefined> {
+async function krogerLocation(zipCode?: string, allowLive = true): Promise<string | undefined> {
   if (!zipCode) {
     return undefined;
   }
@@ -173,7 +174,7 @@ async function krogerLocation(zipCode?: string): Promise<string | undefined> {
   if (cached) {
     return cached;
   }
-  if (!krogerApiConfigured()) {
+  if (!allowLive || !krogerApiConfigured()) {
     return undefined;
   }
   try {
@@ -407,7 +408,9 @@ async function loadScope(
   });
 
   if (ingestConfig().dbFirst && mongoose.connection.readyState === 1) {
-    const locationId = await krogerLocation(zipCode);
+    // Warm database browse uses the cached Kroger location only. A live
+    // location lookup is what stretched Meat & Seafood into several seconds.
+    const locationId = await krogerLocation(zipCode, false);
     const stored = await readStoredRecords({
       ...(departmentId ? { departmentId } : {}),
       ...(query ? { query } : {}),
@@ -417,18 +420,16 @@ async function loadScope(
     });
     if (stored.records.length > 0) {
       const stores = new Set(stored.storeNames.map((store) => store.toLowerCase()));
+      const [walmartLive, krogerLive] = await Promise.all([
+        stores.has("walmart") ? Promise.resolve(true) : catalogHasLiveStore("Walmart"),
+        stores.has("kroger") ? Promise.resolve(true) : catalogHasLiveStore("Kroger"),
+      ]);
+      if (walmartLive) stores.add("walmart");
+      if (krogerLive) stores.add("kroger");
       const supplement = demo.filter((record) => !stores.has(record.storeName.toLowerCase()));
       const warnings = [...stored.warnings];
-      const weekly = scopeNeedsFeed(scope)
-        ? await fetchWeeklyAdRecords({
-            ...(zipCode ? { zipCode } : {}),
-            ...(query ? { query } : {}),
-            ...(departmentId ? { departmentId } : {}),
-            warnings,
-          })
-        : [];
       return {
-        products: groupOffersByUpc([...supplement, ...stored.records, ...weekly]),
+        products: groupOffersByUpc([...supplement, ...stored.records]),
         warnings,
         cached: true,
         fromDatabase: true,
@@ -623,7 +624,9 @@ export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
     {
       ...(departmentId && departmentId !== "all" ? { departmentId } : {}),
       ...(query ? { query } : {}),
-      maxScan: Math.min(ingestConfig().browseScan, pageLimit * 6),
+      maxScan: query
+        ? Math.min(ingestConfig().browseScan, Math.max(pageLimit * 6, 96))
+        : ingestConfig().browseScan,
     },
     request.zipCode
   );
@@ -656,7 +659,8 @@ export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
       filtered = filterProducts(scope.products, { ...filters, query: broader });
     }
   }
-  const families = groupBrowseFamilies(filtered).map((tile) => preferPackFromQuery(tile, query || ""));
+  const collapsed = collapseNearDuplicateProducts(filtered);
+  const families = groupBrowseFamilies(collapsed).map((tile) => preferPackFromQuery(tile, query || ""));
   const sort = request.sort ?? "relevance";
   const ranked = rankSearchResults(families, { query: query || "", family: familyId });
   const sorted =
@@ -668,17 +672,20 @@ export async function browseCatalog(request: BrowseQuery): Promise<BrowsePage> {
   const offset = Number(request.cursor ?? "0");
   const limit = Math.min(Math.max(request.limit ?? 24, 1), 48);
   const page = paginateProducts(sorted, offset, limit);
+  const seenIds = new Set<string>();
   const items = page.items
     .map((family) => withVariantGaps(family, scope.products))
     .flatMap((family) => {
       const kept = restrictReleaseTile(family);
-      return kept ? [kept] : [];
+      if (!kept || seenIds.has(kept.id)) return [];
+      seenIds.add(kept.id);
+      return [kept];
     });
 
   let weeklyAdBanners: WeeklyAdBannerHit[] | undefined;
-  if (request.zipCode && flippConsumerEnabled()) {
+  if (request.zipCode && flippConsumerEnabled() && !scope.fromDatabase) {
     try {
-      weeklyAdBanners = await listWeeklyAdBanners(request.zipCode);
+      weeklyAdBanners = await withDeadline(listWeeklyAdBanners(request.zipCode), 400, []);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       scope.warnings.push(`Weekly-ad banner list failed: ${message}`);

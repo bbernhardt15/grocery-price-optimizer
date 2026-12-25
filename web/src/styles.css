@@ -135,6 +135,10 @@ a { color: var(--cobalt); }
   color: var(--muted);
   font-size: 13px;
 }
+.compare-status { min-height: 1.35em; }
+.compare-refresh { width: 100%; margin: 0 0 12px; }
+.compare-results { min-height: 220px; }
+.compare-placeholder { min-height: 132px; }
 
 .search {
   display: flex;

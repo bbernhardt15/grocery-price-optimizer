@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { facetsFor, filterProducts, paginateProducts, sizeClassOf, sortProducts } from "./browse";
+import { collapseNearDuplicateProducts, facetsFor, filterProducts, paginateProducts, sizeClassOf, sortProducts } from "./browse";
 import { demoBrowseProducts } from "./demoCatalog";
 import { matchBrowseQuery } from "../../public/shopper/matchSheet.js";
 import type { BrowseProduct, CatalogOffer } from "./types";
@@ -255,5 +255,33 @@ describe("filter and sort", () => {
       });
     const facets = facetsFor([hammer("Arm & Hammer", "a"), hammer("Arm and Hammer", "b"), hammer("Tide", "c")]);
     assert.deepEqual(facets.brands, ["Arm & Hammer", "Tide"]);
+  });
+
+  it("collapses identical name/brand/size rows and keeps distinct brands", () => {
+    const first = product({
+      id: "eggs-a",
+      name: "Large Eggs",
+      brand: "Kroger",
+      sizeLabel: "12 ct",
+      offers: [offer({ storeName: "Kroger", price: 2.5 })],
+    });
+    const twin = product({
+      id: "eggs-b",
+      name: "Large Eggs",
+      brand: "Kroger",
+      sizeLabel: "12 ct",
+      offers: [offer({ storeName: "Walmart", price: 2.2 })],
+    });
+    const otherBrand = product({
+      id: "eggs-c",
+      name: "Large Eggs",
+      brand: "Great Value",
+      sizeLabel: "12 ct",
+      offers: [offer({ storeName: "Walmart", price: 2.1 })],
+    });
+    const collapsed = collapseNearDuplicateProducts([first, twin, otherBrand, first]);
+    assert.equal(collapsed.length, 2);
+    assert.equal(collapsed[0]?.offers.length, 2);
+    assert.equal(collapsed[1]?.brand, "Great Value");
   });
 });
