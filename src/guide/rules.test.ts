@@ -554,6 +554,21 @@ describe("Gitter guide rules", () => {
     assert.doesNotMatch(`${guide}\n${css}`, /meal plan|recipe ideas|dinner idea/i);
   });
 
+  it("does not show or swap the welcome card while the list is still hydrating", () => {
+    assert.equal(decideGuide({ ...view({ hydrating: true }), settings: emptyGuideSettings(), session: createGuideSession() }), null);
+    const held = presentGuide({
+      settings: emptyGuideSettings(),
+      session: createGuideSession(),
+      view: view({ itemCount: 4, listNames: ["Milk"], hydrating: true }),
+      current: { moment: "welcome", line: "Hey. What are we picking up this week?", chips: [] },
+    });
+    assert.equal(held.defer, true);
+    assert.equal(held.current?.moment, "welcome");
+    assert.equal(held.session.shown["before-review"], undefined);
+    assert.match(css, /content:\s*none/);
+    assert.doesNotMatch(css, /body:has\(#gitter-guide:not\(\[hidden\]\)\)::before \{[^}]*background:\s*var\(--backdrop\)/);
+  });
+
   it("keeps a visible prompt up before a different one can replace it", () => {
     const current = { moment: "before-review" as const, line: "Check prices", chips: [] };
     const next = { moment: "review-next" as const, line: "Lysol", chips: [] };

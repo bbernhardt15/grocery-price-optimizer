@@ -27,6 +27,16 @@ const READY_CHICKEN = /\b(?:fried|breaded|nugget|nuggets|popcorn|crispy|battered
 const SUPPLY = /\b(?:detergent|soap|pods?|pacs?|tablets?|rinse aid|liquid|gel)\b/i;
 const APPLIANCE_TEXT = /\b(?:appliances?|undercounter|under-counter|glasswashers?|built-?in booster|\d{2,3}\s*-\s*\d{2,3}\s*v|\b\d{3}\s*v\b|kitchen equipment)\b/i;
 const MACHINE = /\b(?:dishwasher|washer|oven|refrigerator|freezer|range|stove|microwave)\b/i;
+const APPLIANCE_HARDWARE =
+  /\b(?:commercial|industrial|undercounter|under-counter|glasswashers?|built-?in booster|\d{2,3}\s*-\s*\d{2,3}\s*v)\b/i;
+const LIVESTOCK_FEED =
+  /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|egg maker(?:\s+\w+){0,4}\s+feed|pen pals|adm animal nutrition|adm alliance nutrition)\b/i;
+const DONATION = /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b|\bzero hunger zero waste\b/i;
+const KITCHENWARE =
+  /\b(?:ulu bowl|bowl sets?|flying eagle|flatware sets?|dinnerware sets?)\b/i;
+const BABY_MACHINE =
+  /\b(?:formula pro|formula dispenser|bottle sterilizers?|baby food makers?|wipe warmers?)\b/i;
+const PET_TREAT_AISLE = /\b(?:for dogs?|for cats?|dog treats?|cat treats?|jerky (?:tenders?|bites?) for dogs?)\b/i;
 
 function groceryTitle(name) {
   return String(name || "")
@@ -48,6 +58,9 @@ export function isNonGroceryProduct(product) {
   const dept = String(product?.departmentId || "").toLowerCase();
   if (dept === "other") return true;
   const text = blob(product, true);
+  if (LIVESTOCK_FEED.test(text) || DONATION.test(text) || KITCHENWARE.test(text) || BABY_MACHINE.test(text)) return true;
+  if (PET_TREAT_AISLE.test(text) && dept !== "pet") return true;
+  if (APPLIANCE_HARDWARE.test(text) && (MACHINE.test(text) || APPLIANCE_TEXT.test(text))) return true;
   if (APPLIANCE_TEXT.test(text) && !SUPPLY.test(text)) return true;
   if (/\b(?:commercial|industrial)\b/i.test(text) && MACHINE.test(text) && !SUPPLY.test(text)) return true;
   if (/\bdishwashers?\b/i.test(text) && !SUPPLY.test(text)) return true;

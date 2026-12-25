@@ -278,7 +278,7 @@ for (const size of [
     await unlock(page);
     await expect(page.locator("#usuals-toggle")).toBeVisible();
     await expect(page.locator("#usuals-count")).toHaveText("1");
-    await expect(page.locator("#app-version")).toContainText("v111");
+    await expect(page.locator("#app-version")).toContainText("v112");
     await page.locator('#step-bar [data-tab="account"]').click();
     await expect(page.locator("#app-version")).toBeVisible();
   });
@@ -624,7 +624,7 @@ for (const size of [
     });
     await unlock(page);
     await page.locator('#step-bar [data-tab="account"]').click();
-    await expect(page.locator("#app-version")).toHaveText(/^v111 · [0-9a-f]{7}$/i);
+    await expect(page.locator("#app-version")).toHaveText(/^v112 · [0-9a-f]{7}$/i);
   });
 
   test(`the receipt cart moves as reading progresses at ${size.width}x${size.height}`, async ({ page }) => {

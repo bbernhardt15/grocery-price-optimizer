@@ -181,6 +181,15 @@ const RULES: readonly Rule[] = [
   { test: /tortilla/i, departmentId: "bakery", subcategory: "Tortillas" },
   { test: /bread|bakery|bun\b/i, departmentId: "bakery", subcategory: "Bread" },
   { test: /\bdeli\b|sliced turkey|sliced ham|sliced meat|lunch ?meat/i, departmentId: "deli", subcategory: "Sliced Meat" },
+  { test: /\b(?:steak|bbq|barbecue|worcestershire|hot)\s+sauce\b|\ba\.?\s*1\.?\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  { test: /\b(?:red |white )?wine vinegar\b/i, departmentId: "pantry", subcategory: "Condiments" },
+  {
+    test: /\b(?:wines?|malbec|chardonnay|cabernet|merlot|pinot(?:\s+noir|\s+grigio)?|riesling|prosecco|champagne|sauvignon)\b/i,
+    departmentId: "beverages",
+  },
+  { test: /\b(?:mashed|instant|scalloped|au gratin)\b[^.]{0,40}\bpotato|\bpotato(?:es)?\s+(?:flakes|pearls|buds)\b/i, departmentId: "pantry" },
+  { test: /\bmac(?:aroni)?\s*(?:and|&|n)\s*cheese\b/i, departmentId: "pantry" },
+  { test: /\b(?:tvp|textured vegetable protein|sesame seeds?)\b/i, departmentId: "pantry", subcategory: "Nuts & Seeds" },
   { test: /salmon|shrimp|seafood|fish fillet/i, departmentId: "meat-seafood", subcategory: "Seafood" },
   { test: /chicken|poultry/i, departmentId: "meat-seafood", subcategory: "Chicken" },
   { test: /ground beef|\bbeef\b|steak/i, departmentId: "meat-seafood", subcategory: "Beef" },
@@ -1191,6 +1200,14 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   }
   if (/\bdiaper\s+pins?\b/i.test(text)) {
     return { mapped: departmentFromName("other", "diaper-pins"), blockHealth: true };
+  }
+  if (
+    /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition)\b/i.test(text) ||
+    /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b/i.test(text) ||
+    /\b(?:ulu bowl|bowl sets?|flying eagle)\b/i.test(text) ||
+    /\b(?:formula pro|formula dispenser)\b/i.test(text)
+  ) {
+    return { mapped: departmentFromName("other", "out-of-scope-browse"), blockHealth: true };
   }
   if (/\blitter[-\s]*robot\b/i.test(text)) {
     return { mapped: departmentFromName("other", "litter-robot"), blockHealth: true };

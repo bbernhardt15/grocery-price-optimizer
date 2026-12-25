@@ -150,11 +150,18 @@ function clearTripNote(session) {
 function normalizeName(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
+function foldProductName(value) {
+  return normalizeName(value).replace(/\bstuff\b/g, "stuf").replace(/\boreos\b/g, "oreo").replace(/\s+/g, " ").trim();
+}
 function namesMatch(left, right) {
-  const a = normalizeName(left);
-  const b = normalizeName(right);
+  const a = foldProductName(left);
+  const b = foldProductName(right);
   if (!a || !b) return false;
   if (a === b) return true;
+  const leftWords = a.split(" ").filter((word) => word.length > 2);
+  const rightWords = new Set(b.split(" ").filter((word) => word.length > 2));
+  const shared = leftWords.filter((word) => rightWords.has(word));
+  if (shared.length >= 2 && (shared.includes("oreo") || shared.includes("coke") || shared.includes("cola"))) return true;
   const shorter = a.length <= b.length ? a : b;
   const longer = a.length <= b.length ? b : a;
   if (shorter.length < 3) return false;
@@ -311,6 +318,7 @@ function typeFrames(line, _reduced) {
 function decideGuide(input = {}) {
   const settings = input.settings ? parseGuideSettings(input.settings) : emptyGuideSettings();
   if (guideIsOff(settings)) return null;
+  if (input.hydrating) return null;
   const session = input.session || createGuideSession();
   const step = surface(input.step);
   const itemCount = Math.max(0, Math.floor(Number(input.itemCount) || 0));
@@ -409,6 +417,7 @@ function decideGuide(input = {}) {
   return null;
 }
 function applyGuideFrame(current, next, options = {}) {
+  if (options.hydrating) return { prompt: current, defer: true, hidden: !current };
   if (options.holding) return { prompt: current, defer: true, hidden: false };
   if (options.dialogOpen || options.fieldFocused) return { prompt: null, defer: true, hidden: true };
   return { prompt: next, defer: false, hidden: !next };
@@ -437,7 +446,7 @@ function presentGuide(input = {}) {
   const current = input.current || null;
   const packed = { ...view, settings, session };
   const decision = decideGuide(packed);
-  const frame = applyGuideFrame(current, decision, input);
+  const frame = applyGuideFrame(current, decision, { ...input, hydrating: Boolean(view.hydrating) });
   const onReview = surface(view.step) === "review";
   if (current?.moment === "review-next" && !onReview) {
     return { session, current: null, defer: false, hidden: true };
