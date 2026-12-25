@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { addNamedItem, groceryListPayload, groupByAisle, parsePastedList } from "./list";
+import { compareBreakdown, formatFreshness } from "./compareMath";
+import { fiveDigitZip, formatMoney, savingsAmount } from "./money";
+import type { OptimizePlan } from "./types";
+
+describe("new shopper list helpers", () => {
+  it("adds named items and groups them by aisle", () => {
+    const list = addNamedItem([], "Milk", { departmentName: "Dairy & Eggs" });
+    const again = addNamedItem(list, "Milk");
+    assert.equal(again[0]?.quantity, 2);
+    assert.equal(groupByAisle(again)[0]?.aisle, "Dairy & Eggs");
+    assert.deepEqual(groceryListPayload(again), ["2x Milk"]);
+  });
+
+  it("parses a pasted list", () => {
+    assert.deepEqual(parsePastedList("milk\n- eggs, bread"), ["milk", "eggs", "bread"]);
+  });
+});
+
+describe("money and zip helpers", () => {
+  it("formats prices and ZIP digits", () => {
+    assert.equal(formatMoney(3.5), "$3.50");
+    assert.equal(savingsAmount(4, 3.5), 0.5);
+    assert.equal(fiveDigitZip("45a102xx"), "45102");
+  });
+});
+
+describe("compare math", () => {
+  it("shows split savings against the cheaper single store", () => {
+    const plan: OptimizePlan = {
+      total: 8.5,
+      unavailable: [],
+      stores: [
+        {
+          storeName: "Kroger",
+          subtotal: 4,
+          items: [
+            {
+              query: "milk",
+              name: "Milk",
+              brand: "Kroger",
+              storeName: "Kroger",
+              price: 4,
+              quantity: 1,
+              itemTotal: 4,
+              offers: [
+                { storeName: "Kroger", name: "Milk", price: 4 },
+                { storeName: "Walmart", name: "Milk", price: 4.5 },
+              ],
+            },
+          ],
+        },
+        {
+          storeName: "Walmart",
+          subtotal: 4.5,
+          items: [
+            {
+              query: "eggs",
+              name: "Eggs",
+              brand: "GV",
+              storeName: "Walmart",
+              price: 4.5,
+              quantity: 1,
+              itemTotal: 4.5,
+              offers: [
+                { storeName: "Kroger", name: "Eggs", price: 5 },
+                { storeName: "Walmart", name: "Eggs", price: 4.5 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const breakdown = compareBreakdown(plan, "Ralphs");
+    assert.equal(breakdown.splitBetter, true);
+    assert.equal(breakdown.bestSingle?.storeName, "Ralphs");
+    assert.equal(breakdown.savings, 0.5);
+  });
+
+  it("labels stale prices in plain language", () => {
+    const now = Date.parse("2026-12-25T12:00:00Z");
+    assert.match(formatFreshness("2026-12-24T12:00:00Z", now), /Saved 1 day ago/);
+  });
+});

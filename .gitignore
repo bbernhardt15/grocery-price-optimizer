@@ -12,6 +12,10 @@ public/sentry.js.map
 # Generated shopper JS bundles. HTML points at the versioned files.
 public/bundles/
 
+# Vite shopper app
+web/dist/
+web/node_modules/
+
 # Capacitor native build output and signing material
 android/.gradle/
 android/build/
