@@ -1241,6 +1241,29 @@ function nameOverride(name: string): { mapped: MappedDepartment; blockHealth: bo
   if (!text) {
     return { blockHealth: false };
   }
+  if (
+    /\b(?:banana\s+boat|sunscreen)\b/i.test(text) ||
+    (/\bspf\s*\d+/i.test(text) && /\b(?:mist|lotion|spray|sunscreen|coverage)\b/i.test(text))
+  ) {
+    return { mapped: personalCareFromName("Body", "sunscreen"), blockHealth: true };
+  }
+  if (
+    /\b(?:finger\s*brush(?:es)?|fingerbrushes|baby\s+toothbrushes?|infant\s+toothbrushes?)\b/i.test(text) ||
+    (/\bnuk\b/i.test(text) && /\b(?:brush|toothbrush|fingerbrush)\b/i.test(text))
+  ) {
+    return { mapped: departmentFromName("personal-care", "baby-fingerbrush", "Oral Care"), blockHealth: true };
+  }
+  if (/\b(?:slow[-\s]?cooker sauces?|cooking sauces?)\b/i.test(text)) {
+    return { mapped: departmentFromName("pantry", "cooking-sauce", "Condiments"), blockHealth: true };
+  }
+  if (
+    (/\bpurina\b/i.test(text) && /\b(?:dog|cat|puppy|kitten|treats?|foods?|chow)\b/i.test(text)) ||
+    /\b(?:cat|kitten)\s+treats?\b/i.test(text) ||
+    /\bbeyond\s+eggs\b/i.test(text) ||
+    (/\bbeyond\b/i.test(text) && /\b(?:cat|kitten|pet|treats?|whitefish|grain[-\s]?free)\b/i.test(text))
+  ) {
+    return { mapped: departmentFromName("pet", "pet-food", "Cat"), blockHealth: true };
+  }
   if (/\bdiaper\s+pins?\b/i.test(text)) {
     return { mapped: departmentFromName("other", "diaper-pins"), blockHealth: true };
   }
