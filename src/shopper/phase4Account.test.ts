@@ -44,7 +44,7 @@ describe("Phase 4 Account, polish, and shell", () => {
     assert.match(html, /FIVE:25 ENTERPRISES, LLC/);
     assert.match(html, /id="app-version"/);
     assert.match(html, /id="list-trip-extras"/);
-    assert.equal(SHELL_CACHE, "v117");
+    assert.equal(SHELL_CACHE, "v118");
     assert.match(css, /min-height:\s*44px/);
     assert.match(app, /list-trip-extras/);
     assert.match(app, /extras\.open = true/);

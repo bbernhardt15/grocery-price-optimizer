@@ -55,7 +55,7 @@ describe("shopper shell serving", () => {
     assert.equal(sw.status, 200);
     assert.match(sw.headers.get("cache-control") || "", /no-cache/);
     const worker = await sw.text();
-    assert.match(worker, /grocery-gitter-next-v117/);
+    assert.match(worker, /grocery-gitter-next-v118/);
   });
 
   it("keeps the legacy shell on /legacy and still serves versioned bundles", async () => {
