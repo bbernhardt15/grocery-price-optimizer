@@ -139,7 +139,7 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
 
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("#trip")).toContainText("$5.70");
-  await expect(page.locator(".savings-card")).not.toContainText("$0.00");
+  await expect(page.locator(".compare-hero")).not.toContainText("$0.00");
   await expect(page.locator("[data-flow='plan']")).not.toHaveAttribute("aria-busy", "true");
   await expect(page.locator("[data-review-stable='loading']")).toHaveCount(0);
   const kroger = page.locator("[data-store='Kroger'] .review-store-head");
@@ -157,7 +157,7 @@ test("Review paints a priced partial, chat import is full screen, and Not here i
 
   const guideLater = page.locator("#gitter-guide").getByRole("button", { name: "No thanks" });
   if (await guideLater.isVisible().catch(() => false)) await guideLater.click();
-  await page.getByRole("button", { name: "In-store" }).click();
+  await page.getByRole("button", { name: "Shop In-Store" }).click();
   await expect(page.locator(".shop-name").first()).toBeVisible();
   await expect(page.locator("[data-not-here]")).toHaveCount(0);
 });

@@ -206,6 +206,8 @@ describe("tenth phone test onboarding", () => {
   it("drops the empty list square and explains price alerts", () => {
     const escape = (value: string) => value.replace(/"/g, "&quot;");
     assert.match(listThumbHtml("", escape), /product-placeholder/);
+    assert.match(listThumbHtml("", "Milk"), /list-thumb-badge/);
+    assert.match(listThumbHtml("", "Milk"), />M</);
     assert.match(listThumbHtml("   ", escape), /product-placeholder/);
     assert.match(listThumbHtml("https://cdn.example/milk.jpg", escape), /src="https:\/\/cdn\.example\/milk\.jpg"/);
     assert.equal(listAlertStateLabel(false), "Off");

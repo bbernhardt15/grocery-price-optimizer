@@ -65,8 +65,8 @@ describe("eleventh phone test", () => {
     assert.match(html, /<span>Shop<\/span>/);
     assert.match(html, /<span>Compare<\/span>/);
     assert.match(html, /<span>Account<\/span>/);
-    assert.match(html, /aria-label="In-store"/);
-    assert.match(html, /Shop in store/);
+    assert.match(html, /Shop In-Store/);
+    assert.match(app, /data-flow="shop"/);
     assert.match(html, /class="tab-icon"/);
     assert.match(css, /\.bottom-dock \{[\s\S]*box-shadow/);
     assert.match(css, /\.step-bar button\[aria-current="step"\]/);
@@ -449,6 +449,7 @@ describe("eleventh phone test at 390px", { timeout: 60_000, skip: chrome ? false
         document.body.append(pad);
       });
       await page.click('#step-bar [data-tab="account"]');
+      await page.waitForSelector("#app-drawer.is-open");
       await page.$eval("#settings-open", (button) => {
         button.scrollIntoView({ block: "center" });
       });

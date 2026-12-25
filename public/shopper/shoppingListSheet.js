@@ -22,5 +22,5 @@ export function alertControlVisible(state) {
  */
 export function listRemoveHtml(itemId, title, escape) {
   const safe = typeof escape === "function" ? escape : (value) => String(value ?? "");
-  return `<button type="button" class="text-btn list-remove" data-list-remove="${safe(itemId)}" aria-label="Remove ${safe(title)}">Remove</button>`;
+  return `<button type="button" class="list-remove" data-list-remove="${safe(itemId)}" aria-label="Remove ${safe(title)}"><span aria-hidden="true">×</span></button>`;
 }

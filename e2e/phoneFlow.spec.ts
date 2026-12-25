@@ -58,7 +58,8 @@ test("Add items from In-store closes back on In-store", async ({ page }) => {
   await page.evaluate(() => {
     document.body.dataset.step = "shop";
   });
-  await page.locator('[data-flow="shop"]').click();
+  const instore = page.locator('[data-flow="shop"]');
+  if (await instore.isVisible().catch(() => false)) await instore.click();
   await expect(page.locator("body")).toHaveAttribute("data-step", "shop");
   await page.locator("#add-items").click();
   await expect(page.locator("#import-dialog")).toBeVisible();

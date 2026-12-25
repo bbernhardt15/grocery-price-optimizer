@@ -326,7 +326,8 @@ describe("review store cards", () => {
     const detailsEnd = html.indexOf("</details>");
     const button = html.indexOf("Send to Kroger cart");
     assert.ok(detailsEnd > 0);
-    assert.ok(button > detailsEnd);
+    assert.ok(button > 0);
+    assert.ok(button < detailsEnd);
     assert.match(html, /16 items/);
     assert.match(html, /\$40\.00/);
     assert.match(html, /before tax/);
@@ -335,7 +336,7 @@ describe("review store cards", () => {
       `<button type="button">Open in Walmart cart</button>`,
       reviewCheckoutLabel({ storeName: "Walmart", handoff: { action: { type: "walmart_cart", label: "Open in Walmart cart" } } })
     );
-    assert.match(walmart, />Open Walmart cart</);
+    assert.match(walmart, />Open Walmart Cart</);
     assert.match(app, /reviewStoreCardHtml/);
   });
 });

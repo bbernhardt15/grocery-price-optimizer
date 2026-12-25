@@ -86,6 +86,7 @@
     <link rel="stylesheet" href="/shopper/shell.css?v=phase1" />
     <link rel="stylesheet" href="/shopper/tokens.css?v=phase1" />
     <link rel="stylesheet" href="/shopper/shopPhase2.css?v=phase2" />
+    <link rel="stylesheet" href="/shopper/phase3.css?v=phase3-v2" />
   </head>
   <body data-step="add">
     <a class="skip" href="#catalog">Skip to products</a>
@@ -328,7 +329,6 @@
             </div>
           </section>
           <section id="trip" class="trip" hidden aria-label="Trip plan"></section>
-          <p class="compare-instore"><button type="button" class="ghost" data-flow="shop" aria-label="In-store">Shop in store</button></p>
           <section id="shop" class="shop" hidden aria-label="In the store"></section>
           <footer class="site-footer">
             <nav aria-label="Legal">
@@ -341,11 +341,19 @@
 
         <div id="list-backdrop" class="list-backdrop" hidden></div>
         <aside id="list-panel" class="list-panel" data-alerts="off" aria-label="Shopping list">
+          <form id="list-add-form" class="list-add-form" autocomplete="off">
+            <label class="sr-only" for="list-add">Add an item</label>
+            <div class="ask-field">
+              <input id="list-add" type="text" name="item" maxlength="400" enterkeyhint="done" placeholder="Add item or paste list…" />
+              <button type="submit" id="list-add-btn" aria-label="Add item">+</button>
+            </div>
+          </form>
           <div class="list-head">
             <div>
               <h2>Shopping list</h2>
               <p id="shopping-list-note" class="muted shopping-list-note">Change a quantity, take something off, or send this list to whoever is shopping with you.</p>
             </div>
+            <button type="button" class="ghost shop-instore-btn" id="list-instore" hidden>Shop In-Store</button>
             <button type="button" class="text-btn" id="list-close">Close</button>
           </div>
           <div id="list-alert-block" class="list-alert-block" hidden>
@@ -357,8 +365,14 @@
           </div>
           <div id="list-empty" class="empty-state">
             <h3>Your list is empty</h3>
-            <p>Tap a starter list, buy again, or browse the aisle. Items stay on this device.</p>
-            <button type="button" class="primary" data-empty-action="browse">Browse the aisle</button>
+            <p>Add bananas, milk, or a pasted list. Or jump back to Shop.</p>
+            <button type="button" class="primary" data-empty-action="browse">Shop staples</button>
+            <div class="starter-row" id="list-starters">
+              <button type="button" data-list-starter="bananas">Bananas</button>
+              <button type="button" data-list-starter="milk">Milk</button>
+              <button type="button" data-list-starter="eggs">Eggs</button>
+              <button type="button" data-list-starter="bread">Bread</button>
+            </div>
           </div>
           <ul id="list-items" class="list-items"></ul>
           <button type="button" class="ghost" id="list-summary-open">This trip</button>
@@ -404,13 +418,22 @@
             OK to swap for similar items
           </label>
           <p id="sub-swap-note" class="muted sub-note">If a store is missing an item, the plan can use a similar product there instead of adding another stop.</p>
-          <button id="plan-btn" type="button" class="ghost plan-btn" disabled>Review the split</button>
+          <div class="list-footer">
+            <button id="plan-btn" type="button" class="primary plan-btn" disabled>Compare Stores →</button>
+          </div>
           <button id="sample-btn" type="button" class="ghost">Try a sample list</button>
           <p id="plan-error" class="status" role="alert" hidden></p>
         </aside>
       </div>
 
       <footer id="bottom-dock" class="bottom-dock">
+        <div class="shop-bar" id="shop-bar">
+          <button type="button" class="shop-bar-copy" id="shop-status">
+            <span id="shop-count">Nothing to shop</span>
+            <span id="shop-total"></span>
+          </button>
+          <button type="button" id="shop-done" class="primary bar-primary" disabled>Clear checked</button>
+        </div>
         <nav id="step-bar" class="step-bar tab-bar" aria-label="Main">
           <button type="button" data-flow="add" data-tab="shop" aria-current="step" aria-label="Shop"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>Shop</span></button>
           <button type="button" data-tab="list" aria-label="List"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12"/><circle cx="4.5" cy="7" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="17" r="1.2"/></svg><span>List</span><span id="tab-list-badge" class="tab-badge" hidden></span></button>
@@ -426,13 +449,6 @@
           <button type="button" id="bar-primary" class="primary bar-primary" hidden>Review your trip</button>
           <div class="meter meter-slim" aria-hidden="true"><span id="bar-meter" class="meter-fill"></span></div>
           <p id="bar-caption" class="bar-caption" hidden>Add items to see savings</p>
-        </div>
-        <div class="shop-bar" id="shop-bar">
-          <button type="button" class="shop-bar-copy" id="shop-status">
-            <span id="shop-count">Nothing to shop</span>
-            <span id="shop-total"></span>
-          </button>
-          <button type="button" id="shop-done" class="primary bar-primary" disabled>Clear checked</button>
         </div>
       </footer>
     </div>
@@ -707,6 +723,16 @@
     </dialog>
     <dialog id="trip-value" class="sheet" aria-labelledby="trip-value-title">
       <div class="sheet-body" id="trip-value-body"></div>
+    </dialog>
+    <dialog id="connect-sheet" class="sheet" aria-labelledby="connect-sheet-title">
+      <div class="sheet-body">
+        <div class="list-head">
+          <h2 id="connect-sheet-title">Connect your store</h2>
+          <button type="button" class="text-btn" id="connect-sheet-close">Close</button>
+        </div>
+        <p id="connect-sheet-body">Sign in once so Grocery Gitter can add these items to your cart.</p>
+        <button type="button" class="primary" id="kroger-connect-sheet-btn">Connect</button>
+      </div>
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-action" hidden>Undo</button></div>
     <div id="connect-confirm" class="connect-confirm" hidden role="status">

@@ -118,7 +118,7 @@ test("retest keeps the latest aisle, a scrollable Refine sheet, and department g
   await page.locator("#step-bar [data-flow='plan']").click();
   await expect(page.locator("#trip")).toContainText("Pasta");
   await expect(page.locator("#trip")).toContainText("$6.00");
-  await expect(page.locator(".savings-card")).not.toContainText("$0.00");
+  await expect(page.locator(".compare-hero")).not.toContainText("$0.00");
   await page.locator("[data-flow='shop']").click();
   await expect(page.getByRole("heading", { name: "Pantry" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Personal Care" })).toBeVisible();
