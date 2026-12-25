@@ -2,6 +2,7 @@ import "dotenv/config";
 import "./observability/instrument";
 import app from "./app";
 import { connectDatabase } from "./db";
+import { ensureCatalogIndexes } from "./ingest/readStore";
 import { shouldRunIngestInWeb } from "./ingest/runtimeMode";
 import { startIngestScheduler } from "./ingest/scheduler";
 import { scrubString } from "./observability/scrub";
@@ -11,6 +12,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 async function start(): Promise<void> {
   await connectDatabase();
+  await ensureCatalogIndexes();
   if (shouldRunIngestInWeb()) {
     startIngestScheduler();
   } else {

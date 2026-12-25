@@ -108,6 +108,9 @@ export function stripPromoTags(name: string): string {
     .replace(/\bbig deal!+/gi, " ")
     .replace(/^[\s"'“”‘’]+/, "")
     .replace(/[\s"'“”‘’]+$/, "")
+    // Brand-edge leftovers such as JIFFY" or "JIFFY. Inch marks like 6" stay.
+    .replace(/\b([A-Za-z][A-Za-z0-9.'’-]*)["“”](?=\s|$)/g, "$1")
+    .replace(/(^|\s)["“”]([A-Za-z][A-Za-z0-9.'’-]*)\b/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -200,10 +203,13 @@ export const WALMART_NAME_DENY: readonly ScopeRule[] = [
   { id: "toys", test: /\b(?:toys?|action figures?|stuffed animals?)\b/i },
   {
     id: "livestock-feed",
-    test: /\b(?:chicken feed|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition|adm alliance nutrition)\b/i,
+    test: /\b(?:chicken feed|scratch feed|chicken scratch|livestock feed|animal feed|feed pellets?|meat maker crumble|pen pals|adm animal nutrition|adm alliance nutrition)\b/i,
   },
   { id: "donation", test: /(?:^|[\s$])\$?\d+(?:\.\d{2})?\s+donation\b|\bdonation to\b|\bzero hunger zero waste\b/i },
-  { id: "kitchenware", test: /\b(?:ulu bowl|bowl sets?|flying eagle|dinnerware sets?)\b/i },
+  {
+    id: "kitchenware",
+    test: /\b(?:ulu bowl|bowl sets?|flying eagle|dinnerware sets?|flatware sets?)\b|\b(?:tofu scoop|scoop spoon|serving ladle|rice paddle|rice spatula|kitchen (?:spoon|ladle|scoop|shovel)|stainless steel .{0,40}(?:scoop|spoon|ladle|spatula|skimmer))\b/i,
+  },
   {
     id: "baby-machine",
     test: /\b(?:formula pro|formula dispenser|bottle sterilizers?|baby food makers?|wipe warmers?)\b/i,

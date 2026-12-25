@@ -119,9 +119,9 @@ export function filterProducts(products: BrowseProduct[], filters: BrowseFilters
 }
 
 const EVERYDAY_STAPLE =
-  /\b(?:milk|bananas?|eggs?|chicken|bread|cheese|butter|apples?)\b/i;
+  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d)\s+)?milk\b|\bbananas?\b|\b(?:large |grade a )?eggs?\b|\bchicken breasts?\b|\b(?:sandwich |white |wheat )?bread\b|\b(?:cheddar |shredded |sliced )?cheese\b|\b(?:salted |unsalted )?butter\b|\b(?:gala |fuji |honeycrisp |red |green )?apples?\b/i;
 const EVERYDAY_FALSE_FRIEND =
-  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|banana bread|banana chips?|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|apple juice|applesauce|apple sauce)\b/i;
+  /\b(?:chocolate milk|almond milk|oat milk|soy milk|coconut milk|banana bread|banana chips?|banana muffin|muffin mix|freeze[-\s]?dried|peanut butter|almond butter|cookie butter|egg noodles?|eggnog|chicken broth|chicken soup|chicken of the sea|cat food|dog food|pet treat|chicken feed|scratch feed|waterer|scooper|apple juice|applesauce|apple sauce|fried chicken|chicken wings?)\b/i;
 const BULK_BUNDLE =
   /\b(?:bundle of|case of|multi[-\s]?packs?|value pack of)\b|\b(?:[2-9]\d|\d{3,})\s*(?:ct|count|pk|pack)\b/i;
 
@@ -129,11 +129,13 @@ function isBulkBrowseItem(product: BrowseProduct): boolean {
   const name = `${product.name} ${product.sizeLabel ?? ""}`;
   if (BULK_BUNDLE.test(name)) return true;
   const price = product.bestOffer?.price ?? 0;
-  return price > 40 && /\b(?:coffee|k-?cups?|k cups?)\b/i.test(name);
+  return price > 40;
 }
 
 function emptyQueryStapleRank(product: BrowseProduct): number {
   if (isBulkBrowseItem(product)) return 0;
+  const aisle = browseDepartment(undefined, product.name, product.departmentId);
+  if (aisle === "pet" || aisle === "other" || aisle === "household" || aisle === "personal-care") return 1;
   const text = `${product.name} ${product.brand}`;
   if (EVERYDAY_STAPLE.test(text) && !EVERYDAY_FALSE_FRIEND.test(text)) return 3;
   return classifyProduct(product) ? 2 : 1;

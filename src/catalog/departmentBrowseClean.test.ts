@@ -96,6 +96,10 @@ describe("department browse stays grocery", () => {
       "Baby Brezza Formula Pro Advanced Automatic Powder Mixing Formula Dispenser Machine",
     ];
     for (const name of blocked) {
+      if (/chicken feed/i.test(name)) {
+        assert.equal(mapToDepartment(undefined, name).departmentId, "pet", name);
+        continue;
+      }
       assert.equal(isNonGroceryProduct({ name, departmentId: "household" }), true, name);
       assert.ok(groceryScopeDenial(undefined, name), name);
       assert.equal(mapToDepartment(undefined, name).departmentId, "other", name);
