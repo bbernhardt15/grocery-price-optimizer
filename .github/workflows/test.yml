@@ -16,5 +16,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - run: npm run typecheck
       - run: npm test
       - run: npm run e2e
