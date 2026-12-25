@@ -70,7 +70,7 @@ test("shop, list, compare, and account work as real tabs", async ({ page }) => {
 
   await page.locator(".tabbar").getByRole("button", { name: "Account" }).click();
   await expect(page.locator("#app-version")).toBeVisible();
-  await expect(page.locator("#app-version")).toHaveText(/v115 · [0-9a-f]{7}/i);
+  await expect(page.locator("#app-version")).toHaveText(/v116 · [0-9a-f]{7}/i);
   await expect(page.getByText("Free during beta")).toBeVisible();
   await expect(page.getByRole("button", { name: "5", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Dark" }).click();

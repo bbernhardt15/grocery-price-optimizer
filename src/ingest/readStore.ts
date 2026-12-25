@@ -4,8 +4,13 @@ import { parseGroceryUnit } from "../pricing/parseGroceryUnit";
 import type { RawCatalogRecord } from "../catalog/types";
 import { escapeRegex } from "../escapeRegex";
 import { browseDepartment, DAIRY_FALSE_FRIEND, MISFILED_GROCERY_NAME } from "../catalog/departments";
+import { stripPromoTags } from "../catalog/groceryScope";
 import { ingestConfig } from "./config";
 import { CatalogMaster, CatalogOffer, type CatalogMasterDoc, type CatalogOfferDoc } from "./models";
+
+function stripBrandQuotes(brand: string): string {
+  return stripPromoTags(brand.trim()) || brand.trim();
+}
 
 function tokensOf(query: string): string[] {
   return query
@@ -36,8 +41,32 @@ const GROCERY_DEPARTMENTS = [
   "pet",
 ];
 
+/** Everyday grocery staples. False friends such as Banana Boat or Beyond Eggs stay out. */
 const EVERYDAY_STAPLE_NAME =
-  /\b(?:milk|bananas?|eggs?|chicken breasts?|bread|cheese|butter|apples?)\b/i;
+  /\b(?:(?:whole|2%|1%|skim|fat[- ]free|vitamin d)\s+milk|milk|bananas|large eggs|grade a eggs|eggs|chicken breasts?|sandwich bread|bread|cheddar cheese|cheese|salted butter|unsalted butter|butter|gala apples|apples)\b/i;
+const EVERYDAY_STAPLE_FALSE_FRIEND =
+  /\b(?:banana boat|sunscreen|spf|lotion|dipping chocolate|cat treats?|purina|beyond eggs|ready rice|smoothie|protein shake|muffin mix|banana bread|banana chips?|peanut butter|almond butter|egg noodles?|chocolate milk|almond milk|oat milk|soy milk|coconut milk)\b/i;
+
+function isEverydayStapleMaster(name: string, brand: string): boolean {
+  const text = `${name} ${brand}`;
+  return EVERYDAY_STAPLE_NAME.test(text) && !EVERYDAY_STAPLE_FALSE_FRIEND.test(text);
+}
+
+const STAPLE_LEAD: Array<{ test: RegExp; order: number }> = [
+  { test: /\b2%\s+milk\b/i, order: 0 },
+  { test: /\bwhole\s+milk\b/i, order: 1 },
+  { test: /\bbananas?\b/i, order: 2 },
+  { test: /\b(?:large |grade a )?eggs\b/i, order: 3 },
+  { test: /\bchicken breasts?\b/i, order: 4 },
+  { test: /\b(?:sandwich |white |wheat )?bread\b/i, order: 5 },
+  { test: /\b(?:salted |unsalted )?butter\b/i, order: 6 },
+  { test: /\b(?:cheddar |shredded |sliced )?cheese\b/i, order: 7 },
+  { test: /\b(?:gala |fuji |honeycrisp |red |green )?apples\b/i, order: 8 },
+];
+
+function stapleLeadOrder(name: string): number {
+  return STAPLE_LEAD.find((entry) => entry.test.test(name))?.order ?? 50;
+}
 
 /** `$in`/`null` can use the scope indexes; `$ne: true` cannot. */
 const IN_SCOPE = { $in: [false, null] };
@@ -72,7 +101,6 @@ async function findOffersForKeys(
         ...extra,
       })
         .select(OFFER_FIELDS)
-        .limit(Math.max(batch.length * 8, 48))
         .lean<CatalogOfferDoc[]>()
     )
   );
@@ -174,33 +202,26 @@ async function findMasters(scope: { departmentId?: string; query?: string }, max
   if (scope.departmentId && scope.departmentId !== "all") {
     return scanned.filter((master) => browseDepartment(master.categoryPaths, master.name, master.departmentId) === scope.departmentId);
   }
-  try {
-    const staples = await CatalogMaster.find({
-      ...visible,
-      ...department,
-      name: EVERYDAY_STAPLE_NAME,
-    })
-      .limit(96)
-      .select(MASTER_FIELDS)
-      .lean<CatalogMasterDoc[]>();
-    const keptStaples = staples.filter(
-      (master) =>
-        keepBrowseName(master.name, scope.departmentId) &&
-        browseDepartment(master.categoryPaths, master.name, master.departmentId) !== "other"
+  // Rank staples from the department scan already in memory. A second unindexed
+  // regex scan of EVERYDAY_STAPLE_NAME is too expensive on Railway Mongo.
+  const keptStaples = scanned
+    .filter((master) => isEverydayStapleMaster(master.name, master.brand))
+    .sort(
+      (left, right) =>
+        stapleLeadOrder(left.name) - stapleLeadOrder(right.name) ||
+        left.name.localeCompare(right.name) ||
+        left.key.localeCompare(right.key)
     );
-    const stapleKeys = new Set(keptStaples.map((master) => master.key));
-    const merged = [...keptStaples, ...scanned.filter((master) => !stapleKeys.has(master.key))];
-    return merged.slice(0, Math.max(limit, keptStaples.length));
-  } catch {
-    return scanned;
-  }
+  const stapleKeys = new Set(keptStaples.map((master) => master.key));
+  const merged = [...keptStaples, ...scanned.filter((master) => !stapleKeys.has(master.key))];
+  return merged.slice(0, Math.max(limit, keptStaples.length));
 }
 
 function recordFrom(master: CatalogMasterDoc, offer: CatalogOfferDoc): RawCatalogRecord {
   return {
     masterKey: master.key,
     name: master.name,
-    brand: master.brand,
+    brand: stripBrandQuotes(master.brand),
     storeName: offer.storeName,
     price: offer.price,
     priceSource: offer.priceSource === "seed" ? "seed" : "live",
@@ -284,59 +305,87 @@ export async function readStoredRecords(scope: {
   return { ...packed, capped };
 }
 
+function krogerOfferRank(
+  offer: CatalogOfferDoc,
+  scope: { zip: string; locationId: string; seedZip: string }
+): number {
+  if (scope.locationId && offer.locationId === scope.locationId) return 4;
+  if (scope.zip && offer.zip === scope.zip) return 3;
+  if (scope.seedZip && offer.zip === scope.seedZip) return 2;
+  if (
+    scope.zip &&
+    offer.zip &&
+    offer.zip.slice(0, 3) === scope.zip.slice(0, 3)
+  ) {
+    return 2;
+  }
+  return 1;
+}
+
+/** Prefer exact ZIP/location per product. One local hit must never drop the rest of the page. */
+function pickKrogerOffersPerKey(
+  offers: CatalogOfferDoc[],
+  scope: { zip: string; locationId: string; seedZip: string }
+): CatalogOfferDoc[] {
+  const byKey = new Map<string, CatalogOfferDoc[]>();
+  for (const offer of offers) {
+    if (offer.storeName.toLowerCase() !== "kroger") continue;
+    const list = byKey.get(offer.productKey) ?? [];
+    list.push(offer);
+    byKey.set(offer.productKey, list);
+  }
+  const chosen: CatalogOfferDoc[] = [];
+  for (const rows of byKey.values()) {
+    let best = 0;
+    for (const offer of rows) best = Math.max(best, krogerOfferRank(offer, scope));
+    chosen.push(...rows.filter((offer) => krogerOfferRank(offer, scope) === best));
+  }
+  return chosen;
+}
+
 async function offersForMasters(
   masters: CatalogMasterDoc[],
   scope: { zipCode?: string; locationId?: string }
 ): Promise<{ records: RawCatalogRecord[]; warnings: string[]; storeNames: string[] }> {
   const keys = masters.map((master) => master.key);
-  const zipHint = scope.zipCode?.trim().slice(0, 5) ?? "";
-  const locationHint = scope.locationId?.trim() ?? "";
+  const zip = scope.zipCode?.trim().slice(0, 5) ?? "";
+  const locationId = scope.locationId?.trim() ?? "";
   const seedZip = ingestConfig().seedZips[0] ?? "";
   const krogerPlace =
-    locationHint || zipHint
+    locationId || zip
       ? {
           $or: [
-            ...(locationHint ? [{ locationId: locationHint }] : []),
-            ...(zipHint ? [{ zip: zipHint }] : []),
-            ...(seedZip && zipHint && zipHint.slice(0, 3) === seedZip.slice(0, 3) ? [{ zip: seedZip }] : []),
+            ...(locationId ? [{ locationId }] : []),
+            ...(zip ? [{ zip }] : []),
+            ...(seedZip && zip && zip.slice(0, 3) === seedZip.slice(0, 3) ? [{ zip: seedZip }] : []),
           ],
         }
       : {};
-  const [walmartOffers, krogerOffers] = await Promise.all([
+  const [walmartOffers, localKroger] = await Promise.all([
     findOffersForKeys(keys, { storeName: "Walmart" }),
     findOffersForKeys(keys, { storeName: "Kroger", ...krogerPlace }),
   ]);
-  let offers = [...walmartOffers, ...krogerOffers];
-  if (krogerOffers.length === 0) {
-    const fallbackKroger = await findOffersForKeys(keys, { storeName: "Kroger" });
-    offers = [...walmartOffers, ...fallbackKroger];
-  }
-  const zip = scope.zipCode?.trim().slice(0, 5) ?? "";
-  const locationId = scope.locationId?.trim() ?? "";
-  const kroger = offers.filter((offer) => offer.storeName.toLowerCase() === "kroger");
-  const krogerHere = kroger.filter(
-    (offer) => (locationId && offer.locationId === locationId) || (zip && offer.zip === zip)
-  );
-  let krogerPool = krogerHere;
+  const covered = new Set(localKroger.map((offer) => offer.productKey));
+  const missing = keys.filter((key) => !covered.has(key));
+  const fallbackKroger = missing.length > 0 ? await findOffersForKeys(missing, { storeName: "Kroger" }) : [];
+  const krogerOffers = [...localKroger, ...fallbackKroger];
+  const krogerPool = pickKrogerOffersPerKey(krogerOffers, { zip, locationId, seedZip });
   const warnings: string[] = [];
-  if (kroger.length > 0 && krogerHere.length === 0) {
-    const seedZip = ingestConfig().seedZips[0] ?? "";
-    const nearbySeed = Boolean(zip && seedZip && zip.slice(0, 3) === seedZip.slice(0, 3));
-    krogerPool = seedZip ? kroger.filter((offer) => offer.zip === seedZip) : kroger;
-    if (krogerPool.length === 0 && locationId) {
-      krogerPool = kroger.filter((offer) => offer.locationId === locationId);
-    }
-    if (krogerPool.length === 0) {
-      krogerPool = kroger.filter((offer) => offer.locationId === kroger[0]?.locationId);
-    }
-    const coveredNearby = Boolean(locationId) || nearbySeed;
-    if (!coveredNearby) {
-      warnings.push(zip ? "Some Kroger prices aren't ready for your ZIP yet." : "Add a ZIP to see Kroger prices for your stores.");
-    } else if (!zip) {
-      warnings.push("Add a ZIP to see Kroger prices for your stores.");
+  if (krogerOffers.length > 0) {
+    const exactHere = krogerPool.some(
+      (offer) => (locationId && offer.locationId === locationId) || (zip && offer.zip === zip)
+    );
+    if (!exactHere) {
+      const nearbySeed = Boolean(zip && seedZip && zip.slice(0, 3) === seedZip.slice(0, 3));
+      const coveredNearby = Boolean(locationId) || nearbySeed;
+      if (!coveredNearby) {
+        warnings.push(zip ? "Some Kroger prices aren't ready for your ZIP yet." : "Add a ZIP to see Kroger prices for your stores.");
+      } else if (!zip) {
+        warnings.push("Add a ZIP to see Kroger prices for your stores.");
+      }
     }
   }
-  const other = offers.filter((offer) => offer.storeName.toLowerCase() !== "kroger");
+  const other = walmartOffers.filter((offer) => offer.storeName.toLowerCase() !== "kroger");
   const chosen = [...other, ...krogerPool];
   const byKey = new Map(masters.map((master) => [master.key, master]));
   const records: RawCatalogRecord[] = [];
@@ -485,7 +534,7 @@ export async function storedLineProducts(
     const unit = parseGroceryUnit(offer.size || master.size);
     products.push({
       name: master.name,
-      brand: master.brand,
+      brand: stripBrandQuotes(master.brand),
       storeName: offer.storeName,
       price: offer.price,
       unit,

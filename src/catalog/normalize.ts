@@ -432,7 +432,7 @@ export function offerFromRecord(record: RawCatalogRecord): {
   imageUrls: string[];
 } | null {
   const name = stripPromoTags(record.name);
-  const brand = record.brand.trim() || record.storeName.trim();
+  const brand = stripPromoTags(record.brand.trim()) || record.storeName.trim();
   const storeName = record.storeName.trim();
   if (!name || !storeName || !Number.isFinite(record.price) || record.price < 0) {
     return null;
@@ -574,7 +574,7 @@ export function groupOffersByUpc(records: RawCatalogRecord[]): BrowseProduct[] {
       groups.set(id, bucket);
     }
     bump(bucket.names, stripPromoTags(record.name));
-    bump(bucket.brands, (record.brand.trim() || record.storeName.trim()));
+    bump(bucket.brands, stripPromoTags(record.brand.trim()) || record.storeName.trim());
     bump(bucket.departments, built.departmentId);
     if (built.subcategory) {
       bump(bucket.subcategories, built.subcategory);

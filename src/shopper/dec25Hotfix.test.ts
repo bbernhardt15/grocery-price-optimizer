@@ -21,11 +21,11 @@ describe("Dec 25 live-shell hotfix", () => {
     assert.match(guide, /hydrating:\s*Boolean\(\(deps\.getState\?\.\(\) \|\| \{\}\)\.hydrating\)/);
   });
 
-  it("reserves Shop chip and status height and bumps the visible shell to v115", () => {
+  it("reserves Shop chip and status height and bumps the visible shell to v116", () => {
     assert.match(css, /#dept-chips[\s\S]*min-height:\s*48px/);
     assert.match(css, /#coverage-banner[\s\S]*min-height:\s*2\.5em/);
-    assert.equal(SHELL_CACHE, "v115");
+    assert.equal(SHELL_CACHE, "v116");
     assert.match(html, /id="app-version"/);
-    assert.match(html, />v115</);
+    assert.match(html, />v116</);
   });
 });

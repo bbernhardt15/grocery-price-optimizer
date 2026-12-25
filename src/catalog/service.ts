@@ -43,6 +43,7 @@ import {
   readStoredRecords,
 } from "../ingest/readStore";
 import { browseDepartment } from "./departments";
+import { stripPromoTags } from "./groceryScope";
 import type { CatalogMasterDoc } from "../ingest/models";
 import { readKrogerStore } from "../krogerLocationCache";
 import { upsertCatalogRecords } from "../ingest/upsert";
@@ -737,7 +738,7 @@ function stubProduct(master: CatalogMasterDoc): BrowseProduct {
     masterKey: master.key,
     ...(master.upc ? { upc: master.upc } : {}),
     name: master.name,
-    brand: master.brand,
+    brand: stripPromoTags(master.brand.trim()) || master.brand,
     imageUrls: [],
     departmentId,
     departmentName: departmentId,
@@ -822,6 +823,122 @@ async function loadMasterScopeUncached(
   };
 }
 
+function browseTileKeys(item: BrowseTile): string[] {
+  return [
+    ...new Set(
+      [item.masterKey, item.id, item.defaultVariantId, ...item.variants.flatMap((variant) => [variant.id, variant.masterKey])].filter(
+        Boolean
+      ) as string[]
+    ),
+  ];
+}
+
+function indexHydratedTiles(hydrated: BrowseTile[]): Map<string, BrowseTile> {
+  const byKey = new Map<string, BrowseTile>();
+  for (const tile of hydrated) {
+    if (tile.masterKey) byKey.set(tile.masterKey, tile);
+    byKey.set(tile.id, tile);
+    for (const variant of tile.variants) {
+      if (variant.masterKey) byKey.set(variant.masterKey, tile);
+      byKey.set(variant.id, tile);
+    }
+  }
+  return byKey;
+}
+
+async function hydrateBrowseSlice(
+  slice: BrowseTile[],
+  request: BrowseQuery,
+  query: string | undefined,
+  locationId: string | undefined,
+  gapSource: Array<BrowseProduct | BrowseTile>,
+  gapsFromVariants = false
+): Promise<{ items: BrowseTile[]; warnings: string[]; dropped: number; aligned: Array<BrowseTile | null> }> {
+  if (slice.length === 0) return { items: [], warnings: [], dropped: 0, aligned: [] };
+  const stored = await readOffersForMasterKeys(slice.flatMap(browseTileKeys), {
+    ...(request.zipCode ? { zipCode: request.zipCode } : {}),
+    ...(locationId ? { locationId } : {}),
+  });
+  const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
+    preferPackFromQuery(tile, query || "")
+  );
+  const byKey = indexHydratedTiles(hydrated);
+  const seenIds = new Set<string>();
+  const items: Array<BrowseTile | null> = [];
+  let dropped = 0;
+  for (const item of slice) {
+    const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
+    if (!real) {
+      dropped += 1;
+      items.push(null);
+      continue;
+    }
+    const kept = restrictReleaseTile(
+      withVariantGaps(real, gapsFromVariants ? real.variants : (gapSource as BrowseProduct[]))
+    );
+    if (!kept || seenIds.has(kept.id)) {
+      dropped += 1;
+      items.push(null);
+      continue;
+    }
+    seenIds.add(kept.id);
+    items.push(kept);
+  }
+  if (dropped > 0) {
+    console.warn(`browse hydration dropped ${dropped} of ${slice.length} ranked rows`);
+  }
+  return { items: items.filter((item): item is BrowseTile => Boolean(item)), warnings: stored.warnings, dropped, aligned: items };
+}
+
+async function fillHydratedBrowsePage(
+  sorted: BrowseTile[],
+  offset: number,
+  pageLimit: number,
+  request: BrowseQuery,
+  query: string | undefined,
+  locationId: string | undefined,
+  gapSource: Array<BrowseProduct | BrowseTile>,
+  alreadyHydrated: boolean,
+  gapsFromVariants = false
+): Promise<{ items: Array<BrowseTile & { gaps: CatalogGap[] }>; nextCursor: string | null; warnings: string[] }> {
+  const start = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
+  const collected: Array<BrowseTile & { gaps: CatalogGap[] }> = [];
+  const seenIds = new Set<string>();
+  const warnings: string[] = [];
+  let cursor = start;
+  while (collected.length < pageLimit && cursor < sorted.length) {
+    const window = sorted.slice(cursor, cursor + pageLimit);
+    if (window.length === 0) break;
+    const aligned: Array<BrowseTile | null> = [];
+    if (alreadyHydrated) {
+      for (const family of window) {
+        aligned.push(restrictReleaseTile(withVariantGaps(family, gapSource as BrowseProduct[])));
+      }
+    } else {
+      const hydrated = await hydrateBrowseSlice(window, request, query, locationId, gapSource, gapsFromVariants);
+      warnings.push(...hydrated.warnings);
+      aligned.push(...hydrated.aligned);
+      if (hydrated.items.length === 0 && window.length > 0 && collected.length === 0) {
+        console.warn(`browse page at cursor ${cursor} hydrated 0 of ${window.length} ranked rows`);
+      }
+    }
+    let consumed = 0;
+    for (const item of aligned) {
+      consumed += 1;
+      if (!item || seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      collected.push(withVariantGaps(item, gapsFromVariants ? item.variants : (gapSource as BrowseProduct[])));
+      if (collected.length >= pageLimit) break;
+    }
+    cursor += consumed;
+  }
+  if (collected.length === 0 && start < sorted.length) {
+    console.warn(`browse returned 0 items while ${sorted.length - start} ranked rows remained`);
+  }
+  const nextCursor = cursor < sorted.length ? String(cursor) : null;
+  return { items: collected.slice(0, pageLimit), nextCursor, warnings };
+}
+
 async function browseDatabaseCatalog(
   request: BrowseQuery,
   query: string | undefined,
@@ -855,52 +972,28 @@ async function browseDatabaseCatalog(
   const rankedHit = rankedScopeCache.get(rankedKey);
   if (rankedHit && rankedHit.expiresAt > Date.now() && !request.store && !request.onSale && request.minPrice === undefined && request.maxPrice === undefined && !request.sizeClass && sort === "relevance") {
     const offset = Number(request.cursor ?? "0");
-    const page = paginateProducts(rankedHit.sorted, offset, pageLimit);
     const locationId = await krogerLocation(request.zipCode, false);
-    const pageKeys = [
-      ...new Set(
-        page.items.flatMap((item) => [item.masterKey, item.id, item.defaultVariantId, ...item.variants.map((variant) => variant.id)].filter(Boolean) as string[])
-      ),
-    ];
-    const stored = await readOffersForMasterKeys(pageKeys, {
-      ...(request.zipCode ? { zipCode: request.zipCode } : {}),
-      ...(locationId ? { locationId } : {}),
-    });
-    const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
-      preferPackFromQuery(tile, query || "")
+    const filled = await fillHydratedBrowsePage(
+      rankedHit.sorted,
+      offset,
+      pageLimit,
+      request,
+      query,
+      locationId,
+      rankedHit.sorted,
+      false,
+      true
     );
-    const byKey = new Map<string, (typeof hydrated)[number]>();
-    for (const tile of hydrated) {
-      if (tile.masterKey) byKey.set(tile.masterKey, tile);
-      byKey.set(tile.id, tile);
-      for (const variant of tile.variants) {
-        if (variant.masterKey) byKey.set(variant.masterKey, tile);
-        byKey.set(variant.id, tile);
-      }
-    }
-    const seenIds = new Set<string>();
-    const items = page.items
-      .flatMap((item) => {
-        const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
-        return real ? [real] : [];
-      })
-      .map((family) => withVariantGaps(family, family.variants))
-      .flatMap((family) => {
-        const kept = restrictReleaseTile(family);
-        if (!kept || seenIds.has(kept.id)) return [];
-        seenIds.add(kept.id);
-        return [kept];
-      });
     return {
-      items,
-      total: page.total,
-      nextCursor: page.nextCursor,
+      items: filled.items,
+      total: rankedHit.total,
+      nextCursor: filled.nextCursor,
       facets: rankedHit.facets,
       coverage: restrictReleaseCoverage(catalogCoverage({ ...coverageFlags(), stored: true })),
-      warnings: stored.warnings,
+      warnings: filled.warnings,
       cached: true,
       catalogSource: "database",
-      partial: Boolean(masterScope.capped) || page.nextCursor != null,
+      partial: Boolean(masterScope.capped) || filled.nextCursor != null,
     };
   }
   const offered = masterScope.offered ?? (await keysWithLiveOffers(masterScope.masters.map((master) => master.key)));
@@ -967,45 +1060,18 @@ async function browseDatabaseCatalog(
         ? diversifyFamilies(sortProducts(families, sort, filters))
         : sortProducts(families, sort, filters);
   const offset = Number(request.cursor ?? "0");
-  const page = paginateProducts(sorted, offset, pageLimit);
-  let pageProducts = page.items;
-  if (!needsAllOffers) {
-    const pageKeys = [
-      ...new Set(
-        page.items.flatMap((item) => [item.masterKey, item.id, item.defaultVariantId, ...item.variants.map((variant) => variant.id)].filter(Boolean) as string[])
-      ),
-    ];
-    const stored = await readOffersForMasterKeys(pageKeys, {
-      ...(request.zipCode ? { zipCode: request.zipCode } : {}),
-      ...(locationId ? { locationId } : {}),
-    });
-    masterScope.warnings.push(...stored.warnings);
-    const hydrated = groupBrowseFamilies(collapseNearDuplicateProducts(groupOffersByUpc(stored.records))).map((tile) =>
-      preferPackFromQuery(tile, query || "")
-    );
-    const byKey = new Map<string, (typeof hydrated)[number]>();
-    for (const tile of hydrated) {
-      if (tile.masterKey) byKey.set(tile.masterKey, tile);
-      byKey.set(tile.id, tile);
-      for (const variant of tile.variants) {
-        if (variant.masterKey) byKey.set(variant.masterKey, tile);
-        byKey.set(variant.id, tile);
-      }
-    }
-    pageProducts = page.items.flatMap((item) => {
-      const real = (item.masterKey && byKey.get(item.masterKey)) || byKey.get(item.id) || byKey.get(item.defaultVariantId);
-      return real ? [real] : [];
-    });
-  }
-  const seenIds = new Set<string>();
-  const items = pageProducts
-    .map((family) => withVariantGaps(family, products))
-    .flatMap((family) => {
-      const kept = restrictReleaseTile(family);
-      if (!kept || seenIds.has(kept.id)) return [];
-      seenIds.add(kept.id);
-      return [kept];
-    });
+  const filled = await fillHydratedBrowsePage(
+    sorted,
+    offset,
+    pageLimit,
+    request,
+    query,
+    locationId,
+    products,
+    needsAllOffers,
+    true
+  );
+  masterScope.warnings.push(...filled.warnings);
   const facets = facetsFor(facetPool);
   facets.stores = ["Kroger", "Walmart"].filter((store) => isReleaseStore(store));
   rankedScopeCache.set(rankedKey, {
@@ -1019,15 +1085,15 @@ async function browseDatabaseCatalog(
     if (oldest) rankedScopeCache.delete(oldest);
   }
   return {
-    items,
-    total: page.total,
-    nextCursor: page.nextCursor,
+    items: filled.items,
+    total: sorted.length,
+    nextCursor: filled.nextCursor,
     facets,
     coverage: restrictReleaseCoverage(catalogCoverage({ ...coverageFlags(), stored: true })),
     warnings: masterScope.warnings,
     cached: masterScope.cached,
     catalogSource: "database",
-    partial: Boolean(masterScope.capped) || page.nextCursor != null,
+    partial: Boolean(masterScope.capped) || filled.nextCursor != null,
   };
 }
 

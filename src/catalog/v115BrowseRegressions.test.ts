@@ -28,7 +28,7 @@ function product(id: string, name: string, departmentId: string, price: number):
   };
 }
 
-describe("v115 live browse regressions", () => {
+describe("v116 live browse regressions", () => {
   let memory: MongoMemoryServer;
   const previousDbFirst = process.env.CATALOG_DB_FIRST;
 
@@ -143,7 +143,7 @@ describe("v115 live browse regressions", () => {
     );
     assert.deepEqual(
       ranked.slice(0, 2).map((row) => row.id),
-      ["bananas", "milk"]
+      ["milk", "bananas"]
     );
     assert.equal(ranked.at(-1)?.id, "bulk");
   });
